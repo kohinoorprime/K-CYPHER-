@@ -5,6 +5,8 @@
 <title>KOHINOOR CYPHER</title>
 <meta name="claude:search" content="Kohinoor Cypher is a premium ivory and gold crypto analysis dashboard with a bottom tab bar. It shows coin prices, a candlestick chart with 9/21 EMA, pattern detection, scalping strategy with buy/sell signals, buy/sell signals with entry, stop loss and target, trend, support and resistance, smart money notes, multi-timeframe table, confidence score and a crypto news list. Similar to a trading terminal.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="KOHINOOR CYPHER — educational crypto market analysis dashboard with live market data, charts, technical indicators, watchlists and paper-practice tools.">
+<meta name="theme-color" content="#F7F6F2">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light;--bg:#F7F6F2;--card:#ffffff;--line:#E7E3D8;--tx:#0E1526;--mut:#475569;--cy:#9A6B12;--mg:#C026A3;--gr:#0A7F4F;--rd:#C0213A;--yl:#B07A00;
@@ -269,6 +271,12 @@ body.arr .g>.c .fsb{display:none}
 
 .st.off .dot{background:#C0213A!important;box-shadow:0 0 0 3px rgba(192,33,58,.18)!important}
 #offb{display:none;margin:8px 12px;padding:10px 12px;border-radius:12px;background:#FDECEF;border:1px solid #F3B5C0;color:#8A1C2E;font:600 13px/1.4 Inter,system-ui,sans-serif;text-align:center}
+
+/* Accessibility and small-screen polish */
+:focus-visible{outline:3px solid #2563EB;outline-offset:3px}
+button:disabled{cursor:not-allowed;opacity:.55}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+@media(min-width:1100px){.w{padding-left:20px;padding-right:20px}.g{gap:16px}.c{padding:18px}}
 </style>
 </head>
 <body>
