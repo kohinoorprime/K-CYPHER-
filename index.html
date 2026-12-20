@@ -303,10 +303,14 @@ body.arr .g>.c .fsb{display:none}
 <div class="g">
   <div class="c full cc"><button class="fsb" id="fsb" data-act="fs" aria-label="Fullscreen">&#9974;</button><h2 id="ct">Chart</h2><div id="price"></div><div id="tv" data-h="420" style="height:420px"></div><canvas id="cv" style="display:none"></canvas>
     </div>
-  <div class="c full"><details class="fd" id="dm"><summary><h2 style="margin:0" data-i18n="t_master">Master Analysis</h2></summary><div style="margin-top:12px"><div id="mab"></div><div id="tv_mab" data-h="420" style="margin-top:10px"></div></div></details></div>
-  <div class="c full"><details class="fd" id="ds"><summary><h2 style="margin:0" id="scp" data-i18n="t_scalp">Scalping Strategy &amp; Signal</h2></summary><div style="margin-top:12px"><div id="scb"></div><div id="tv_scp" data-h="380" style="margin-top:10px"></div></div></details></div>
-  <div class="c"><h2 data-i18n="t_sig">Buy / Sell Signal</h2><div id="sig"></div><div id="tv_sig" data-h="340"></div><div class="mut" style="margin-top:6px">Candles with Entry, Stop Loss, Targets and BUY/SELL arrows.</div></div>
-  <div class="c"><h2 data-i18n="t_trend">AI Trend &amp; Confidence</h2><div id="trend"></div></div>
+  <section class="c full" id="trend-engine" aria-label="Unified trend engine">
+    <h2 style="margin:0 0 12px">K-CYPHER TREND ENGINE</h2>
+    <div class="mut" style="margin-bottom:14px">One combined analysis view · shared coin and market data · educational / demo mode only.</div>
+    <div class="c" style="margin-bottom:12px"><h2 data-i18n="t_master">Master Analysis</h2><div id="mab"></div><div id="tv_mab" data-h="420" style="margin-top:10px"></div></div>
+    <div class="c" style="margin-bottom:12px"><h2 data-i18n="t_scalp">Scalping Analysis</h2><div id="scb"></div><div id="tv_scp" data-h="380" style="margin-top:10px"></div></div>
+    <div class="c" style="margin-bottom:12px"><h2 data-i18n="t_sig">Combined Signal Summary</h2><div id="sig"></div><div id="tv_sig" data-h="340"></div><div class="mut" style="margin-top:6px">Chart annotations are historical analysis, not instructions to trade.</div></div>
+    <div class="c"><h2 data-i18n="t_trend">AI Trend &amp; Confidence</h2><div id="trend"></div></div>
+  </section>
   <div class="c full"><h2 data-i18n="t_pat">Candlestick Pattern</h2><div id="pat"></div></div>
   <div class="c"><h2 data-i18n="t_sr">Support &amp; Resistance</h2><div id="tv_sr" data-h="340"></div><div id="sr" style="margin-top:8px"></div></div>
   <div class="c"><h2 data-i18n="t_sm">Smart Money Analysis</h2><div id="sm"></div></div>
