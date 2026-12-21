@@ -1,52 +1,80 @@
-# K-CYPHER Backend
+# K-CYPHER Supabase Backend
 
-Shared Cloudflare Worker API foundation for K-CYPHER Web and Android.
+Supabase is the shared backend for the K-CYPHER website and the Android WebView app.
 
-## Implemented routes
+## Connected Supabase project
 
-| Method | Route | Purpose |
-|---|---|---|
-| GET | `/health` | Health check |
-| GET | `/api/price?symbol=BTCUSDT` | Public Binance spot price, edge cached |
-| GET | `/api/v1/me/watchlist` | Read signed-in user's watchlist |
-| PUT | `/api/v1/me/watchlist` | Replace signed-in user's watchlist |
-| GET | `/api/v1/me/alerts` | Read signed-in user's alerts |
-| PUT | `/api/v1/me/alerts` | Replace signed-in user's alerts |
-| GET | `/api/v1/me/settings` | Read signed-in user's settings |
-| PUT | `/api/v1/me/settings` | Replace signed-in user's settings |
+- Project: `kohinoor-cypher`
+- Region: `ap-south-1`
+- Project URL: `https://ojiuppelwaaqtrdhryly.supabase.co`
+- Project reference: `ojiuppelwaaqtrdhryly`
 
-The three `/api/v1/me/*` resources require a Firebase Authentication ID token:
-`Authorization: Bearer <Firebase ID token>`.
+The browser client uses the project's **publishable** key. This key is intended for public clients. Never put a Supabase secret key, legacy service-role key, database password, or exchange credential in website or Android code.
 
-## Required Cloudflare configuration
+## Existing database and security
 
-1. Create a Cloudflare D1 database named `k-cypher`.
-2. Set the D1 binding name to `DB` in Worker settings (or use the provided Wrangler example).
-3. Set Worker variable `FIREBASE_PROJECT_ID` to the Firebase project ID used by the K-CYPHER clients.
-4. Apply `migrations/0001_initial.sql` to the D1 database.
-5. Deploy the Worker only after reviewing the configuration and testing in a non-production environment.
+The project already contains `public.user_data`, linked to `auth.users(id)`. Row Level Security is enabled. The four existing policies restrict SELECT, INSERT, UPDATE, and DELETE to the signed-in user's own `user_id`, using `auth.uid()`. UPDATE has both `USING` and `WITH CHECK`.
 
-Firebase project ID is configuration, not a secret. Never commit service-account JSON, private keys, access tokens, passwords, or exchange credentials.
+The following JSONB columns are available for cloud sync:
 
-## Local setup
+| Column | Data |
+|---|---|
+| `prac` | Paper-practice state |
+| `journal` | Practice journal entries |
+| `profile` | User profile |
+| `watchlist` | Saved market symbols |
+| `alerts` | Informational price-alert settings |
+| `settings` | App preferences |
 
-1. Install Node.js 22 and Wrangler.
-2. Copy `wrangler.toml.example` to `wrangler.toml`.
-3. Replace the D1 database ID and configure the Firebase project ID as a local Worker variable.
-4. Run `npx wrangler d1 migrations apply k-cypher --local`.
-5. Run `npx wrangler dev`.
-6. Check `/health` and `/api/price?symbol=BTCUSDT`.
-7. Sign in through the configured Firebase client, obtain an ID token, and test the authenticated routes.
+The `watchlist`, `alerts`, and `settings` columns were added without dropping or rewriting existing user data.
 
-## Security notes
+## Browser setup
 
-- The Worker verifies Firebase ID-token RS256 signatures using Google's published Secure Token JWK set and validates issuer, audience, subject, and time claims.
-- User data is always queried and mutated using the verified Firebase UID from the token, never a UID supplied by the client.
-- Request bodies are limited to 16 KiB; watchlists and alerts are limited to 100 records.
-- No password is stored in D1. Firebase Authentication owns credentials.
-- This API does not execute trades and public market data is informational only.
-- Before production, add rate limiting, monitoring, stricter schema/product-specific validation, backup/restore procedures, and integration tests. Configure allowed web origins explicitly if the deployment domain changes.
+Load the pinned SDK first, then the K-CYPHER helper:
 
-## Client integration
+```html
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1"></script>
+<script src="./backend/supabase-client.js"></script>
+```
 
-Clients must pass the current Firebase ID token in the Authorization header. Do not send passwords to this Worker. Do not connect the live Web or Android app until the Worker is deployed and its environment is verified.
+The helper exposes `window.KCypherCloud` with:
+
+- `signUp(email, password)`
+- `signIn(email, password)`
+- `signOut()`
+- `currentUser()`
+- `loadCloudData()`
+- `saveCloudData(partialData)`
+- `onAuthStateChange(callback)`
+- `syncWatchlistAndAlertsFromDevice()`
+- `restoreWatchlistAndAlertsToDevice()`
+
+The device-to-cloud and cloud-to-device sync functions are explicit calls; the helper does not overwrite local data automatically. The app's sign-in UI and user-facing sync controls still need to be connected to these methods.
+
+## Auth configuration
+
+In Supabase Dashboard, check Authentication settings before enabling sign-up:
+1. Add the deployed website URL to the allowed Site URL / redirect URLs.
+2. Decide whether email confirmation should remain enabled.
+3. Test sign-up, email confirmation, sign-in, sign-out, and session restoration.
+
+Do not disable email confirmation just to make a test pass.
+
+## Android
+
+The current Android project is a WebView wrapper, so it can use the same website backend after the website includes the client helper and auth UI. Do not place secret keys in the Android APK. Native Android auth can be added later if the app moves beyond the WebView wrapper.
+
+## Scope and safety
+
+- This backend stores user accounts and user-owned app data.
+- Watchlists and alerts are informational market-tracking features.
+- Practice and journal data are for simulation/education.
+- It does not connect to exchanges, place orders, execute trades, or store exchange API keys.
+- Market analysis and simulated results are not guarantees of future performance.
+
+## Verification completed
+
+- Supabase project status: `ACTIVE_HEALTHY`.
+- `public.user_data` has RLS enabled and owner-only policies.
+- Supabase security, performance, and health issue checks returned no warning findings at the time of setup.
+- The schema update was applied and the new columns were confirmed in the database.
