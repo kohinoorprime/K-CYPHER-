@@ -79,6 +79,7 @@
   }
 
   function clearLocalCloudAccount() {
+    if (!activeUserId) return;
     syncPaused = true;
     const accounts = read("kc_accts", []);
     write("kc_accts", (Array.isArray(accounts) ? accounts : []).filter((item) => item && item.id !== activeUserId));
