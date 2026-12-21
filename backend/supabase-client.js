@@ -58,12 +58,13 @@
     return data.user;
   }
 
-  async function signUp(email, password) {
+  async function signUp(email, password, metadata) {
     if (typeof email !== "string" || !email.trim()) throw new TypeError("Enter a valid email");
     if (typeof password !== "string" || password.length < 8) {
       throw new TypeError("Password must contain at least 8 characters");
     }
-    return client.auth.signUp({ email: email.trim(), password });
+    const options = metadata && typeof metadata === "object" ? { data: metadata } : undefined;
+    return client.auth.signUp({ email: email.trim(), password, options });
   }
 
   async function signIn(email, password) {
