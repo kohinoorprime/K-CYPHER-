@@ -1,7 +1,10 @@
-# Copy to wrangler.toml and replace the database_id after creating D1.
+# Copy to wrangler.toml and replace placeholders before local use/deployment.
 name = "k-cypher-api"
 main = "worker.js"
 compatibility_date = "2026-12-21"
+
+[vars]
+FIREBASE_PROJECT_ID = "REPLACE_WITH_K_CYPHER_FIREBASE_PROJECT_ID"
 
 [[d1_databases]]
 binding = "DB"
