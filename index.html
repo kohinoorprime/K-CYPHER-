@@ -295,6 +295,9 @@ button:disabled{cursor:not-allowed;opacity:.55}
 @keyframes kc-assemble{0%{transform:translate(var(--x),var(--y)) rotate(var(--r)) scale(.72);opacity:0}18%{opacity:1}78%,100%{transform:translate(0,0) rotate(0) scale(1);opacity:1}}
 @keyframes kc-word-in{to{opacity:1;letter-spacing:.28em}}
 @media(prefers-reduced-motion:reduce){#kc-intro .kc-piece{animation:none;transform:none;opacity:1}#kc-intro .kc-word{animation:none;opacity:1}}
+/* Failsafe: dismiss the intro overlay even if its JavaScript timer fails. */
+@keyframes kc-intro-failsafe{to{opacity:0;visibility:hidden;pointer-events:none}}
+#kc-intro{animation:kc-intro-failsafe .45s ease 3.2s forwards}
 
 
 /* K-CYPHER Calm System UI refresh — visual-only layer */
