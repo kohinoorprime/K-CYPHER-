@@ -39,9 +39,12 @@ create policy "Signed-in members can read community comments" on public.communit
 create policy "Members can create their own community comments" on public.community_comments for insert to authenticated with check ((select auth.uid()) = author_id);
 create policy "Members can edit their own community comments" on public.community_comments for update to authenticated using ((select auth.uid()) = author_id) with check ((select auth.uid()) = author_id);
 create policy "Members can delete their own community comments" on public.community_comments for delete to authenticated using ((select auth.uid()) = author_id);
+revoke all on public.community_rooms, public.community_posts, public.community_comments from anon;
+revoke all on public.community_rooms from authenticated;
 grant select on public.community_rooms to authenticated;
 grant select, insert, update, delete on public.community_posts to authenticated;
 grant select, insert, update, delete on public.community_comments to authenticated;
+revoke truncate, references, trigger on public.community_posts, public.community_comments from authenticated;
 insert into public.community_rooms (slug,name,description) values
 ('market-talk','Market Talk','General crypto market education and news discussion.'),
 ('bitcoin','Bitcoin','Bitcoin updates, fundamentals and community discussion.'),
