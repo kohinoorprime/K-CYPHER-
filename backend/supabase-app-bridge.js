@@ -76,6 +76,8 @@
     write("kc_sess", user.id);
     activeUserId = user.id;
     syncPaused = false;
+    const label = document.querySelector('.mnp [data-kc="acc"] .kt');
+    if (label) label.textContent = "Account · " + userName(user);
   }
 
   function clearLocalCloudAccount() {
@@ -88,6 +90,8 @@
     localStorage.removeItem("kc_previous_local_session");
     activeUserId = null;
     syncPaused = false;
+    const label = document.querySelector('.mnp [data-kc="acc"] .kt');
+    if (label) label.textContent = "Account / Sign up";
   }
 
   function newPractice() {
@@ -96,6 +100,7 @@
 
   async function activateCloudUser(user) {
     if (!user || !user.id) return;
+    if (activeUserId === user.id && currentAccount()) return;
     activateLocalAccount(user);
     syncPaused = true;
     try {
@@ -302,7 +307,7 @@
 
   cloud.onAuthStateChange(function (event, session) {
     if (session && session.user) {
-      activateCloudUser(session.user);
+      setTimeout(() => activateCloudUser(session.user), 0);
     } else if (event === "SIGNED_OUT" && activeUserId) {
       clearLocalCloudAccount();
       if (root.classList.contains("open")) renderAccount();
