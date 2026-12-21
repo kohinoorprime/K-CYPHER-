@@ -301,6 +301,32 @@ button:disabled{cursor:not-allowed;opacity:.55}
 
 
 </style>
+<style>
+/* === KOHINOOR CYPHER: premium black & gold side navigation === */
+nav.tb.hm{position:fixed!important;inset:0!important;z-index:300!important;pointer-events:none!important}
+nav.tb.hm.open{pointer-events:auto!important}
+nav.tb.hm::before{content:"";position:fixed;inset:0;background:rgba(0,0,0,.68);backdrop-filter:blur(3px);opacity:0;visibility:hidden;transition:opacity .25s,visibility .25s;pointer-events:none}
+nav.tb.hm.open::before{opacity:1;visibility:visible;pointer-events:auto}
+nav.tb.hm button.hc{position:fixed!important;left:16px!important;right:auto!important;top:calc(16px + env(safe-area-inset-top,0px))!important;bottom:auto!important;width:54px!important;height:54px!important;border-radius:15px!important;border:1px solid #D7B45A!important;background:linear-gradient(145deg,#242018,#090909)!important;color:#E9C66A!important;box-shadow:0 8px 24px rgba(0,0,0,.48),inset 0 1px 0 rgba(255,255,255,.12)!important;z-index:4!important;cursor:pointer!important;touch-action:manipulation!important}
+nav.tb.hm button.hc:active{transform:scale(.96)!important}
+nav.tb.hm.open button.hc{background:linear-gradient(145deg,#E7C56D,#A77B24)!important;color:#100D07!important}
+nav.tb.hm .hs{position:fixed!important;top:0!important;bottom:0!important;left:0!important;right:auto!important;width:min(330px,88vw)!important;max-width:88vw!important;height:100dvh!important;margin:0!important;padding:calc(88px + env(safe-area-inset-top,0px)) 14px calc(18px + env(safe-area-inset-bottom,0px))!important;display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:0!important;overflow:hidden!important;border:0!important;border-right:1px solid rgba(218,181,91,.65)!important;border-radius:0 22px 22px 0!important;background:linear-gradient(180deg,#171510 0%,#0B0B0A 48%,#050505 100%)!important;box-shadow:18px 0 55px rgba(0,0,0,.55)!important;transform:translateX(-105%)!important;opacity:0!important;visibility:hidden!important;transition:transform .32s cubic-bezier(.2,.8,.2,1),opacity .25s,visibility 0s .32s!important;z-index:2!important}
+nav.tb.hm .hs::before{content:"KOHINOOR CYPHER";position:absolute;top:calc(25px + env(safe-area-inset-top,0px));left:22px;right:18px;color:#F0D58D;font:800 16px Inter,system-ui,sans-serif;letter-spacing:.16em;padding:0 0 15px;border-bottom:1px solid rgba(218,181,91,.35)}
+nav.tb.hm .hs::after{content:"PREMIUM NAVIGATION";position:absolute;top:calc(51px + env(safe-area-inset-top,0px));left:22px;color:#A99A76;font:600 9px Inter,system-ui,sans-serif;letter-spacing:.22em}
+nav.tb.hm.open .hs{transform:translateX(0)!important;opacity:1!important;visibility:visible!important;transition-delay:0s!important}
+nav.tb.hm .hr{flex:1 1 auto!important;width:100%!important;min-height:0!important;display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:7px!important;overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior:contain!important;padding:8px 2px 20px!important;scroll-snap-type:y proximity!important}
+nav.tb.hm .hr::-webkit-scrollbar{width:4px;display:block}
+nav.tb.hm .hr::-webkit-scrollbar-thumb{background:#806329;border-radius:9px}
+nav.tb.hm button.hn{display:none!important}
+nav.tb.hm button.hi{flex:0 0 auto!important;width:100%!important;min-height:54px!important;padding:7px 10px!important;display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;gap:13px!important;border:1px solid transparent!important;border-radius:13px!important;background:transparent!important;color:#D8D0BD!important;text-align:left!important;scroll-snap-align:start!important;animation:none!important}
+nav.tb.hm button.hi b{flex:0 0 38px!important;width:38px!important;height:38px!important;border-radius:11px!important;background:linear-gradient(145deg,#332A17,#17130B)!important;border:1px solid rgba(218,181,91,.42)!important;color:#DDBB65!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.08)!important}
+nav.tb.hm button.hi span{display:block!important;max-width:none!important;-webkit-line-clamp:unset!important;overflow:visible!important;color:inherit!important;font:600 13px Inter,system-ui,sans-serif!important;letter-spacing:.025em!important;text-align:left!important;line-height:1.3!important}
+nav.tb.hm button.hi.act{background:linear-gradient(90deg,rgba(207,164,73,.2),rgba(207,164,73,.04))!important;border-color:rgba(218,181,91,.55)!important;box-shadow:inset 3px 0 0 #DDBB65!important}
+nav.tb.hm button.hi.act b{background:linear-gradient(145deg,#F0D58D,#A77B24)!important;border-color:#F0D58D!important;color:#171109!important;transform:none!important;box-shadow:0 4px 14px rgba(207,164,73,.22)!important}
+nav.tb.hm button.hi.act span{color:#F0D58D!important}
+@media(min-width:900px){nav.tb.hm .hs{width:310px!important}nav.tb.hm button.hc{left:18px!important}}
+@media(prefers-reduced-motion:reduce){nav.tb.hm .hs,nav.tb.hm::before{transition:none!important}}
+</style>
 </head>
 <body>
 
@@ -348,7 +374,7 @@ button:disabled{cursor:not-allowed;opacity:.55}
 </div>
 <footer class="mut"><div style="border:1px solid var(--line);border-left:4px solid var(--cy);border-radius:14px;background:var(--card);padding:14px;line-height:1.6;font-size:14px"><b style="color:var(--tx);letter-spacing:.12em;font-size:12px">DISCLAIMER</b><p style="margin:6px 0 0">KOHINOOR CYPHER is for education and information only. It is not financial, investment or trading advice. All signals (Buy/Sell, Scalping, Master Analysis, candlestick patterns, targets and stop loss) are algorithmic estimates and can be wrong. Backtest results are based on past data and do not guarantee future profit.</p><p style="margin:6px 0 0">Crypto and scalping carry a very high risk and you can lose your entire capital. Only invest money you can afford to lose, and do your own research and risk management before every trade. This app and its makers are not responsible for any loss.</p><p style="margin:6px 0 0">The app requests live prices and candles from Binance, with Bybit, OKX, KuCoin and Gate as fallbacks, and embeds TradingView charts. Data may be unavailable, delayed or blocked by the browser. When feeds fail, the app should show OFFLINE and pause automated practice logic. Only practice-trading funds are virtual.</p></div><div style="margin-top:10px">Signals are algorithmic estimates for education, not financial advice. Live data availability depends on third-party exchanges and your connection. If live data cannot be reached, the app shows OFFLINE; do not rely on cached values for a trade.</div></footer>
 </div>
-<nav class="tb hm" aria-label="Main" data-home="Home"><div class="hs" id="hs"><button type="button" class="hn" id="hpv" aria-label="Previous">&#8249;</button><div class="hr" id="hr" role="menu"></div><button type="button" class="hn" id="hnx" aria-label="Next">&#8250;</button></div><button type="button" class="hc" id="hc" aria-expanded="false" aria-label="Menu"><svg class="i1" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg><svg class="i2" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></nav>
+<nav class="tb hm" aria-label="Main" data-home="Home"><div class="hs" id="hs"><button type="button" class="hn" id="hpv" aria-label="Previous">&#8249;</button><div class="hr" id="hr" role="menu"></div><button type="button" class="hn" id="hnx" aria-label="Next">&#8250;</button></div><button type="button" class="hc" id="hc" aria-expanded="false" aria-label="Open navigation menu"><svg class="i1" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg class="i2" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></nav>
 <script>
 const COINS={BTC:67000,ETH:3400,SOL:150,BNB:590,XRP:0.62,ADA:0.45,DOGE:0.16,AVAX:36,LINK:15,DOT:7.2,LTC:82,TRX:0.12};
 const TFS=['1m','5m','15m','1h','4h','1d'];
@@ -1895,31 +1921,13 @@ function go(i){i=Math.max(0,Math.min(cards.length-1,i));cur=i;lock=Date.now()+10
  const d=c.el.querySelector('details');if(d&&!d.open)d.open=true;
  c.el.scrollIntoView({behavior:'smooth',block:'start'})}
 
-/* ---------- circle position (drag anywhere) ---------- */
-const SZ=58,M=6,PK='kc_hpos';
-const pr=document.createElement('div');pr.style.cssText='position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)';document.body.appendChild(pr);
-const insets=()=>{const c=getComputedStyle(pr);return{t:parseFloat(c.paddingTop)||0,b:parseFloat(c.paddingBottom)||0}};
-function bounds(){const i=insets();return{x0:M,x1:Math.max(M,innerWidth-SZ-M),y0:M+i.t,y1:Math.max(M+i.t,innerHeight-SZ-M-i.b)}}
-function setXY(x,y){const b=bounds();x=Math.min(b.x1,Math.max(b.x0,x));y=Math.min(b.y1,Math.max(b.y0,y));hc.style.left=x+'px';hc.style.top=y+'px';hc.style.bottom='auto'}
-function applyPos(){const b=bounds();let f=null;try{f=JSON.parse(localStorage.getItem(PK))}catch(e){}
- if(f&&typeof f.fx==='number'&&typeof f.fy==='number')setXY(b.x0+f.fx*(b.x1-b.x0),b.y0+f.fy*(b.y1-b.y0));
- else setXY((innerWidth-SZ)/2,innerHeight-SZ-14-insets().b)}
-function savePos(){const b=bounds(),fx=b.x1>b.x0?(hc.offsetLeft-b.x0)/(b.x1-b.x0):.5,fy=b.y1>b.y0?(hc.offsetTop-b.y0)/(b.y1-b.y0):1;try{localStorage.setItem(PK,JSON.stringify({fx:Math.min(1,Math.max(0,fx)),fy:Math.min(1,Math.max(0,fy))}))}catch(e){}}
-function placeRail(){const r=hc.getBoundingClientRect(),below=(r.top+r.height/2)<innerHeight/2;
- if(below){hs.style.top=(r.bottom+10)+'px';hs.style.bottom='auto'}else{hs.style.bottom=(innerHeight-r.top+10)+'px';hs.style.top='auto'}
- hs.style.transformOrigin=(r.left+r.width/2-hs.offsetLeft)+'px '+(below?'0%':'100%')}
-let drag=null,moved=false;
-hc.addEventListener('pointerdown',e=>{if(e.button>0)return;drag={id:e.pointerId,sx:e.clientX,sy:e.clientY,ox:hc.offsetLeft,oy:hc.offsetTop};moved=false;try{hc.setPointerCapture(e.pointerId)}catch(_){}});
-hc.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;const dx=e.clientX-drag.sx,dy=e.clientY-drag.sy;if(!moved&&Math.hypot(dx,dy)<8)return;if(!moved){moved=true;hc.classList.add('drg');if(nav.classList.contains('open'))setOpen(false)}setXY(drag.ox+dx,drag.oy+dy)});
-const endDrag=e=>{if(!drag||(e&&e.pointerId!==drag.id))return;drag=null;hc.classList.remove('drg');if(moved)savePos()};
-hc.addEventListener('pointerup',endDrag);hc.addEventListener('pointercancel',endDrag);
-addEventListener('resize',()=>{applyPos();if(nav.classList.contains('open'))placeRail()});
-addEventListener('orientationchange',()=>setTimeout(()=>{applyPos();if(nav.classList.contains('open'))placeRail()},250));
-applyPos();
+/* ---------- fixed premium sidebar positioning ---------- */
+function placeRail(){}
 
 function setOpen(o){if(o){render();placeRail()}nav.classList.toggle('open',o);hc.setAttribute('aria-expanded',o?'true':'false');
  if(o){cur=locate();mark()}}
 hc.addEventListener('click',()=>{if(moved){moved=false;return}setOpen(!nav.classList.contains('open'))});
+nav.addEventListener('click',e=>{if(e.target===nav&&nav.classList.contains('open'))setOpen(false)});
 rail.addEventListener('click',e=>{const b=e.target.closest('.hi');if(b)go(+b.dataset.i)});
 pv.addEventListener('click',()=>go(cur-1));
 nx.addEventListener('click',()=>go(cur+1));
