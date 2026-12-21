@@ -19,7 +19,9 @@ jobs:
         with:
           node-version: 22
       - name: Check Supabase client JavaScript syntax
-        run: node --check backend/supabase-client.js
+        run: |
+          node --check backend/supabase-client.js
+          node --check backend/supabase-app-bridge.js
       - name: Ensure legacy Cloudflare backend is removed
         run: |
           test ! -e worker.js
