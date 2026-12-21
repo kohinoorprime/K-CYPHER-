@@ -6,19 +6,19 @@ let totalScripts = 0;
 
 for (const file of files) {
   const html = readFileSync(file, "utf8");
-  if (!/<html\\b/i.test(html) || !/<\\/html>/i.test(html)) {
+  if (!/<html\b/i.test(html) || !/<\/html>/i.test(html)) {
     throw new Error(file + ": missing HTML document root");
   }
-  if (!/<body\\b/i.test(html) || !/<\\/body>/i.test(html)) {
+  if (!/<body\b/i.test(html) || !/<\/body>/i.test(html)) {
     throw new Error(file + ": missing body element");
   }
 
-  const scripts = [...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)];
+  const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
   if (!scripts.length) throw new Error(file + ": no inline scripts found");
 
   scripts.forEach((match, index) => {
     const attrs = match[1] || "";
-    const type = (attrs.match(/\\btype=["']([^"']+)["']/i) || [])[1] || "text/javascript";
+    const type = (attrs.match(/\btype=["']([^"']+)["']/i) || [])[1] || "text/javascript";
     if (!/(java|ecma)script|module/i.test(type)) return;
     new vm.Script(match[2], { filename: file + ":inline-script-" + (index + 1) });
     totalScripts++;
