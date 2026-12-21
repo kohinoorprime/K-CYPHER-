@@ -1927,6 +1927,7 @@ function placeRail(){}
 function setOpen(o){if(o){render();placeRail()}nav.classList.toggle('open',o);hc.setAttribute('aria-expanded',o?'true':'false');
  if(o){cur=locate();mark()}}
 hc.addEventListener('click',()=>{if(moved){moved=false;return}setOpen(!nav.classList.contains('open'))});
+nav.addEventListener('click',e=>{if(e.target===nav&&nav.classList.contains('open'))setOpen(false)});
 rail.addEventListener('click',e=>{const b=e.target.closest('.hi');if(b)go(+b.dataset.i)});
 pv.addEventListener('click',()=>go(cur-1));
 nx.addEventListener('click',()=>go(cur+1));
