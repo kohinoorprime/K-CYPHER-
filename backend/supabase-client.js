@@ -63,7 +63,10 @@
     if (typeof password !== "string" || password.length < 8) {
       throw new TypeError("Password must contain at least 8 characters");
     }
-    const options = metadata && typeof metadata === "object" ? { data: metadata } : undefined;
+    const options = {
+      emailRedirectTo: global.location.origin + global.location.pathname
+    };
+    if (metadata && typeof metadata === "object") options.data = metadata;
     return client.auth.signUp({ email: email.trim(), password, options });
   }
 
