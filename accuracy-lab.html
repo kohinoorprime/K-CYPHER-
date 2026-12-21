@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#F7F6F2">
+<title>KOHINOOR CYPHER · Accuracy Lab</title>
+<style>
+:root{--bg:#F7F6F2;--card:#fff;--line:#E7E3D8;--ink:#172033;--muted:#667085;--gold:#9A6B12;--green:#087B50;--red:#B42336}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px Inter,system-ui,Arial,sans-serif}.wrap{max-width:960px;margin:auto;padding:18px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:6px 0 20px}h1{font-size:clamp(21px,5vw,30px);letter-spacing:.12em;margin:0}h1 span{color:var(--gold)}a{color:var(--gold);font-weight:700;text-decoration:none}.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:17px;margin:12px 0;box-shadow:0 4px 18px #34270b0a}.sub{color:var(--muted);line-height:1.55}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px}.metric{background:#fbfaf7;border:1px solid var(--line);border-radius:12px;padding:13px}.metric small{display:block;color:var(--muted);font-size:12px}.metric strong{display:block;font-size:24px;margin-top:6px}.btn{background:#8c6418;color:#fff;border:0;border-radius:10px;padding:11px 15px;font-weight:700;cursor:pointer}.btn:disabled{opacity:.45;cursor:not-allowed}input[type=file]{max-width:100%;padding:10px;border:1px dashed #c9b98f;border-radius:10px;background:#fff}.note{font-size:13px;color:var(--muted)}.status{padding:10px 12px;border-radius:10px;background:#f7f3e9;color:#73500f}.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:9px;border-bottom:1px solid var(--line);white-space:nowrap}th{color:var(--muted)}.good{color:var(--green)}.bad{color:var(--red)}footer{font-size:12px;color:var(--muted);line-height:1.6;padding:10px 2px 25px}
+</style></head>
+<body><main class="wrap">
+<header><h1>KOHINOOR <span>CYPHER</span></h1><a href="./index.html">← Main Dashboard</a></header>
+<section class="card"><h2>Accuracy Lab</h2><p class="sub">Educational historical test for EMA 9/21 direction consistency. This tool reads a CSV you select on your device; it does not connect to an exchange, send data, or place trades.</p>
+<p><b>Upload candle CSV</b></p><input id="csv" type="file" accept=".csv,text/csv"><p class="note">Required columns: time (optional), open, high, low, close, volume (optional). Use chronological order: oldest candle first. At least 30 rows recommended.</p>
+<button class="btn" id="run" disabled>Run historical test</button><p id="msg" class="status" role="status">Choose a CSV file to begin.</p></section>
+<section class="card"><h3>Test results</h3><div class="grid">
+<div class="metric"><small>Evaluated signals</small><strong id="signals">—</strong></div>
+<div class="metric"><small>Directional accuracy</small><strong id="accuracy">—</strong></div>
+<div class="metric"><small>False-direction rate</small><strong id="false">—</strong></div>
+<div class="metric"><small>Unresolved signals</small><strong id="unresolved">—</strong></div>
+</div><p class="note" id="method">Method: EMA 9/21 crossover, then compare the close five candles later with the signal candle close. This measures historical direction only—not profitability or a trading win rate.</p></section>
+<section class="card"><h3>Recent evaluated signals</h3><div class="tablewrap"><table><thead><tr><th>Row</th><th>Signal</th><th>Close at signal</th><th>Close after 5 candles</th><th>Result</th></tr></thead><tbody id="rows"><tr><td colspan="5" class="sub">No test run yet.</td></tr></tbody></table></div></section>
+<footer>Important: Historical results can be misleading due to sample size, market regime, fees, slippage and overfitting. This lab is for learning and research only. It does not predict future results or provide buy/sell advice. CSV processing happens locally in this browser tab.</footer>
+</main>
+<script>
+(()=>{const file=document.getElementById('csv'),run=document.getElementById('run'),msg=document.getElementById('msg');let text='';
+file.addEventListener('change',async()=>{text='';run.disabled=true;const f=file.files&&file.files[0];if(!f){msg.textContent='Choose a CSV file to begin.';return}try{text=await f.text();run.disabled=false;msg.textContent='Loaded '+f.name+'. Select Run historical test.'}catch(e){msg.textContent='Could not read this file.'}});
+function ema(values,period){const k=2/(period+1),out=[];let prev=values[0];out.push(prev);for(let i=1;i<values.length;i++){prev=values[i]*k+prev*(1-k);out.push(prev)}return out}
+function parseCSV(raw){const lines=raw.replace(/^\uFEFF/,'').trim().split(/\r?\n/);if(lines.length<32)throw Error('Please upload at least 30 candle rows plus a header.');const split=line=>line.split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/).map(x=>x.trim().replace(/^"|"$/g,''));const head=split(lines[0]).map(x=>x.toLowerCase());const ci=head.indexOf('close');if(ci<0)throw Error('CSV must contain a close column.');const ti=head.indexOf('time');const data=lines.slice(1).map((l,i)=>{const a=split(l),c=Number(a[ci]);return{row:i+2,time:ti>=0?a[ti]:'',close:c}}).filter(x=>Number.isFinite(x.close)&&x.close>0);if(data.length<30)throw Error('Not enough valid close prices.');return data}
+run.addEventListener('click',()=>{try{const d=parseCSV(text),cl=d.map(x=>x.close),e9=ema(cl,9),e21=ema(cl,21);let hits=[],pending=0;for(let i=1;i<d.length-5;i++){const up=e9[i]>e21[i]&&e9[i-1]<=e21[i-1],down=e9[i]<e21[i]&&e9[i-1]>=e21[i-1];if(!up&&!down)continue;const later=cl[i+5],delta=later-cl[i],correct=up?delta>0:delta<0;if(delta===0){pending++;continue}hits.push({row:d[i].row,signal:up?'Bullish cross':'Bearish cross',a:cl[i],b:later,correct})}
+const wins=hits.filter(x=>x.correct).length,loss=hits.length-wins,rate=hits.length?wins/hits.length*100:0;
+document.getElementById('signals').textContent=hits.length;document.getElementById('accuracy').textContent=hits.length?rate.toFixed(1)+'%':'—';document.getElementById('false').textContent=hits.length?(100-rate).toFixed(1)+'%':'—';document.getElementById('unresolved').textContent=pending;
+document.getElementById('rows').innerHTML=hits.slice(-12).reverse().map(x=>'<tr><td>'+x.row+'</td><td>'+x.signal+'</td><td>'+x.a.toFixed(6)+'</td><td>'+x.b.toFixed(6)+'</td><td class="'+(x.correct?'good':'bad')+'">'+(x.correct?'Direction matched':'Direction differed')+'</td></tr>').join('')||'<tr><td colspan="5">No EMA crossover signals found in this file.</td></tr>';
+msg.textContent='Test complete: '+d.length+' valid candles analysed. '+hits.length+' signals evaluated.'; }catch(e){msg.textContent=e.message||'Could not run test.'}});
+})();
+</script></body></html>
