@@ -39,7 +39,7 @@ header a{color:var(--gold);text-decoration:none;font-weight:800;font-size:13px}h
 (function(){
 "use strict";
 const cloud=window.KCypherCloud,db=cloud&&cloud.client,$=id=>document.getElementById(id);
-let me=null,rooms=[],active=null,channel=null,toastTimer=null,loading=false;
+let me=null,rooms=[],active=null,channel=null,toastTimer=null,feedRequest=0;
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const initials=s=>String(s||"K").trim().slice(0,1).toUpperCase();
 function say(s){$("notice").textContent=s}
@@ -71,21 +71,22 @@ function renderRooms(){
 }
 async function chooseRoom(id){active=rooms.find(r=>r.id===id);if(!active)return;renderRooms();$("roomTitle").textContent=active.name;$("roomDesc").textContent=active.description;await loadFeed()}
 async function loadFeed(){
- if(!active||loading)return;loading=true;
- const {data:posts,error}=await db.from("community_posts").select("id,room_id,author_id,body,created_at").eq("room_id",active.id).order("created_at",{ascending:false}).limit(40);
- if(error){$("feed").innerHTML='<div class="empty">'+esc(error.message)+'</div>';loading=false;return}
+ if(!active)return;
+ const request=++feedRequest,room=active;
+ const {data:posts,error}=await db.from("community_posts").select("id,room_id,author_id,body,created_at").eq("room_id",room.id).order("created_at",{ascending:false}).limit(40);
+ if(request!==feedRequest)return;
+ if(error){$("feed").innerHTML='<div class="empty">'+esc(error.message)+'</div>';return}
  const ids=(posts||[]).map(p=>p.id);
  let comments=[];
- if(ids.length){const q=await db.from("community_comments").select("id,post_id,author_id,body,created_at").in("post_id",ids).order("created_at",{ascending:true}).limit(400);if(q.error){$("feed").innerHTML='<div class="empty">'+esc(q.error.message)+'</div>';loading=false;return}comments=q.data||[]}
+ if(ids.length){const q=await db.from("community_comments").select("id,post_id,author_id,body,created_at").in("post_id",ids).order("created_at",{ascending:true}).limit(400);if(request!==feedRequest)return;if(q.error){$("feed").innerHTML='<div class="empty">'+esc(q.error.message)+'</div>';return}comments=q.data||[]}
  const authorIds=[...new Set([...(posts||[]).map(p=>p.author_id),...comments.map(c=>c.author_id)])];
- let names={};if(authorIds.length){const p=await db.from("chat_profiles").select("user_id,display_name").in("user_id",authorIds);if(!p.error)(p.data||[]).forEach(x=>names[x.user_id]=x.display_name)}
- if(!(posts||[]).length){$("feed").innerHTML='<div class="empty">No discussions here yet. Start the first conversation!</div>';loading=false;return}
+ let names={};if(authorIds.length){const p=await db.from("chat_profiles").select("user_id,display_name").in("user_id",authorIds);if(request!==feedRequest)return;if(!p.error)(p.data||[]).forEach(x=>names[x.user_id]=x.display_name)}
+ if(!(posts||[]).length){$("feed").innerHTML='<div class="empty">No discussions here yet. Start the first conversation!</div>';return}
  $("feed").innerHTML=posts.map(p=>{
   const list=comments.filter(c=>c.post_id===p.id);
-  return '<article class="post"><div class="post-top"><span class="avatar">'+esc(initials(names[p.author_id]||"Member"))+'</span><span class="by"><strong>'+esc(names[p.author_id]||"K-CYPHER member")+'</strong><small>'+esc(when(p.created_at))+'</small></span><span class="room-tag">'+esc(active.name)+'</span></div><div class="body">'+esc(p.body)+'</div><div class="comments">'+(list.length?list.map(c=>'<div class="comment"><b>'+esc(names[c.author_id]||"Member")+'</b><small>'+esc(when(c.created_at))+'</small><div>'+esc(c.body)+'</div></div>').join(""):'<div class="hint">No replies yet.</div>')+'<form class="reply" data-reply="'+p.id+'"><input name="comment" maxlength="1000" aria-label="Write a reply" placeholder="Write a reply…" required><button type="submit">Reply</button></form></div></article>';
+  return '<article class="post"><div class="post-top"><span class="avatar">'+esc(initials(names[p.author_id]||"Member"))+'</span><span class="by"><strong>'+esc(names[p.author_id]||"K-CYPHER member")+'</strong><small>'+esc(when(p.created_at))+'</small></span><span class="room-tag">'+esc(room.name)+'</span></div><div class="body">'+esc(p.body)+'</div><div class="comments">'+(list.length?list.map(c=>'<div class="comment"><b>'+esc(names[c.author_id]||"Member")+'</b><small>'+esc(when(c.created_at))+'</small><div>'+esc(c.body)+'</div></div>').join(""):'<div class="hint">No replies yet.</div>')+'<form class="reply" data-reply="'+p.id+'"><input name="comment" maxlength="1000" aria-label="Write a reply" placeholder="Write a reply…" required><button type="submit">Reply</button></form></div></article>';
  }).join("");
  $("feed").querySelectorAll("[data-reply]").forEach(f=>f.addEventListener("submit",reply));
- loading=false;
 }
 async function publishPost(e){
  e.preventDefault();const body=$("postBody").value.trim();if(!body||!active)return;
