@@ -39,7 +39,7 @@ Load the pinned SDK first, then the K-CYPHER helper:
 
 The helper exposes `window.KCypherCloud` with:
 
-- `signUp(email, password)`
+- `signUp(email, password, metadata?)`
 - `signIn(email, password)`
 - `signOut()`
 - `currentUser()`
