@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#090909">
+<meta name="description" content="K-CYPHER Crypto Community — learn, discuss and share crypto market knowledge.">
+<title>K-CYPHER · Community</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1"></script>
+<script src="./backend/supabase-client.js"></script>
+<style>
+:root{color-scheme:dark;--bg:#090909;--panel:#14130f;--line:#3b321f;--gold:#e5c06a;--gold2:#a77a24;--muted:#aaa18d;--text:#f6f0df;--green:#8ac7a0}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at 85% 0,#2b210d 0,#090909 42%);color:var(--text);font:15px Inter,system-ui,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;padding:calc(12px + env(safe-area-inset-top)) 15px 12px;background:#0b0b0aef;border-bottom:1px solid var(--line)}
+header a{color:var(--gold);text-decoration:none;font-weight:800;font-size:13px}header h1{font-size:16px;letter-spacing:.15em;margin:0;flex:1}header .dm{border:1px solid var(--gold2);border-radius:11px;padding:10px 12px}
+.layout{max-width:1100px;margin:0 auto;padding:14px;display:grid;grid-template-columns:240px minmax(0,1fr);gap:14px}
+.panel{background:#13120ff2;border:1px solid var(--line);border-radius:18px;box-shadow:0 12px 34px #0005;overflow:hidden}
+.rooms{position:sticky;top:78px;height:max-content}.eyebrow{padding:14px 15px;color:var(--gold);font-size:11px;font-weight:900;letter-spacing:.17em;border-bottom:1px solid var(--line)}
+.room-list{padding:8px}.room{display:flex;width:100%;min-height:48px;align-items:center;gap:10px;padding:10px;border:1px solid transparent;border-radius:12px;background:transparent;color:var(--text);text-align:left;font:inherit;cursor:pointer}.room.active{background:#2b2415;border-color:#806329}.coin{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(145deg,#e5c06a,#8a6016);color:#171109;font-size:11px;font-weight:900;flex:0 0 auto}
+.feed{min-width:0}.feed-head{padding:16px 17px;border-bottom:1px solid var(--line)}.feed-head h2{font-size:18px;margin:0 0 5px}.feed-head p{margin:0;color:var(--muted);font-size:13px;line-height:1.5}
+.compose{padding:14px;border-bottom:1px solid var(--line)}textarea{display:block;width:100%;min-height:92px;resize:vertical;border:1px solid var(--line);border-radius:13px;background:#090909;color:var(--text);padding:12px;font:inherit;line-height:1.5}textarea:focus,input:focus{outline:2px solid var(--gold);outline-offset:1px}.compose-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px}.hint{color:var(--muted);font-size:11px}.gold-btn{border:1px solid #9a762d;background:linear-gradient(145deg,#e5c06a,#9a6b12);color:#151109;border-radius:12px;min-height:42px;padding:0 16px;font-weight:900;cursor:pointer}.gold-btn:disabled{opacity:.5;cursor:not-allowed}
+#feed{padding:12px;display:flex;flex-direction:column;gap:12px}.post{border:1px solid var(--line);background:#17150f;border-radius:16px;padding:14px}.post-top{display:flex;align-items:center;gap:9px}.avatar{width:36px;height:36px;display:grid;place-items:center;border-radius:50%;background:linear-gradient(145deg,#e5c06a,#76500e);color:#171109;font-weight:900;flex:0 0 auto}.by{min-width:0;flex:1}.by strong{display:block;font-size:13px}.by small{color:var(--muted);font-size:11px}.room-tag{font-size:10px;color:var(--gold);border:1px solid #6d5527;padding:4px 7px;border-radius:999px}.body{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;margin:13px 0 12px}.comments{border-top:1px solid #342c1d;padding-top:10px}.comment{padding:7px 0;font-size:12px;line-height:1.5}.comment b{color:var(--gold)}.comment small{color:var(--muted);margin-left:6px}.reply{display:flex;gap:8px;margin-top:8px}.reply input{min-width:0;flex:1;border:1px solid var(--line);border-radius:10px;background:#090909;color:var(--text);padding:10px;font:inherit;font-size:13px}.reply button{min-width:64px;border:1px solid #70551f;background:#241d10;color:var(--gold);border-radius:10px;font-weight:800}
+.empty,.notice{padding:22px;text-align:center;color:var(--muted);line-height:1.6}.rules{margin:12px;padding:12px 14px;border:1px solid #4b3a1c;border-radius:13px;color:var(--muted);font-size:11px;line-height:1.6}.rules b{color:var(--gold)}.toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);max-width:90vw;background:#2a2417;border:1px solid #806329;color:var(--text);padding:11px 15px;border-radius:12px;z-index:9;display:none}
+@media(max-width:700px){.layout{display:flex;flex-direction:column;padding:9px;gap:9px}.rooms{position:static}.room-list{display:flex;gap:7px;overflow-x:auto}.room{width:auto;flex:0 0 auto;min-height:42px;padding:7px 10px}.coin{width:26px;height:26px}.eyebrow{padding:10px 12px}.feed-head{padding:13px}.compose{padding:11px}#feed{padding:9px}.post{padding:12px}header h1{font-size:14px;letter-spacing:.1em}header .dm{padding:9px}}
+</style>
+</head>
+<body>
+<header><a href="./index.html">‹ MARKET</a><h1>K-CYPHER COMMUNITY</h1><a class="dm" href="./chat.html">Private chat</a></header>
+<main class="layout" id="app" hidden>
+<aside class="panel rooms"><div class="eyebrow">DISCUSSION ROOMS</div><div class="room-list" id="rooms"></div><div class="rules"><b>COMMUNITY RULES</b><br>Learn and discuss respectfully. Posts are educational, not investment advice. No guaranteed-profit claims. Never share passwords, private keys or recovery phrases.</div></aside>
+<section class="panel feed">
+<div class="feed-head"><h2 id="roomTitle">Market Talk</h2><p id="roomDesc">General crypto market education and news discussion.</p></div>
+<form class="compose" id="postForm"><label for="postBody" class="hint">Start a discussion in this room</label><textarea id="postBody" maxlength="2000" placeholder="Share a market observation, question or learning…" required></textarea><div class="compose-foot"><span class="hint">Up to 2,000 characters</span><button class="gold-btn" id="postBtn" type="submit">Publish post</button></div></form>
+<div id="feed"><div class="empty">Loading community discussions…</div></div>
+</section>
+</main>
+<div class="notice" id="notice">Checking your K-CYPHER account…</div><div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+(function(){
+"use strict";
+const cloud=window.KCypherCloud,db=cloud&&cloud.client,$=id=>document.getElementById(id);
+let me=null,rooms=[],active=null,channel=null,toastTimer=null,loading=false;
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const initials=s=>String(s||"K").trim().slice(0,1).toUpperCase();
+function say(s){$("notice").textContent=s}
+function toast(s){const el=$("toast");el.textContent=s;el.style.display="block";clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.style.display="none",2800)}
+function displayName(u){const m=u.user_metadata||{};return String(m.full_name||m.name||(u.email||"K-CYPHER member").split("@")[0]).slice(0,40)}
+function when(v){return new Date(v).toLocaleString([], {month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"})}
+async function start(){
+ if(!cloud||!db){say("K-CYPHER cloud connection is unavailable. Please refresh.");return}
+ try{me=await cloud.currentUser()}catch(e){say("Please sign in on the K-CYPHER market page first. ");const a=document.createElement("a");a.href="./index.html";a.textContent="Open sign in";a.style.color="var(--gold)";$("notice").appendChild(a);return}
+ const {error:profileError}=await db.from("chat_profiles").upsert({user_id:me.id,display_name:displayName(me)},{onConflict:"user_id"});
+ if(profileError)throw profileError;
+ $("app").hidden=false;$("notice").hidden=true;
+ $("postForm").addEventListener("submit",publishPost);
+ await loadRooms();
+ channel=db.channel("kcypher-community-feed")
+ .on("postgres_changes",{event:"INSERT",schema:"public",table:"community_posts"},payload=>{if(active&&payload.new.room_id===active.id)loadFeed()})
+ .on("postgres_changes",{event:"INSERT",schema:"public",table:"community_comments"},()=>loadFeed())
+ .subscribe();
+}
+async function loadRooms(){
+ const {data,error}=await db.from("community_rooms").select("id,slug,name,description").order("name");
+ if(error)throw error;rooms=data||[];
+ if(!rooms.length){$("feed").innerHTML='<div class="empty">No discussion rooms are available yet.</div>';return}
+ active=rooms.find(r=>r.slug==="market-talk")||rooms[0];renderRooms();await chooseRoom(active.id);
+}
+function renderRooms(){
+ $("rooms").innerHTML=rooms.map(r=>'<button class="room '+(active&&active.id===r.id?"active":"")+'" type="button" data-room="'+r.id+'"><span class="coin">'+esc(r.slug==="bitcoin"?"₿":r.slug==="ethereum"?"Ξ":r.slug==="altcoins"?"ALT":"KC")+'</span><b>'+esc(r.name)+'</b></button>').join("");
+ $("rooms").querySelectorAll("[data-room]").forEach(b=>b.addEventListener("click",()=>chooseRoom(b.dataset.room)));
+}
+async function chooseRoom(id){active=rooms.find(r=>r.id===id);if(!active)return;renderRooms();$("roomTitle").textContent=active.name;$("roomDesc").textContent=active.description;await loadFeed()}
+async function loadFeed(){
+ if(!active||loading)return;loading=true;
+ const {data:posts,error}=await db.from("community_posts").select("id,room_id,author_id,body,created_at").eq("room_id",active.id).order("created_at",{ascending:false}).limit(40);
+ if(error){$("feed").innerHTML='<div class="empty">'+esc(error.message)+'</div>';loading=false;return}
+ const ids=(posts||[]).map(p=>p.id);
+ let comments=[];
+ if(ids.length){const q=await db.from("community_comments").select("id,post_id,author_id,body,created_at").in("post_id",ids).order("created_at",{ascending:true}).limit(400);if(q.error){$("feed").innerHTML='<div class="empty">'+esc(q.error.message)+'</div>';loading=false;return}comments=q.data||[]}
+ const authorIds=[...new Set([...(posts||[]).map(p=>p.author_id),...comments.map(c=>c.author_id)])];
+ let names={};if(authorIds.length){const p=await db.from("chat_profiles").select("user_id,display_name").in("user_id",authorIds);if(!p.error)(p.data||[]).forEach(x=>names[x.user_id]=x.display_name)}
+ if(!(posts||[]).length){$("feed").innerHTML='<div class="empty">No discussions here yet. Start the first conversation!</div>';loading=false;return}
+ $("feed").innerHTML=posts.map(p=>{
+  const list=comments.filter(c=>c.post_id===p.id);
+  return '<article class="post"><div class="post-top"><span class="avatar">'+esc(initials(names[p.author_id]||"Member"))+'</span><span class="by"><strong>'+esc(names[p.author_id]||"K-CYPHER member")+'</strong><small>'+esc(when(p.created_at))+'</small></span><span class="room-tag">'+esc(active.name)+'</span></div><div class="body">'+esc(p.body)+'</div><div class="comments">'+(list.length?list.map(c=>'<div class="comment"><b>'+esc(names[c.author_id]||"Member")+'</b><small>'+esc(when(c.created_at))+'</small><div>'+esc(c.body)+'</div></div>').join(""):'<div class="hint">No replies yet.</div>')+'<form class="reply" data-reply="'+p.id+'"><input name="comment" maxlength="1000" aria-label="Write a reply" placeholder="Write a reply…" required><button type="submit">Reply</button></form></div></article>';
+ }).join("");
+ $("feed").querySelectorAll("[data-reply]").forEach(f=>f.addEventListener("submit",reply));
+ loading=false;
+}
+async function publishPost(e){
+ e.preventDefault();const body=$("postBody").value.trim();if(!body||!active)return;
+ $("postBtn").disabled=true;
+ const {error}=await db.from("community_posts").insert({room_id:active.id,author_id:me.id,body});
+ $("postBtn").disabled=false;
+ if(error){toast("Post not published: "+error.message);return}
+ $("postBody").value="";toast("Your discussion is published.");await loadFeed();
+}
+async function reply(e){
+ e.preventDefault();const form=e.currentTarget,input=form.elements.comment,body=input.value.trim();if(!body)return;
+ const btn=form.querySelector("button");btn.disabled=true;
+ const {error}=await db.from("community_comments").insert({post_id:form.dataset.reply,author_id:me.id,body});
+ btn.disabled=false;if(error){toast("Reply not sent: "+error.message);return}
+ input.value="";toast("Reply added.");await loadFeed();
+}
+start().catch(e=>{say("Community setup issue: "+(e.message||"Please try again."));console.error(e)});
+})();
+</script>
+</body>
+</html>
