@@ -1,0 +1,24 @@
+name: Backend Foundation Checks
+
+on:
+  push:
+    branches:
+      - feature/backend-foundation
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  worker-syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check Worker JavaScript syntax
+        run: node --check worker.js
+      - name: Check migration file exists
+        run: test -s migrations/0001_initial.sql
