@@ -220,7 +220,7 @@
     if (button) button.disabled = true;
     try {
       if (action === "up") {
-        const result = await cloud.signUp(email, password);
+        const result = await cloud.signUp(email, password, { full_name: name });
         if (result.error) throw result.error;
         if (result.data && result.data.session && result.data.user) {
           await activateCloudUser(result.data.user);
