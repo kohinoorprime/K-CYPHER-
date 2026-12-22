@@ -65,6 +65,13 @@
           '<div id="kc-profile-msg" class="kc-msg" role="status" aria-live="polite"></div>' +
           '<button class="kc-b kc-w" type="button" data-profile-action="save">Save profile</button>' +
         '</section>' +
+        '<section class="kc-k" data-settings-ui="1"><div class="kc-h">SETTINGS &amp; PREFERENCES</div>' +
+          '<div class="kc-row"><div><b>Market price notifications</b><div class="kc-m">Browser alerts when a saved price alert is reached.</div></div><label style="display:flex;align-items:center;gap:8px;margin:0"><input id="kc-market-notifications" type="checkbox" style="width:22px;height:22px;min-height:22px" ' + (profile.preferences && profile.preferences.marketNotifications ? 'checked' : '') + '><span>On</span></label></div>' +
+          '<div class="kc-m" id="kc-notification-status" role="status" aria-live="polite">' + (("Notification" in window) ? ('Browser permission: ' + esc(Notification.permission)) : 'Browser notifications are not supported here.') + '</div>' +
+          '<div class="kc-note">Enable the switch, then allow notifications in your browser prompt. This setting controls browser price alerts only; Android push notifications need a separate native setup.</div>' +
+          '<div class="kc-row"><div><b>Language</b><div class="kc-m">Choose English or Hindi from the main menu language setting.</div></div></div>' +
+          '<div class="kc-row"><div><b>Theme</b><div class="kc-m">The existing approved dashboard design is preserved. Theme switching is not enabled yet.</div></div></div>' +
+        '</section>' +
         '<section class="kc-k"><div class="kc-h">ACCOUNT SECURITY</div>' +
           '<label for="kc-profile-password">New password</label><input id="kc-profile-password" type="password" minlength="8" maxlength="72" autocomplete="new-password" placeholder="At least 8 characters">' +
           '<button class="kc-b kc-w kc-o" type="button" data-profile-action="password">Update password</button>' +
@@ -188,8 +195,48 @@
     }
   });
 
-  accountRoot.addEventListener("change", (event) => {
-    if (event.target && event.target.id === "kc-profile-file") uploadPhoto(event.target.files && event.target.files[0]);
+  accountRoot.addEventListener("change", async (event) => {
+    if (event.target && event.target.id === "kc-profile-file") {
+      uploadPhoto(event.target.files && event.target.files[0]);
+      return;
+    }
+    if (event.target && event.target.id === "kc-market-notifications") {
+      const toggle = event.target;
+      let enabled = !!toggle.checked;
+      if (enabled) {
+        if (!("Notification" in window)) {
+          enabled = false;
+          status("Browser notifications are not supported on this device.", "error");
+        } else if (Notification.permission !== "granted") {
+          try {
+            const permission = await Notification.requestPermission();
+            if (permission !== "granted") {
+              enabled = false;
+              status("Notification permission was not granted. You can enable it in browser site settings.", "error");
+            }
+          } catch (error) {
+            enabled = false;
+            status("Could not request notification permission.", "error");
+          }
+        }
+      }
+      toggle.checked = enabled;
+      localStorage.setItem("kc_market_notifications", enabled ? "on" : "off");
+      const preferences = Object.assign({}, state.profile.preferences || {}, { marketNotifications: enabled });
+      const nextProfile = Object.assign({}, state.profile, { preferences });
+      try {
+        const { error } = await cloud.saveCloudData({ profile: nextProfile });
+        if (error) throw error;
+        state.profile = nextProfile;
+        const label = $("kc-notification-status");
+        if (label) label.textContent = "Browser permission: " + (("Notification" in window) ? Notification.permission : "unsupported") + " · Preference: " + (enabled ? "On" : "Off");
+        status("Notification preference saved.", "success");
+      } catch (error) {
+        toggle.checked = !!(state.profile.preferences && state.profile.preferences.marketNotifications);
+        localStorage.setItem("kc_market_notifications", toggle.checked ? "on" : "off");
+        status(error && error.message ? error.message : "Could not save notification preference.", "error");
+      }
+    }
   });
 
   const body = $("kcb");
