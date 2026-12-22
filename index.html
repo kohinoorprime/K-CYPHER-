@@ -300,6 +300,15 @@ button:disabled{cursor:not-allowed;opacity:.55}
 #kc-intro{animation:kc-intro-failsafe .45s ease 3.2s forwards}
 
 
+
+/* Read-only market screener: follows the existing dashboard card style. */
+#kc-market-screener .ks-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+#kc-market-screener .ks-controls label{display:block;min-width:0;color:var(--mut);font-size:13px}
+#kc-market-screener .ks-controls input,#kc-market-screener .ks-controls select{width:100%;min-height:44px;margin-top:5px;padding:9px 10px;border:1px solid var(--line);border-radius:9px;background:#F7F6F2;color:var(--tx);font:inherit}
+#kc-market-screener .ks-table{min-width:520px}
+#kc-market-screener .ks-table td,#kc-market-screener .ks-table th{white-space:nowrap}
+#kc-market-screener .ks-table tbody tr[data-active="1"]{background:#F8F2E5}
+@media(max-width:560px){#kc-market-screener .ks-controls{grid-template-columns:1fr 1fr}#kc-market-screener .ks-controls label:first-child{grid-column:1/-1}}
 </style>
 <style>
 /* === KOHINOOR CYPHER: premium black & gold side navigation === */
@@ -342,6 +351,24 @@ nav.tb.hm button.hi.act span{color:#F0D58D!important}
 <div id="fsh">Rotate your phone to landscape &#8635;</div>
 <div class="lab-entry"><a href="./accuracy-lab.html">Historical Accuracy Lab ↗</a></div>
 <div class="mut" id="market-rank-note" style="margin:10px 0 6px">Top 100 USDT spot pairs · ranked by 24h quote volume</div><div class="rkin" style="margin-bottom:8px"><label>Find a coin<input id="coin-search" type="search" placeholder="Search symbol, e.g. BTC" autocomplete="off"></label></div><div class="row" id="coins"></div>
+
+<div class="c full" id="kc-market-screener">
+  <details class="fd" id="kc-screener-details">
+    <summary><h2 id="ks-title" style="margin:0">Market Screener · Top 100 Spot</h2></summary>
+    <p class="mut" id="ks-note">Read-only market data. Values come from the connected public exchange feed; unavailable fields are shown as —.</p>
+    <div class="ks-controls">
+      <label id="ks-search-label">Search coin<input id="ks-search" type="search" placeholder="BTC, ETH..." maxlength="20" autocomplete="off"></label>
+      <label id="ks-filter-label">Filter<select id="ks-filter"><option value="all">All coins</option><option value="gainers">Gainers</option><option value="losers">Losers</option></select></label>
+      <label id="ks-sort-label">Sort by<select id="ks-sort"><option value="volume">24h volume</option><option value="change">24h change</option><option value="price">Price</option><option value="symbol">Symbol</option></select></label>
+    </div>
+    <div class="sc"><table class="ks-table" aria-label="Read-only crypto market screener">
+      <thead><tr><th id="ks-h-symbol">Coin</th><th id="ks-h-price">Price</th><th id="ks-h-change">24h change</th><th id="ks-h-volume">24h volume</th></tr></thead>
+      <tbody id="ks-rows"><tr><td colspan="4" class="mut">Waiting for market data…</td></tr></tbody>
+    </table></div>
+    <p class="mut" id="ks-status" aria-live="polite">Market data is informational only; this screen does not place orders.</p>
+  </details>
+</div>
+
 <div class="row" id="tfs"></div>
 <div class="g">
   <div class="c full cc"><button class="fsb" id="fsb" data-act="fs" aria-label="Fullscreen">&#9974;</button><h2 id="ct">Chart</h2><div id="price"></div><div id="tv" data-h="420" style="height:420px"></div><canvas id="cv" style="display:none"></canvas>
@@ -424,10 +451,10 @@ async function candles(s,t){
 const LTKP=[
   {n:'Binance',u:'https://api.binance.com/api/v3/ticker/24hr',p:d=>d.map(x=>[x.symbol,+x.lastPrice,+x.priceChangePercent,+x.quoteVolume])},
   {n:'Binance Data',u:'https://data-api.binance.vision/api/v3/ticker/24hr',p:d=>d.map(x=>[x.symbol,+x.lastPrice,+x.priceChangePercent,+x.quoteVolume])},
-  {n:'Bybit',u:'https://api.bybit.com/v5/market/tickers?category=spot',p:d=>d.result.list.filter(x=>/USDT$/.test(x.symbol)).map(x=>[x.symbol.replace(/USDT$/,''),+x.lastPrice,+x.price24hPcnt*100])},
-  {n:'OKX',u:'https://www.okx.com/api/v5/market/tickers?instType=SPOT',p:d=>d.data.filter(x=>/-USDT$/.test(x.instId)).map(x=>[x.instId.replace('-USDT',''),+x.last,(+x.last/+x.open24h-1)*100])},
-  {n:'KuCoin',u:'https://api.kucoin.com/api/v1/market/allTickers',p:d=>d.data.ticker.filter(x=>/-USDT$/.test(x.symbol)).map(x=>[x.symbol.replace('-USDT',''),+x.last,+x.changeRate*100])},
-  {n:'Gate',u:'https://api.gateio.ws/api/v4/spot/tickers',p:d=>d.filter(x=>/_USDT$/.test(x.currency_pair)).map(x=>[x.currency_pair.replace('_USDT',''),+x.last,+x.change_percentage])}];
+  {n:'Bybit',u:'https://api.bybit.com/v5/market/tickers?category=spot',p:d=>d.result.list.filter(x=>/USDT$/.test(x.symbol)).map(x=>[x.symbol.replace(/USDT$/,''),+x.lastPrice,+x.price24hPcnt*100,+x.turnover24h])},
+  {n:'OKX',u:'https://www.okx.com/api/v5/market/tickers?instType=SPOT',p:d=>d.data.filter(x=>/-USDT$/.test(x.instId)).map(x=>[x.instId.replace('-USDT',''),+x.last,(+x.last/+x.open24h-1)*100,+x.volCcy24h])},
+  {n:'KuCoin',u:'https://api.kucoin.com/api/v1/market/allTickers',p:d=>d.data.ticker.filter(x=>/-USDT$/.test(x.symbol)).map(x=>[x.symbol.replace('-USDT',''),+x.last,+x.changeRate*100,+x.volValue])},
+  {n:'Gate',u:'https://api.gateio.ws/api/v4/spot/tickers',p:d=>d.filter(x=>/_USDT$/.test(x.currency_pair)).map(x=>[x.currency_pair.replace('_USDT',''),+x.last,+x.change_percentage,+x.quote_volume])}];
 let TV=0,tkBusy=false;
 async function tickers(){
   if(tkBusy)return;tkBusy=true;
@@ -436,12 +463,12 @@ async function tickers(){
       try{const rows=LTKP[i].p(await jget(LTKP[i].u,5000)),m={};
         if(i===0||i===1){
           const ranked=rows.filter(([pair,p,ch,v])=>pair.endsWith('USDT')&&/^[A-Z0-9]{2,16}USDT$/.test(pair)&&p>0&&Number.isFinite(v)&&v>0).sort((a,b)=>b[3]-a[3]).slice(0,100);
-          if(ranked.length>=50){COINS=Object.fromEntries(ranked.map(([pair,p])=>[pair.replace(/USDT$/,''),p]));ranked.forEach(([pair,p,ch])=>{const s=pair.replace(/USDT$/,'');m[s]={p,ch:isFinite(ch)?ch:0}});ui()}
+          if(ranked.length>=50){COINS=Object.fromEntries(ranked.map(([pair,p])=>[pair.replace(/USDT$/,''),p]));ranked.forEach(([pair,p,ch])=>{const s=pair.replace(/USDT$/,'');m[s]={p,ch:isFinite(ch)?ch:0,v:Number.isFinite(+v)?+v:0}});ui()}
         }
-        if(!Object.keys(m).length)rows.forEach(([s,p,ch])=>{if(COINS[s]!==undefined&&p>0)m[s]={p,ch:isFinite(ch)?ch:0}});
+        if(!Object.keys(m).length)rows.forEach(([s,p,ch,v])=>{if(COINS[s]!==undefined&&p>0)m[s]={p,ch:isFinite(ch)?ch:0,v:Number.isFinite(+v)?+v:0}});
         if(Object.keys(m).length>=Math.min(5,Object.keys(COINS).length)){
           TV=i;const n=Date.now();lastOk=n;live=true;
-          for(const s in m)LTK[s]={p:m[s].p,ch:m[s].ch,t:n}
+          for(const s in m)LTK[s]={p:m[s].p,ch:m[s].ch,v:m[s].v,t:n}
           return true}}catch(e){}}
     if(Date.now()-lastOk>30000)live=false;return false
   }finally{tkBusy=false}}
@@ -1864,5 +1891,56 @@ if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matc
 <script src="./backend/supabase-app-bridge.js"></script>
 <script src="./backend/profile-manager.js"></script>
 <script src="./backend/bottom-navigation.js"></script>
+
+<script>
+(function(){
+  const byId=id=>document.getElementById(id),root=byId('kc-market-screener');
+  if(!root)return;
+  const search=byId('ks-search'),filter=byId('ks-filter'),sort=byId('ks-sort'),rows=byId('ks-rows');
+  const labels={
+    en:{title:'Market Screener · Top 100 Spot',note:'Read-only market data. Values come from the connected public exchange feed; unavailable fields are shown as —.',search:'Search coin',searchPh:'BTC, ETH...',filter:'Filter',all:'All coins',gainers:'Gainers',losers:'Losers',sort:'Sort by',volume:'24h volume',change:'24h change',price:'Price',symbol:'Symbol',coin:'Coin',status:'Market data is informational only; this screen does not place orders.',none:'No matching coins.',offline:'Live feed unavailable; showing only the latest values received.',count:n=>n+' coins shown'},
+    hi:{title:'मार्केट स्क्रीनर · टॉप 100 स्पॉट',note:'केवल मार्केट डेटा। जानकारी सार्वजनिक एक्सचेंज फ़ीड से आती है; अनुपलब्ध डेटा — के रूप में दिखेगा।',search:'कॉइन खोजें',searchPh:'BTC, ETH...',filter:'फ़िल्टर',all:'सभी कॉइन',gainers:'बढ़त वाले',losers:'गिरावट वाले',sort:'क्रम',volume:'24 घंटे वॉल्यूम',change:'24 घंटे बदलाव',price:'कीमत',symbol:'नाम',coin:'कॉइन',status:'यह जानकारी केवल देखने के लिए है; यहाँ कोई ऑर्डर नहीं लगाया जाता।',none:'कोई मिलता-जुलता कॉइन नहीं मिला।',offline:'लाइव फ़ीड उपलब्ध नहीं; केवल हाल में मिला डेटा दिखाया जा रहा है।',count:n=>n+' कॉइन दिख रहे हैं'}
+  };
+  const isHi=()=>document.documentElement.lang==='hi';
+  const compact=v=>{if(!Number.isFinite(v)||v<=0)return '—';if(v>=1e9)return '
+</html>+(v/1e9).toFixed(2)+'B';if(v>=1e6)return '
+</html>+(v/1e6).toFixed(2)+'M';if(v>=1e3)return '
+</html>+(v/1e3).toFixed(2)+'K';return '
+</html>+v.toFixed(2)};
+  const cell=(tr,value,cls)=>{const td=document.createElement('td');td.textContent=value;if(cls)td.className=cls;tr.appendChild(td)};
+  function localize(){
+    const t=labels[isHi()?'hi':'en'];
+    byId('ks-title').textContent=t.title;byId('ks-note').textContent=t.note;
+    byId('ks-search-label').childNodes[0].textContent=t.search;search.placeholder=t.searchPh;
+    byId('ks-filter-label').childNodes[0].textContent=t.filter;byId('ks-sort-label').childNodes[0].textContent=t.sort;
+    filter.options[0].text=t.all;filter.options[1].text=t.gainers;filter.options[2].text=t.losers;
+    sort.options[0].text=t.volume;sort.options[1].text=t.change;sort.options[2].text=t.price;sort.options[3].text=t.symbol;
+    byId('ks-h-symbol').textContent=t.coin;byId('ks-h-price').textContent=t.price;byId('ks-h-change').textContent=t.change;byId('ks-h-volume').textContent=t.volume;
+    byId('ks-status').textContent=t.status;
+  }
+  function render(){
+    if(typeof COINS==='undefined'||typeof LTK==='undefined')return;
+    const t=labels[isHi()?'hi':'en'],q=search.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,20);
+    let data=Object.keys(COINS).filter(s=>/^[A-Z0-9]{2,16}$/.test(s)).map(s=>{
+      const v=LTK[s]||{};
+      return {s,p:Number(v.p)||0,ch:Number.isFinite(Number(v.ch))?Number(v.ch):null,vol:Number.isFinite(Number(v.v))?Number(v.v):null};
+    });
+    data=data.filter(x=>(!q||x.s.includes(q))&&(filter.value==='all'||(filter.value==='gainers'?x.ch!==null&&x.ch>0:x.ch!==null&&x.ch<0)));
+    const key=sort.value;
+    data.sort((a,b)=>key==='symbol'?a.s.localeCompare(b.s):key==='price'?(b.p-a.p||a.s.localeCompare(b.s)):key==='change'?((b.ch??-Infinity)-(a.ch??-Infinity)||a.s.localeCompare(b.s)):((b.vol??-1)-(a.vol??-1)||a.s.localeCompare(b.s)));
+    rows.replaceChildren();
+    if(!data.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=4;td.className='mut';td.textContent=t.none;tr.appendChild(td);rows.appendChild(tr)}
+    data.forEach(x=>{const tr=document.createElement('tr');if(x.s===sym)tr.dataset.active='1';cell(tr,x.s);cell(tr,x.p>0?'
+</html>+fmt(x.p):'—');cell(tr,x.ch===null?'—':(x.ch>0?'+':'')+x.ch.toFixed(2)+'%',x.ch===null?'mut':x.ch>0?'up':x.ch<0?'dn':'nu');cell(tr,compact(x.vol));rows.appendChild(tr)});
+    const ready=data.filter(x=>x.p>0).length;
+    byId('ks-status').textContent=(live?t.count(data.length):t.offline+' '+t.count(data.length))+' · '+ready+' prices available';
+  }
+  search.addEventListener('input',render);filter.addEventListener('change',render);sort.addEventListener('change',render);
+  localize();render();
+  new MutationObserver(()=>{localize();render()}).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+  setInterval(render,8000);
+})();
+</script>
+
 </body>
 </html>
