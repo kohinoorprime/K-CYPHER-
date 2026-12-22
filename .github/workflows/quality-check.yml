@@ -18,6 +18,12 @@ jobs:
           node-version: 22
       - name: Check inline JavaScript syntax
         run: node scripts/check-html.mjs
+      - name: Install Playwright Chromium
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Run desktop and mobile browser smoke tests
+        run: node scripts/test-intelligence-browser.mjs
       - name: Check Supabase and profile JavaScript syntax
         run: |
           node --check backend/supabase-client.js

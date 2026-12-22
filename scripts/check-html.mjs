@@ -1,7 +1,7 @@
 import { readFileSync, existsSync } from "node:fs";
 import vm from "node:vm";
 
-const htmlFiles = ["index.html", "accuracy-lab.html", "community.html", "chat.html"];
+const htmlFiles = ["index.html", "accuracy-lab.html", "community.html", "chat.html", "intelligence.html"];
 const backendScripts = ["backend/supabase-client.js", "backend/supabase-app-bridge.js"];
 let totalScripts = 0;
 
