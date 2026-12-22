@@ -18,3 +18,8 @@ jobs:
           node-version: 22
       - name: Check inline JavaScript syntax
         run: node scripts/check-html.mjs
+      - name: Check Supabase and profile JavaScript syntax
+        run: |
+          node --check backend/supabase-client.js
+          node --check backend/supabase-app-bridge.js
+          node --check backend/profile-manager.js
