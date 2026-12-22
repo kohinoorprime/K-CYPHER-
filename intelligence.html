@@ -28,7 +28,7 @@ main{max-width:1180px;margin:0 auto;padding:18px 14px}.intro{display:flex;align-
 <section class="grid">
 <div class="card metric"><div class="label">Spot pairs tracked</div><div class="value" id="spot-count">—</div><div class="sub">Top 100 USDT pairs by 24h quote volume</div></div>
 <div class="card metric"><div class="label">Top-100 spot volume</div><div class="value" id="spot-volume">—</div><div class="sub">24-hour reported quote volume</div></div>
-<div class="card metric"><div class="label">Futures pairs</div><div class="value" id="futures-count">—</div><div class="sub">USDT perpetual market feed</div></div>
+<div class="card metric"><div class="label">Futures pairs</div><div class="value" id="futures-count">—</div><div class="sub">USDT futures market feed</div></div>
 <div class="card metric"><div class="label">Fear &amp; Greed</div><div class="value" id="fng-value">—</div><div class="sub" id="fng-label">Alternative.me index</div></div>
 <div class="card wide"><h2>Spot market breadth · Top 100</h2><div class="section-head"><b id="breadth-summary">Waiting for spot data</b><span class="pill" id="breadth-pct">—</span></div><div class="breadth" aria-label="Gainers, unchanged and losers"><span id="breadth-up" style="width:0;background:#0a7f4f"></span><span id="breadth-flat" style="width:0;background:#a1a1aa"></span><span id="breadth-down" style="width:0;background:#c0213a"></span></div><div class="legend"><span><b class="up" id="gainer-count">—</b> Gainers</span><span><b id="flat-count">—</b> Unchanged</span><span><b class="down" id="loser-count">—</b> Losers</span></div></div>
 <div class="card wide"><h2>Market data coverage</h2><div class="stack"><div class="funding-row"><span>Spot prices &amp; 24h volume</span><b id="spot-state">Pending</b></div><div class="funding-row"><span>USDT futures &amp; funding</span><b id="futures-state">Pending</b></div><div class="funding-row"><span>Open interest history</span><b id="oi-state">Pending</b></div><div class="funding-row"><span>Sentiment index</span><b id="sentiment-state">Pending</b></div></div></div>
@@ -87,7 +87,7 @@ var list=$("funding-list");list.replaceChildren();
 if(!sorted.length){var e=document.createElement("div");e.className="empty";e.textContent="Funding data unavailable.";list.appendChild(e);}
 else{
 var chosen=sorted.slice(0,3).map(function(x){return {s:x.symbol,v:number(x.lastFundingRate)*100};}).concat(sorted.slice(-3).reverse().map(function(x){return {s:x.symbol,v:number(x.lastFundingRate)*100};}));
-chosen.forEach(function(x,i){var d=document.createElement("div");d.className="funding-row";var left=document.createElement("span");left.textContent=(i===0?"Highest positive · ":i===3?"Lowest / negative · ":"")+x.s;var right=document.createElement("b");right.textContent=pct(x.v);right.className=x.v>0?"up":x.v<0?"down":"neutral";d.append(left,right);list.appendChild(d);});
+chosen.forEach(function(x,i){var d=document.createElement("div");d.className="funding-row";var left=document.createElement("span");left.textContent=(i===0?"Highest positive · ":i===3?"Lowest funding · ":"")+x.s;var right=document.createElement("b");right.textContent=pct(x.v);right.className=x.v>0?"up":x.v<0?"down":"neutral";d.append(left,right);list.appendChild(d);});
 }
 }
 function renderOI(){
