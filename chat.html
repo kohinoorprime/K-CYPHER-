@@ -23,10 +23,17 @@ header a{color:var(--gold);text-decoration:none;font-size:14px;font-weight:700}h
 .composer{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line);padding-bottom:calc(12px + env(safe-area-inset-bottom))}.composer input{flex:1;min-width:0;min-height:46px;padding:10px 13px;border-radius:13px;border:1px solid var(--line);background:#090909;color:var(--text);font:inherit}.composer input:focus,#search:focus{outline:2px solid var(--gold);outline-offset:1px}.send{min-width:78px}
 .notice{padding:18px;text-align:center;color:var(--muted);line-height:1.6}.notice a{color:var(--gold)}
 @media(max-width:680px){.wrap{display:flex;flex-direction:column;height:calc(100dvh - 66px);padding:9px;gap:9px}.people{flex:0 0 190px}.conversation{flex:1;min-height:300px}.section{padding:10px 12px}#search{margin:8px 10px;padding:9px}.person{min-height:54px;padding:6px}.avatar{width:34px;height:34px;flex-basis:34px}.bubble{max-width:88%}}
+html.embedded,html.embedded body{height:100%;min-height:100%;overflow:hidden}
+html.embedded body{background:#090909}
+html.embedded header{display:none}
+html.embedded .wrap{height:100dvh;max-width:none;padding:0;gap:0;grid-template-columns:minmax(180px,280px) minmax(0,1fr)}
+html.embedded .panel{border-radius:0;box-shadow:none}
+@media(max-width:680px){html.embedded .wrap{height:100dvh;padding:0;gap:0}html.embedded .people{flex:0 0 164px}html.embedded .conversation{min-height:0}}
 </style>
+<script>if(new URLSearchParams(location.search).get("embedded")==="1")document.documentElement.classList.add("embedded");</script>
 </head>
 <body>
-<header><a href="./index.html">‹ HOME</a><h1>K-CYPHER CHAT</h1><button id="signout" type="button">Sign out</button></header>
+<header><a href="./community.html">‹ COMMUNITY</a><h1>K-CYPHER CHAT</h1><button id="signout" type="button">Sign out</button></header>
 <main class="wrap" id="app" hidden>
 <aside class="panel people"><div class="section">PEOPLE</div><input id="search" type="search" placeholder="Search people…" aria-label="Search people"><div id="users"></div></aside>
 <section class="panel conversation"><div class="chathead"><div class="avatar" id="peerAvatar">K</div><div><strong id="peerName">Choose a person</strong><small id="peerHint">Your private conversations</small></div></div><div id="messages" role="log" aria-live="polite" aria-relevant="additions text"><div class="empty">Choose a person from the list to start a conversation.</div></div><form class="composer" id="composer"><input id="message" maxlength="4000" autocomplete="off" placeholder="Write a message…" aria-label="Message" disabled><button class="send" id="send" disabled>Send</button></form></section>
