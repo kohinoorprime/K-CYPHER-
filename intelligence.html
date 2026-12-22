@@ -30,15 +30,19 @@ main{max-width:1180px;margin:0 auto;padding:18px 14px}.intro{display:flex;align-
 <div class="card metric"><div class="label">Top-100 spot volume</div><div class="value" id="spot-volume">—</div><div class="sub">24-hour reported quote volume</div></div>
 <div class="card metric"><div class="label">Futures pairs</div><div class="value" id="futures-count">—</div><div class="sub">USDT futures market feed</div></div>
 <div class="card metric"><div class="label">Fear &amp; Greed</div><div class="value" id="fng-value">—</div><div class="sub" id="fng-label">Alternative.me index</div></div>
+<div class="card metric"><div class="label">Global market cap</div><div class="value" id="global-cap">—</div><div class="sub" id="global-cap-change">CoinPaprika global snapshot</div></div>
+<div class="card metric"><div class="label">Global 24h volume</div><div class="value" id="global-volume">—</div><div class="sub" id="global-volume-change">All tracked markets</div></div>
+<div class="card metric"><div class="label">BTC dominance</div><div class="value" id="btc-dominance">—</div><div class="sub">Share of global market cap</div></div>
+<div class="card metric"><div class="label">Active coins tracked</div><div class="value" id="active-coins">—</div><div class="sub">CoinPaprika coverage</div></div>
 <div class="card wide"><h2>Spot market breadth · Top 100</h2><div class="section-head"><b id="breadth-summary">Waiting for spot data</b><span class="pill" id="breadth-pct">—</span></div><div class="breadth" aria-label="Gainers, unchanged and losers"><span id="breadth-up" style="width:0;background:#0a7f4f"></span><span id="breadth-flat" style="width:0;background:#a1a1aa"></span><span id="breadth-down" style="width:0;background:#c0213a"></span></div><div class="legend"><span><b class="up" id="gainer-count">—</b> Gainers</span><span><b id="flat-count">—</b> Unchanged</span><span><b class="down" id="loser-count">—</b> Losers</span></div></div>
-<div class="card wide"><h2>Market data coverage</h2><div class="stack"><div class="funding-row"><span>Spot prices &amp; 24h volume</span><b id="spot-state">Pending</b></div><div class="funding-row"><span>USDT futures &amp; funding</span><b id="futures-state">Pending</b></div><div class="funding-row"><span>Open interest history</span><b id="oi-state">Pending</b></div><div class="funding-row"><span>Sentiment index</span><b id="sentiment-state">Pending</b></div></div></div>
+<div class="card wide"><h2>Market data coverage</h2><div class="stack"><div class="funding-row"><span>Spot prices &amp; 24h volume</span><b id="spot-state">Pending</b></div><div class="funding-row"><span>USDT futures &amp; funding</span><b id="futures-state">Pending</b></div><div class="funding-row"><span>Open interest history</span><b id="oi-state">Pending</b></div><div class="funding-row"><span>Global market metrics</span><b id="global-state">Pending</b></div><div class="funding-row"><span>Sentiment index</span><b id="sentiment-state">Pending</b></div></div></div>
 <div class="card wide"><h2>Top spot gainers · Top 100</h2><div class="table-wrap"><table><thead><tr><th>Coin</th><th>Price</th><th>24h</th><th>Volume</th></tr></thead><tbody id="gainers"><tr><td colspan="4" class="empty">Waiting for data…</td></tr></tbody></table></div></div>
 <div class="card wide"><h2>Top spot decliners · Top 100</h2><div class="table-wrap"><table><thead><tr><th>Coin</th><th>Price</th><th>24h</th><th>Volume</th></tr></thead><tbody id="losers"><tr><td colspan="4" class="empty">Waiting for data…</td></tr></tbody></table></div></div>
 <div class="card full"><h2>USDT futures market watch</h2><div class="table-wrap"><table><thead><tr><th>Pair</th><th>Last price</th><th>24h change</th><th>24h volume</th><th>Funding / period</th><th>Next funding</th></tr></thead><tbody id="futures"><tr><td colspan="6" class="empty">Waiting for futures data…</td></tr></tbody></table></div><p class="muted">Funding is displayed as the exchange-reported rate for the current funding period, not an annualized return. Futures figures are from Binance USDⓈ-M public market endpoints.</p></div>
 <div class="card wide"><h2>Funding rate extremes</h2><div id="funding-list" class="stack"><div class="empty">Waiting for funding data…</div></div></div>
 <div class="card wide"><h2>Open interest monitor · selected majors</h2><div class="table-wrap"><table><thead><tr><th>Pair</th><th>Open interest value</th><th>1h change</th><th>Sample time</th></tr></thead><tbody id="oi"><tr><td colspan="4" class="empty">Waiting for open interest data…</td></tr></tbody></table></div><p class="muted">Open interest value is the exchange's reported USD notional series. It is not a measure of direction by itself.</p></div>
-<div class="card full"><h2>Data not connected in this build</h2><div class="notice">Global market capitalization and BTC dominance, cross-exchange liquidation aggregates, wallet/whale flows and deeper on-chain analytics are not shown because no verified data provider for those fields is connected. K-CYPHER will show “unavailable” rather than inventing figures. A CoinGecko Demo key is required for its authenticated API routes; keep any future key on a protected server, never in this public HTML.</div></div>
-<div class="card full"><h2>Sources &amp; update notes</h2><div class="sources"><a href="https://developers.binance.com/docs/derivatives/usds-margined-futures/market-data/rest-api" target="_blank" rel="noopener noreferrer">Binance Futures Market Data API</a><a href="https://alternative.me/crypto/fear-and-greed-index/" target="_blank" rel="noopener noreferrer">Alternative.me Fear &amp; Greed source</a></div><p class="muted">Data refreshes about once per minute when this page is open. Public API availability, network access, exchange limits and data delays can affect coverage. Fear &amp; Greed attribution is provided as required by its source.</p></div>
+<div class="card full"><h2>Data not connected in this build</h2><div class="notice">Cross-exchange liquidation aggregates, wallet/whale flows and deeper on-chain analytics are not shown because no verified provider for those fields is connected. K-CYPHER will show “unavailable” rather than inventing figures. Global market cap and BTC dominance are supplied separately by CoinPaprika.</div></div>
+<div class="card full"><h2>Sources &amp; update notes</h2><div class="sources"><a href="https://developers.binance.com/docs/derivatives/usds-margined-futures/market-data/rest-api" target="_blank" rel="noopener noreferrer">Binance Futures Market Data API</a><a href="https://coinpaprika.com/developers" target="_blank" rel="noopener noreferrer">CoinPaprika Global Market API</a><a href="https://alternative.me/crypto/fear-and-greed-index/" target="_blank" rel="noopener noreferrer">Alternative.me Fear &amp; Greed source</a></div><p class="muted">Exchange feeds refresh about once per minute when this page is open; CoinPaprika global metrics update on its provider schedule. Public API availability, network access, exchange limits and data delays can affect coverage. Fear &amp; Greed attribution is provided as required by its source.</p></div>
 <div class="card full"><div class="notice"><b>Educational-use notice:</b> Market figures are descriptive data only, not financial or investment advice. No order placement, account connection or trading action is available on this page.</div></div>
 </section>
 </main>
@@ -50,7 +54,7 @@ var FUT_URL="https://fapi.binance.com/fapi/v1/ticker/24hr";
 var PREMIUM_URL="https://fapi.binance.com/fapi/v1/premiumIndex";
 var FNG_URL="https://api.alternative.me/fng/?limit=1";
 var OI_SYMBOLS=["BTC","ETH","SOL","BNB","XRP"];
-var state={spot:[],futures:[],premium:[],oi:[],fng:null,busy:false,lastUpdated:0};
+var state={spot:[],futures:[],premium:[],oi:[],fng:null,global:null,busy:false,lastUpdated:0};
 var $=function(id){return document.getElementById(id);};
 function number(v){var n=Number(v);return Number.isFinite(n)?n:null;}
 function usd(v){var n=number(v);if(n===null)return "—";return new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",notation:"compact",maximumFractionDigits:2}).format(n);}
@@ -61,6 +65,16 @@ function fetchJson(url,timeout){return new Promise(function(resolve,reject){var 
 function makeCell(row,value,className){var td=document.createElement("td");td.textContent=value==null?"—":String(value);if(className)td.className=className;row.appendChild(td);}
 function fillRows(id,rows,cols,empty){var body=$(id);body.replaceChildren();if(!rows.length){var tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=cols;td.className="empty";td.textContent=empty||"No data available.";tr.appendChild(td);body.appendChild(tr);return;}rows.forEach(function(values){var tr=document.createElement("tr");values.forEach(function(v){makeCell(tr,v.value,v.className);});body.appendChild(tr);});}
 function spotTableRows(rows){return rows.map(function(x){var ch=number(x.priceChangePercent)||0;return [{value:x.symbol.replace(/USDT$/,"")},{value:price(x.lastPrice)},{value:pct(ch),className:ch>0?"up":ch<0?"down":"neutral"},{value:usd(x.quoteVolume)}];});}
+function renderGlobal(){
+var g=state.global;
+if(!g){$("global-cap").textContent="—";$("global-volume").textContent="—";$("btc-dominance").textContent="—";$("active-coins").textContent="—";$("global-cap-change").textContent="Global metrics unavailable";$("global-volume-change").textContent="Global metrics unavailable";$("global-state").textContent="Unavailable";return;}
+$("global-cap").textContent=usd(g.market_cap_usd);$("global-volume").textContent=usd(g.volume_24h_usd);
+$("btc-dominance").textContent=number(g.bitcoin_dominance_percentage)===null?"—":number(g.bitcoin_dominance_percentage).toFixed(2)+"%";
+$("active-coins").textContent=number(g.cryptocurrencies_number)===null?"—":Number(g.cryptocurrencies_number).toLocaleString("en-US");
+$("global-cap-change").textContent="24h change "+pct(g.market_cap_change_24h);
+$("global-volume-change").textContent="24h change "+pct(g.volume_24h_change_24h);
+$("global-state").textContent="Available";
+}
 function renderSpot(){
 var rows=state.spot,g=rows.filter(function(x){return number(x.priceChangePercent)>0;}).length,l=rows.filter(function(x){return number(x.priceChangePercent)<0;}).length,f=rows.length-g-l;
 $("spot-count").textContent=String(rows.length||"—");
@@ -107,7 +121,7 @@ renderOI();
 }
 async function refresh(){
 if(state.busy)return;state.busy=true;$("refresh").disabled=true;setStatus("Refreshing public market feeds…","");
-var results=await Promise.allSettled([fetchJson(SPOT_URL),fetchJson(FUT_URL),fetchJson(PREMIUM_URL),fetchJson(FNG_URL)]);
+var results=await Promise.allSettled([fetchJson(SPOT_URL),fetchJson(FUT_URL),fetchJson(PREMIUM_URL),fetchJson(FNG_URL),fetchJson("https://api.coinpaprika.com/v1/global")]);
 if(results[0].status==="fulfilled"&&Array.isArray(results[0].value)){
 state.spot=results[0].value.filter(function(x){return /USDT$/.test(x.symbol)&&number(x.lastPrice)>0&&number(x.quoteVolume)>0;}).sort(function(a,b){return number(b.quoteVolume)-number(a.quoteVolume);}).slice(0,100);
 }else state.spot=[];
@@ -118,10 +132,11 @@ if(results[2].status==="fulfilled"&&Array.isArray(results[2].value))state.premiu
 if(results[3].status==="fulfilled"&&results[3].value&&Array.isArray(results[3].value.data)&&results[3].value.data[0]){
 var item=results[3].value.data[0];state.fng={value:String(item.value),label:String(item.value_classification||"Unknown"),time:Number(item.timestamp)||0};
 }else state.fng=null;
-renderSpot();renderFutures();renderFng();
+if(results[4].status==="fulfilled"&&results[4].value&&typeof results[4].value==="object")state.global=results[4].value;else state.global=null;
+renderGlobal();renderSpot();renderFutures();renderFng();
 await loadOI().catch(function(){state.oi=[];renderOI();});
 state.lastUpdated=Date.now();$("updated").textContent="Updated "+new Date(state.lastUpdated).toLocaleTimeString();
-var ok=[state.spot.length>0,state.futures.length>0&&state.premium.length>0,state.oi.length>0,!!state.fng].filter(Boolean).length;
+var ok=[state.spot.length>0,state.futures.length>0&&state.premium.length>0,state.oi.length>0,!!state.fng,!!state.global].filter(Boolean).length;
 setStatus(ok===4?"All connected feeds responded":ok?"Some feeds are unavailable; showing only received data":"Market feeds unavailable. Check your connection.",""+(ok===4?"live":ok?"partial":""));
 state.busy=false;$("refresh").disabled=false;
 }
@@ -132,6 +147,7 @@ var prem=new Map(state.premium.map(function(x){return [x.symbol,x];}));
 state.futures.forEach(function(x){var p=prem.get(x.symbol)||{};rows.push(["futures",x.symbol,number(x.lastPrice),number(x.priceChangePercent),number(x.quoteVolume),number(p.lastFundingRate)===null?"":number(p.lastFundingRate)*100,""]);});
 state.oi.forEach(function(x){rows.push(["open_interest",x.symbol,x.value,x.change,"","",""+(x.time||"")]);});
 if(state.fng)rows.push(["fear_greed","ALL","",state.fng.value,"","",""+state.fng.time]);
+if(state.global)rows.push(["global_market","ALL",state.global.market_cap_usd,state.global.market_cap_change_24h,state.global.volume_24h_usd,"",""+(state.global.last_updated||"")]);
 var csv=rows.map(function(row){return row.map(function(v){var s=String(v==null?"":v);return '"'+s.replace(/"/g,'""')+'"';}).join(",");}).join("\r\n");
 var blob=new Blob([csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="k-cypher-market-snapshot.csv";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
 }
