@@ -280,24 +280,6 @@ button:disabled{cursor:not-allowed;opacity:.55}
 .lab-entry{display:flex;justify-content:flex-end;padding:0 2px 8px}
 .lab-entry a{display:inline-flex;align-items:center;min-height:38px;padding:7px 12px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--cy);font-size:12px;font-weight:700;text-decoration:none}
 
-/* KOHINOOR CYPHER 3D-style logo intro */
-#kc-intro{position:fixed;inset:0;z-index:99999;display:grid;place-items:center;background:#e4e5eb;opacity:1;visibility:visible;transition:opacity .45s ease,visibility .45s ease;overflow:hidden}
-#kc-intro.kc-out{opacity:0;visibility:hidden;pointer-events:none}
-#kc-intro .kc-stage{position:relative;width:min(76vw,330px);aspect-ratio:230/67;filter:drop-shadow(0 18px 13px rgba(35,38,48,.24))}
-#kc-intro .kc-piece{position:absolute;inset:0;background-repeat:no-repeat;background-position:center;background-size:contain;filter:grayscale(1) brightness(1.25) contrast(.9);animation:kc-assemble 2.55s cubic-bezier(.18,.78,.2,1) both;transform-origin:center}
-#kc-intro .kc-piece:nth-child(1){clip-path:inset(0 66.66% 50% 0);--x:-85px;--y:-65px;--r:-28deg}
-#kc-intro .kc-piece:nth-child(2){clip-path:inset(0 33.33% 50% 33.33%);--x:0px;--y:-95px;--r:24deg}
-#kc-intro .kc-piece:nth-child(3){clip-path:inset(0 0 50% 66.66%);--x:90px;--y:-55px;--r:32deg}
-#kc-intro .kc-piece:nth-child(4){clip-path:inset(50% 66.66% 0 0);--x:-95px;--y:70px;--r:25deg}
-#kc-intro .kc-piece:nth-child(5){clip-path:inset(50% 33.33% 0 33.33%);--x:0px;--y:95px;--r:-30deg}
-#kc-intro .kc-piece:nth-child(6){clip-path:inset(50% 0 0 66.66%);--x:95px;--y:65px;--r:-24deg}
-#kc-intro .kc-word{position:absolute;top:calc(50% + min(17vw,78px));font:800 11px/1 Inter,system-ui,sans-serif;letter-spacing:.42em;color:#777b86;opacity:0;animation:kc-word-in .5s ease 1.85s forwards}
-@keyframes kc-assemble{0%{transform:translate(var(--x),var(--y)) rotate(var(--r)) scale(.72);opacity:0}18%{opacity:1}78%,100%{transform:translate(0,0) rotate(0) scale(1);opacity:1}}
-@keyframes kc-word-in{to{opacity:1;letter-spacing:.28em}}
-@media(prefers-reduced-motion:reduce){#kc-intro .kc-piece{animation:none;transform:none;opacity:1}#kc-intro .kc-word{animation:none;opacity:1}}
-/* Failsafe: dismiss the intro overlay even if its JavaScript timer fails. */
-@keyframes kc-intro-failsafe{to{opacity:0;visibility:hidden;pointer-events:none}}
-#kc-intro{animation:kc-intro-failsafe .45s ease 3.2s forwards}
 
 
 
@@ -340,10 +322,6 @@ nav.tb.hm button.hi.act span{color:#F0D58D!important}
 </head>
 <body>
 
-<div id="kc-intro" aria-label="KOHINOOR CYPHER logo animation">
-  <div class="kc-stage" aria-hidden="true"></div>
-  <div class="kc-word">KOHINOOR CYPHER</div>
-</div>
 
 <div class="w">
 <h1 style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0">KOHINOOR CYPHER crypto market dashboard</h1>
@@ -1874,15 +1852,6 @@ menuLabel();
 
 
 
-<script>
-(()=>{const intro=document.getElementById('kc-intro');if(!intro)return;
-const source=document.querySelector('header .lgo');const stage=intro.querySelector('.kc-stage');
-if(source&&source.src){for(let i=0;i<6;i++){const p=document.createElement('div');p.className='kc-piece';p.style.backgroundImage='url("'+source.src+'")';stage.appendChild(p)}}
-else{stage.textContent='KC';stage.style.cssText+=';display:grid;place-items:center;font:800 64px Georgia;color:#aeb1ba'}
-const close=()=>{intro.classList.add('kc-out');setTimeout(()=>intro.remove(),500)};
-if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches){setTimeout(close,900)}else{setTimeout(close,3000)}
-})();
-</script>
 
 
 <!-- Supabase authentication and shared cloud sync -->
