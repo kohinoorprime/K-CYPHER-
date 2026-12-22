@@ -137,7 +137,7 @@ renderGlobal();renderSpot();renderFutures();renderFng();
 await loadOI().catch(function(){state.oi=[];renderOI();});
 state.lastUpdated=Date.now();$("updated").textContent="Updated "+new Date(state.lastUpdated).toLocaleTimeString();
 var ok=[state.spot.length>0,state.futures.length>0&&state.premium.length>0,state.oi.length>0,!!state.fng,!!state.global].filter(Boolean).length;
-setStatus(ok===4?"All connected feeds responded":ok?"Some feeds are unavailable; showing only received data":"Market feeds unavailable. Check your connection.",""+(ok===4?"live":ok?"partial":""));
+setStatus(ok===5?"All connected feeds responded":ok?"Some feeds are unavailable; showing only received data":"Market feeds unavailable. Check your connection.",""+(ok===4?"live":ok?"partial":""));
 state.busy=false;$("refresh").disabled=false;
 }
 function exportCSV(){
