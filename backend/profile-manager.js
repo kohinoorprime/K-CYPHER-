@@ -41,6 +41,7 @@
       const path = String(profile.avatar_path || chatProfile.avatar_url || "");
       state.user = user;
       state.profile = profile;
+      localStorage.setItem("kc_market_notifications", profile.preferences && profile.preferences.marketNotifications ? "on" : "off");
       state.avatarPath = path.startsWith(user.id + "/avatars/") ? path : "";
       state.oldAvatarPath = state.avatarPath;
       const avatar = state.avatarPath ? await signedAvatar(state.avatarPath).catch(() => "") : "";
