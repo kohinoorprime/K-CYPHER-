@@ -1894,7 +1894,7 @@ if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matc
 
 <script>
 (function(){
-  const byId=id=>document.getElementById(id),root=byId('kc-market-screener');
+  const byId=id=>document.getElementById(id),root=byId('kc-market-screener'),DOLLAR=String.fromCharCode(36);
   if(!root)return;
   const search=byId('ks-search'),filter=byId('ks-filter'),sort=byId('ks-sort'),rows=byId('ks-rows');
   const labels={
@@ -1902,11 +1902,7 @@ if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matc
     hi:{title:'मार्केट स्क्रीनर · टॉप 100 स्पॉट',note:'केवल मार्केट डेटा। जानकारी सार्वजनिक एक्सचेंज फ़ीड से आती है; अनुपलब्ध डेटा — के रूप में दिखेगा।',search:'कॉइन खोजें',searchPh:'BTC, ETH...',filter:'फ़िल्टर',all:'सभी कॉइन',gainers:'बढ़त वाले',losers:'गिरावट वाले',sort:'क्रम',volume:'24 घंटे वॉल्यूम',change:'24 घंटे बदलाव',price:'कीमत',symbol:'नाम',coin:'कॉइन',status:'यह जानकारी केवल देखने के लिए है; यहाँ कोई ऑर्डर नहीं लगाया जाता।',none:'कोई मिलता-जुलता कॉइन नहीं मिला।',offline:'लाइव फ़ीड उपलब्ध नहीं; केवल हाल में मिला डेटा दिखाया जा रहा है।',count:n=>n+' कॉइन दिख रहे हैं'}
   };
   const isHi=()=>document.documentElement.lang==='hi';
-  const compact=v=>{if(!Number.isFinite(v)||v<=0)return '—';if(v>=1e9)return '
-</html>+(v/1e9).toFixed(2)+'B';if(v>=1e6)return '
-</html>+(v/1e6).toFixed(2)+'M';if(v>=1e3)return '
-</html>+(v/1e3).toFixed(2)+'K';return '
-</html>+v.toFixed(2)};
+  const compact=v=>{if(!Number.isFinite(v)||v<=0)return '—';if(v>=1e9)return DOLLAR+(v/1e9).toFixed(2)+'B';if(v>=1e6)return DOLLAR+(v/1e6).toFixed(2)+'M';if(v>=1e3)return DOLLAR+(v/1e3).toFixed(2)+'K';return DOLLAR+v.toFixed(2)};
   const cell=(tr,value,cls)=>{const td=document.createElement('td');td.textContent=value;if(cls)td.className=cls;tr.appendChild(td)};
   function localize(){
     const t=labels[isHi()?'hi':'en'];
@@ -1930,8 +1926,7 @@ if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matc
     data.sort((a,b)=>key==='symbol'?a.s.localeCompare(b.s):key==='price'?(b.p-a.p||a.s.localeCompare(b.s)):key==='change'?((b.ch??-Infinity)-(a.ch??-Infinity)||a.s.localeCompare(b.s)):((b.vol??-1)-(a.vol??-1)||a.s.localeCompare(b.s)));
     rows.replaceChildren();
     if(!data.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=4;td.className='mut';td.textContent=t.none;tr.appendChild(td);rows.appendChild(tr)}
-    data.forEach(x=>{const tr=document.createElement('tr');if(x.s===sym)tr.dataset.active='1';cell(tr,x.s);cell(tr,x.p>0?'
-</html>+fmt(x.p):'—');cell(tr,x.ch===null?'—':(x.ch>0?'+':'')+x.ch.toFixed(2)+'%',x.ch===null?'mut':x.ch>0?'up':x.ch<0?'dn':'nu');cell(tr,compact(x.vol));rows.appendChild(tr)});
+    data.forEach(x=>{const tr=document.createElement('tr');if(x.s===sym)tr.dataset.active='1';cell(tr,x.s);cell(tr,x.p>0?DOLLAR+fmt(x.p):'—');cell(tr,x.ch===null?'—':(x.ch>0?'+':'')+x.ch.toFixed(2)+'%',x.ch===null?'mut':x.ch>0?'up':x.ch<0?'dn':'nu');cell(tr,compact(x.vol));rows.appendChild(tr)});
     const ready=data.filter(x=>x.p>0).length;
     byId('ks-status').textContent=(live?t.count(data.length):t.offline+' '+t.count(data.length))+' · '+ready+' prices available';
   }
