@@ -23,3 +23,4 @@ jobs:
           node --check backend/supabase-client.js
           node --check backend/supabase-app-bridge.js
           node --check backend/profile-manager.js
+          node --check backend/bottom-navigation.js
