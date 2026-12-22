@@ -1849,6 +1849,8 @@ menuLabel();
 
 <script>
 (()=>{const intro=document.getElementById('kc-intro');if(!intro)return;
+// Play the logo intro once per tab; returning from Community should restore the dashboard directly.
+try{if(sessionStorage.getItem('kc_intro_seen')==='1'){intro.remove();return;}sessionStorage.setItem('kc_intro_seen','1')}catch(e){}
 const source=document.querySelector('header .lgo');const stage=intro.querySelector('.kc-stage');
 if(source&&source.src){for(let i=0;i<6;i++){const p=document.createElement('div');p.className='kc-piece';p.style.backgroundImage='url("'+source.src+'")';stage.appendChild(p)}}
 else{stage.textContent='KC';stage.style.cssText+=';display:grid;place-items:center;font:800 64px Georgia;color:#aeb1ba'}
