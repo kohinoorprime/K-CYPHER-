@@ -498,8 +498,8 @@ async function candles(s,t){
   return Date.now()-(cacheAt[k]||0)<=45000?(cache[k]||[]):[]}
 /* one request returns every coin: live price and 24h change */
 const LTKP=[
-  {n:'Binance',u:'https://api.binance.com/api/v3/ticker/24hr',p:d=>d.map(x=>[x.symbol.replace(/USDT$/,''),+x.lastPrice,+x.priceChangePercent,+x.quoteVolume])},
-  {n:'Binance Data',u:'https://data-api.binance.vision/api/v3/ticker/24hr',p:d=>d.map(x=>[x.symbol.replace(/USDT$/,''),+x.lastPrice,+x.priceChangePercent,+x.quoteVolume])},
+  {n:'Binance',u:'https://api.binance.com/api/v3/ticker/24hr',p:d=>d.map(x=>[x.symbol,+x.lastPrice,+x.priceChangePercent,+x.quoteVolume])},
+  {n:'Binance Data',u:'https://data-api.binance.vision/api/v3/ticker/24hr',p:d=>d.map(x=>[x.symbol,+x.lastPrice,+x.priceChangePercent,+x.quoteVolume])},
   {n:'Bybit',u:'https://api.bybit.com/v5/market/tickers?category=spot',p:d=>d.result.list.filter(x=>/USDT$/.test(x.symbol)).map(x=>[x.symbol.replace(/USDT$/,''),+x.lastPrice,+x.price24hPcnt*100])},
   {n:'OKX',u:'https://www.okx.com/api/v5/market/tickers?instType=SPOT',p:d=>d.data.filter(x=>/-USDT$/.test(x.instId)).map(x=>[x.instId.replace('-USDT',''),+x.last,(+x.last/+x.open24h-1)*100])},
   {n:'KuCoin',u:'https://api.kucoin.com/api/v1/market/allTickers',p:d=>d.data.ticker.filter(x=>/-USDT$/.test(x.symbol)).map(x=>[x.symbol.replace('-USDT',''),+x.last,+x.changeRate*100])},
@@ -511,8 +511,8 @@ async function tickers(){
     for(const i of order){
       try{const rows=LTKP[i].p(await jget(LTKP[i].u,5000)),m={};
         if(i===0||i===1){
-          const ranked=rows.filter(([s,p,ch,v])=>/^[A-Z0-9]{2,20}$/.test(s)&&p>0&&Number.isFinite(v)&&v>0).sort((a,b)=>b[3]-a[3]).slice(0,100);
-          if(ranked.length>=50){COINS=Object.fromEntries(ranked.map(([s,p])=>[s,p]));ranked.forEach(([s,p,ch])=>{m[s]={p,ch:isFinite(ch)?ch:0}});ui()}
+          const ranked=rows.filter(([pair,p,ch,v])=>pair.endsWith('USDT')&&/^[A-Z0-9]{2,16}USDT$/.test(pair)&&p>0&&Number.isFinite(v)&&v>0).sort((a,b)=>b[3]-a[3]).slice(0,100);
+          if(ranked.length>=50){COINS=Object.fromEntries(ranked.map(([pair,p])=>[pair.replace(/USDT$/,''),p]));ranked.forEach(([pair,p,ch])=>{const s=pair.replace(/USDT$/,'');m[s]={p,ch:isFinite(ch)?ch:0}});ui()}
         }
         if(!Object.keys(m).length)rows.forEach(([s,p,ch])=>{if(COINS[s]!==undefined&&p>0)m[s]={p,ch:isFinite(ch)?ch:0}});
         if(Object.keys(m).length>=Math.min(5,Object.keys(COINS).length)){
