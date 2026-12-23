@@ -1934,7 +1934,7 @@ menuLabel();
 
 
 <section id="kc-community-section" aria-label="K-CYPHER Community" hidden>
-<div class="kc-module-head"><strong>KOHINOOR CYPHER · COMMUNITY</strong><div class="kc-module-actions"><button id="kc-community-back" type="button">‹ Dashboard</button><button class="dm" id="dmToggle" type="button" aria-controls="dmView" aria-expanded="false" hidden>Private messages</button></div></div>
+<div class="kc-module-head"><strong>KOHINOOR CYPHER · COMMUNITY</strong><div class="kc-module-actions"><button class="dm" id="dmToggle" type="button" aria-controls="dmView" aria-expanded="false" hidden>Private messages</button></div></div>
 <main class="layout" id="app" hidden>
 <aside class="panel rooms"><div class="eyebrow">DISCUSSION ROOMS</div><div class="room-list" id="rooms"></div><div class="rules"><b>COMMUNITY RULES</b><br>Learn and discuss respectfully. Posts are educational, not investment advice. No guaranteed-profit claims. Never share passwords, private keys or recovery phrases.</div></aside>
 <section class="panel feed">
@@ -2032,7 +2032,7 @@ start().catch(e=>{say("Community setup issue: "+(e.message||"Please try again.")
 
 </script>
 <script id="kc-community-shell-script">
-(()=>{const section=document.getElementById("kc-community-section"),open=document.getElementById("kc-community-open"),back=document.getElementById("kc-community-back"),dashboard=document.querySelector(".w"),header=dashboard&&dashboard.querySelector("header");if(!section||!open||!dashboard||!header)return;if(section.parentElement!==dashboard)header.insertAdjacentElement("afterend",section);const setView=community=>{for(const child of dashboard.children){if(child===header||child===section)continue;child.hidden=community;}section.hidden=!community;open.setAttribute("aria-expanded",String(community));window.scrollTo({top:0,behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});};open.setAttribute("aria-controls","kc-community-section");open.setAttribute("aria-expanded","false");open.addEventListener("click",()=>setView(true));back&&back.addEventListener("click",()=>setView(false));})();
+(()=>{const section=document.getElementById("kc-community-section"),open=document.getElementById("kc-community-open"),dashboard=document.querySelector(".w"),header=dashboard&&dashboard.querySelector("header");if(!section||!open||!dashboard||!header)return;if(section.parentElement!==dashboard)header.insertAdjacentElement("afterend",section);const setView=community=>{for(const child of dashboard.children){if(child===header||child===section)continue;child.hidden=community;}section.hidden=!community;open.setAttribute("aria-expanded",String(community));window.scrollTo({top:0,behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});};open.setAttribute("aria-controls","kc-community-section");open.setAttribute("aria-expanded","false");open.addEventListener("click",()=>setView(true));if(location.hash==="#community")setView(true);window.addEventListener("hashchange",()=>{if(location.hash==="#community")setView(true)});})();
 </script>
 </body>
 </html>
