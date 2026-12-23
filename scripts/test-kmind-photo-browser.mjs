@@ -69,7 +69,8 @@ try {
   await page.route("**/backend/supabase-client.js", route => route.fulfill({ status: 200, contentType: "text/javascript", body: mockCloud }));
   await page.goto(`http://127.0.0.1:${address.port}/k-mind.html`, { waitUntil: "domcontentloaded" });
   await page.getByRole("heading", { name: "K-MIND", exact: true }).waitFor();
-  await page.getByText("Signed in · K-MIND cloud library synced.", { exact: true }).waitFor();
+  await page.locator("#cloudStatus").waitFor();
+  await page.waitForFunction(() => document.querySelector("#cloudStatus")?.textContent.includes("Signed in · K-MIND cloud library synced."));
 
   let alertText = "";
   page.once("dialog", async dialog => { alertText = dialog.message(); await dialog.accept(); });
