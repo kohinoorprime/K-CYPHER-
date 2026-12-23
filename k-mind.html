@@ -39,4 +39,80 @@ by('saveTest').onclick=()=>{const id=by('testSelect').value,answer=clean(by('tes
 by('voiceBtn').onclick=()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){by('voiceStatus').textContent='Is browser mein voice typing supported nahi. Keyboard mic use kar sakte hain.';return}const rec=new SR();rec.lang='hi-IN';rec.interimResults=false;rec.onresult=e=>{by('lessonText').value+=(by('lessonText').value?'\n':'')+e.results[0][0].transcript;by('voiceStatus').textContent='Voice text mein convert ho gaya.'};rec.onerror=()=>by('voiceStatus').textContent='Voice input nahi ho paya; microphone permission check karein.';rec.start();by('voiceStatus').textContent='Sun raha hai… bolna shuru karein.'};
 render();
 })();
-</script></body></html>
+</script>
+<!-- K-MIND cloud + AI bridge: uses the existing K-CYPHER Supabase account. -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1"></script>
+<script src="./backend/supabase-client.js"></script>
+<script>
+(()=>{'use strict';
+const cloud=window.KCypherCloud,by=id=>document.getElementById(id);
+if(!cloud){const n=document.createElement('p');n.className='warning';n.textContent='Cloud connection load nahi hua. Dashboard refresh karke dobara kholein.';document.querySelector('.wrap').prepend(n);return}
+const state={user:null,lessons:[],tests:[],busy:false};
+const status=(msg,error=false)=>{by('cloudStatus').textContent=msg;by('cloudStatus').style.color=error?'#B4233A':'#0A7F4F'};
+const esc=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sourceType=t=>t==='Photo note'?'photo':t==='Book reference'?'book':t==='Chart'?'chart':t==='Voice'?'voice':'text';
+const labelType=t=>({photo:'Photo note',book:'Book reference',chart:'Chart',voice:'Text / Voice',text:'Text / Voice'}[t]||t);
+function localLegacy(){try{return JSON.parse(localStorage.getItem('kc_kmind_v1')||'{"pending":[],"approved":[],"tests":[]}')}catch{return{pending:[],approved:[],tests:[]}}}
+async function migrateLegacy(){
+ const key='kc_kmind_cloud_migrated_'+state.user.id;if(localStorage.getItem(key)==='1')return;
+ const old=localLegacy(),items=[...(Array.isArray(old.pending)?old.pending.map(x=>({...x,status:'pending'})):[]),...(Array.isArray(old.approved)?old.approved.map(x=>({...x,status:'approved'})):[])].slice(0,100);
+ if(items.length){const rows=items.map(x=>({user_id:state.user.id,title:String(x.title||'Imported lesson').slice(0,160),content:String(x.text||'').slice(0,12000),source_type:sourceType(x.type),source_url:/^https:\/\//.test(x.sourceUrl||'')?x.sourceUrl:null,status:x.status,approved_at:x.status==='approved'?(x.created||new Date().toISOString()):null}));const {error}=await cloud.client.from('kmind_lessons').insert(rows);if(error)throw error}
+ localStorage.setItem(key,'1');
+}
+async function load(){
+ if(state.busy)return;state.busy=true;
+ try{
+  const user=await cloud.currentUser();state.user=user;
+  await migrateLegacy();
+  const [lr,tr]=await Promise.all([
+   cloud.client.from('kmind_lessons').select('id,title,content,source_type,source_url,status,ai_summary,created_at,approved_at').eq('user_id',user.id).in('status',['pending','approved']).order('created_at',{ascending:false}).limit(200),
+   cloud.client.from('kmind_test_attempts').select('id,lesson_id,answer,feedback,self_rating,created_at').eq('user_id',user.id).order('created_at',{ascending:false}).limit(100)
+  ]);
+  if(lr.error)throw lr.error;if(tr.error)throw tr.error;
+  state.lessons=lr.data||[];state.tests=tr.data||[];render();
+  status('Signed in · K-MIND cloud library synced. Aapke lessons private account mein save hain.');
+ }catch(e){state.user=null;status('Cloud library ke liye Dashboard ke Account se sign in karein. '+(e.message||''),true);by('pendingList').innerHTML='<p class="note">Sign in ke baad cloud lessons yahan dikhenge.</p>';by('approvedList').innerHTML='<p class="note">Sign in ke baad approved library yahan dikhegi.</p>'}
+ finally{state.busy=false}
+}
+function render(){
+ const pending=state.lessons.filter(x=>x.status==='pending'),approved=state.lessons.filter(x=>x.status==='approved');
+ const card=x=>'<article class="entry"><span class="pill">'+(x.status==='pending'?'PENDING':'APPROVED')+' · '+esc(labelType(x.source_type))+'</span><h3>'+esc(x.title)+'</h3><p>'+esc(x.content)+'</p>'+(x.ai_summary?'<div class="warning"><b>AI learning notes (review):</b><br>'+esc(x.ai_summary)+'</div>':'')+(x.source_url?'<p><a href="'+esc(x.source_url)+'" target="_blank" rel="noopener noreferrer">Open source</a></p>':'')+'<div class="actions">'+(x.status==='pending'?'<button data-km-approve="'+x.id+'">Approve</button>':'')+'<button class="secondary" data-km-remove="'+x.id+'">Remove</button></div></article>';
+ by('pendingList').innerHTML=pending.length?pending.map(card).join(''):'<p class="note">Abhi koi pending lesson nahi.</p>';
+ by('approvedList').innerHTML=approved.length?approved.map(card).join(''):'<p class="note">Abhi library khaali hai.</p>';
+ by('testSelect').innerHTML='<option value="">Lesson select karein</option>'+approved.map(x=>'<option value="'+x.id+'">'+esc(x.title)+'</option>').join('');
+}
+async function saveLesson({title,content,type,url=null,aiSummary=null}){
+ if(!state.user)throw new Error('Pehle Dashboard ke Account se sign in karein.');
+ const row={user_id:state.user.id,title:title.slice(0,160),content:content.slice(0,12000),source_type:type,source_url:url,status:'pending',ai_summary:aiSummary};
+ const {error}=await cloud.client.from('kmind_lessons').insert(row);if(error)throw error;await load();status('Pending lesson cloud mein save ho gaya. Review ke baad approve karein.');
+}
+by('saveText').onclick=async()=>{const title=by('lessonTitle').value.trim(),content=by('lessonText').value.trim();if(!title||!content)return alert('Lesson name aur text dono likhein.');try{await saveLesson({title,content,type:'text'});by('lessonTitle').value='';by('lessonText').value=''}catch(e){status(e.message,true)}};
+by('savePhoto').onclick=async()=>{const f=by('lessonPhoto').files[0],content=by('photoNotes').value.trim();if(!f||!content)return alert('Photo select karein aur uska context likhein.');try{await saveLesson({title:f.name,content,type:'photo'});by('photoNotes').value='';by('lessonPhoto').value='';by('photoPreview').classList.add('hide')}catch(e){status(e.message,true)}};
+by('saveBook').onclick=async()=>{const title=by('bookTitle').value.trim(),content=by('bookNotes').value.trim(),url=(by('bookUrl').value||'').trim();if(!title||(!content&&!url))return alert('Book ka naam aur notes ya source URL add karein.');if(url&&!/^https:\/\//i.test(url))return alert('Sirf HTTPS source URL allowed hai.');try{await saveLesson({title,content,type:'book',url:url||null});by('bookNotes').value='';by('bookUrl').value=''}catch(e){status(e.message,true)}};
+document.addEventListener('click',async e=>{
+ const a=e.target.closest('[data-km-approve]'),r=e.target.closest('[data-km-remove]');if(!a&&!r)return;
+ if(!state.user)return status('Sign in required.',true);
+ const id=(a||r).dataset[a?'kmApprove':'kmRemove'];
+ try{if(a){const {error}=await cloud.client.from('kmind_lessons').update({status:'approved',approved_at:new Date().toISOString()}).eq('id',id).eq('user_id',state.user.id).eq('status','pending');if(error)throw error;status('Lesson approved.')}else{const {error}=await cloud.client.from('kmind_lessons').delete().eq('id',id).eq('user_id',state.user.id);if(error)throw error;status('Lesson removed.')}await load()}catch(err){status(err.message,true)}
+});
+by('showLesson').onclick=()=>{const x=state.lessons.find(v=>v.id===by('testSelect').value&&v.status==='approved');by('testFeedback').textContent=x?'Lesson: '+x.title+' — '+x.content:'Pehle lesson select karein.'};
+by('saveTest').onclick=async()=>{const lessonId=by('testSelect').value,answer=by('testAnswer').value.trim();if(!lessonId||!answer)return alert('Lesson aur answer select/likhein.');try{const {error}=await cloud.client.from('kmind_test_attempts').insert({user_id:state.user.id,lesson_id:lessonId,answer});if(error)throw error;by('testAnswer').value='';by('testFeedback').textContent='Test attempt cloud mein save ho gaya.'}catch(e){status(e.message,true)}};
+async function aiRequest(mode,content,file){
+ if(!state.user)throw new Error('Pehle Dashboard ke Account se sign in karein.');
+ const session=await cloud.client.auth.getSession();const token=session.data?.session?.access_token;if(!token)throw new Error('Session expire ho gaya. Dobara sign in karein.');
+ let imageDataUrl;
+ if(file){imageDataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error('Photo read nahi ho payi.'));reader.readAsDataURL(file)})}
+ const {data,error}=await cloud.client.functions.invoke('kmind-ai',{body:{mode,content,imageDataUrl}});if(error)throw error;if(data?.error)throw new Error(data.message||data.error);return data.answer;
+}
+const aiText=document.createElement('button');aiText.type='button';aiText.className='secondary';aiText.textContent='AI se lesson samjhein';by('saveText').parentNode.insertBefore(aiText,by('saveText'));
+const aiOut=document.createElement('div');aiOut.className='warning hide';aiOut.id='kmAiText';by('saveText').parentNode.after(aiOut);
+aiText.onclick=async()=>{const content=by('lessonText').value.trim();if(!content)return alert('Pehle lesson text likhein.');aiText.disabled=true;aiText.textContent='AI samajh raha hai…';try{const answer=await aiRequest('text',content);aiOut.textContent=answer;aiOut.classList.remove('hide');by('lessonText').value+='\n\nK-MIND AI explanation (review):\n'+answer;status('AI explanation mil gaya. Save karne se pehle review karein.')}catch(e){status(e.message||'AI request failed.',true)}finally{aiText.disabled=false;aiText.textContent='AI se lesson samjhein'}};
+const aiPhoto=document.createElement('button');aiPhoto.type='button';aiPhoto.className='secondary';aiPhoto.textContent='Photo ka AI analysis';by('savePhoto').parentNode.insertBefore(aiPhoto,by('savePhoto'));
+aiPhoto.onclick=async()=>{const file=by('lessonPhoto').files[0],notes=by('photoNotes').value.trim();if(!file||!notes)return alert('Photo select karein aur context likhein.');aiPhoto.disabled=true;aiPhoto.textContent='Photo analyze ho rahi hai…';try{const answer=await aiRequest('image',notes,file);by('photoNotes').value+='\n\nK-MIND AI explanation (review):\n'+answer;status('Photo analysis mil gaya. Review karke Pending mein save karein.')}catch(e){status(e.message||'AI request failed.',true)}finally{aiPhoto.disabled=false;aiPhoto.textContent='Photo ka AI analysis'}};
+const banner=document.createElement('div');banner.className='note';banner.id='cloudStatus';banner.setAttribute('role','status');banner.setAttribute('aria-live','polite');document.querySelector('.card').appendChild(banner);
+const footer=document.querySelector('footer');if(footer)footer.textContent='K-MIND lessons aur test attempts aapke signed-in K-CYPHER account ke private cloud database mein save hote hain. AI provider configure hone ke baad hi text/photo AI analysis chalega. Sensitive information, passwords, API keys ya recovery phrases kabhi add na karein. Educational, demo-only use.';
+cloud.client.auth.onAuthStateChange(()=>{setTimeout(load,0)});load();
+})();
+</script>
+
+</body></html>
