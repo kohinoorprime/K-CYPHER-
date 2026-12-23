@@ -15,8 +15,10 @@
 <section class="card"><h2>3 · Book Library</h2><label for="bookTitle">Book ka naam ya author</label><input id="bookTitle" maxlength="180" placeholder="Book title / author"><div class="actions"><button id="searchBooks" class="secondary">Google Books par khojein</button><button id="searchOpen" class="secondary">Open Library par khojein</button></div><label for="bookUrl">Legal preview / public source URL (optional)</label><input id="bookUrl" type="url" placeholder="https://..."><label for="bookNotes">Aapke notes / seekhe hue points</label><textarea id="bookNotes" maxlength="4000" placeholder="Available preview ya apne notes se key lessons likhein..."></textarea><div class="actions"><button id="saveBook">Save Book Lesson as Pending</button></div><p class="note">Search links sirf public catalogue/preview dhoondhte hain. Copyrighted book ka full text tabhi use karein jab legally available ho; paywall/DRM bypass nahi hoga.</p></section>
 <section class="card"><h2>4 · Pending Approval</h2><div id="pendingList"><p class="note">Abhi koi pending lesson nahi.</p></div></section>
 <section class="card"><h2>5 · Approved K-MIND Library</h2><div id="approvedList"><p class="note">Abhi library khaali hai.</p></div></section>
-<section class="card"><h2>6 · Recall Test</h2><p>Approved lesson se khud ko test karein. Answer type karke compare karein; scoring aap khud karenge.</p><label for="testSelect">Approved lesson</label><select id="testSelect"><option value="">Lesson select karein</option></select><label for="testAnswer">Aapka answer</label><textarea id="testAnswer" placeholder="Lesson ko apne shabdon mein samjhayen..."></textarea><div class="actions"><button id="showLesson" class="secondary">Lesson dekhein</button><button id="saveTest">Save my test attempt</button></div><div id="testFeedback" class="note"></div></section>
-<section class="card"><h2>7 · Progress History</h2><div id="progressList"><p class="note">Abhi koi test attempt nahi.</p></div></section>
+
+<section class="card" id="knowledgeBrain"><h2>6 · K-MIND Knowledge Brain</h2><p>Yeh aapki Approved Library ka searchable knowledge index hai. Lesson ke andar #EMA, #RSI, #Psychology jaise tags likhein; same tag wale lessons ek topic mein judenge. Koi AI inference nahi hota.</p><div class="grid"><div><span class="pill" id="brainLessonCount">0 approved lessons</span></div><div><span class="pill" id="brainTopicCount">0 topics</span></div></div><label for="brainSearch">Topic ya lesson khojein</label><input id="brainSearch" type="search" placeholder="Jaise: #EMA ya patience"><div id="brainSummary" class="note" aria-live="polite"></div><div id="brainList"><p class="note">Sign in karke approved lessons load karein.</p></div></section>
+<section class="card"><h2>7 · Recall Test</h2><p>Approved lesson se khud ko test karein. Answer type karke compare karein; scoring aap khud karenge.</p><label for="testSelect">Approved lesson</label><select id="testSelect"><option value="">Lesson select karein</option></select><label for="testAnswer">Aapka answer</label><textarea id="testAnswer" placeholder="Lesson ko apne shabdon mein samjhayen..."></textarea><div class="actions"><button id="showLesson" class="secondary">Lesson dekhein</button><button id="saveTest">Save my test attempt</button></div><div id="testFeedback" class="note"></div></section>
+<section class="card"><h2>8 · Progress History</h2><div id="progressList"><p class="note">Abhi koi test attempt nahi.</p></div></section>
  <footer class="note">K-MIND lessons, test attempts aur photos aapke signed-in account ke private cloud storage mein save hote hain. Photos public nahi hain. Sensitive information, passwords, API keys ya recovery phrases kabhi add na karein. Educational use only.</footer>
 </div>
 <script>
@@ -76,6 +78,25 @@ async function load(){
  }catch(e){state.user=null;status('Cloud library ke liye Dashboard ke Account se sign in karein. '+(e.message||''),true);by('pendingList').innerHTML='<p class="note">Sign in ke baad cloud lessons yahan dikhenge.</p>';by('approvedList').innerHTML='<p class="note">Sign in ke baad approved library yahan dikhegi.</p>'}
  finally{state.busy=false}
 }
+function renderKnowledgeBrain(){
+ const approved=state.lessons.filter(x=>x.status==='approved');
+ const testsByLesson=new Map();state.tests.forEach(t=>testsByLesson.set(t.lesson_id,(testsByLesson.get(t.lesson_id)||0)+1));
+ const groups=new Map();
+ approved.forEach(x=>{
+  const raw=(String(x.title||'')+' '+String(x.content||'')).match(/#[A-Za-z0-9_-]{2,30}/g)||[];
+  const tags=[...new Set(raw.map(t=>t.slice(1).toLocaleLowerCase()))];
+  (tags.length?tags:['Unsorted']).forEach(tag=>{if(!groups.has(tag))groups.set(tag,[]);groups.get(tag).push(x)});
+ });
+ const topics=[...groups.entries()].sort((a,b)=>a[0].localeCompare(b[0]));
+ const untested=approved.filter(x=>!testsByLesson.has(x.id));
+ by('brainLessonCount').textContent=approved.length+' approved lessons';
+ by('brainTopicCount').textContent=topics.length+' topics';
+ by('brainSummary').textContent=approved.length?untested.length+' lesson(s) have no saved recall attempt yet. Yeh revision list hai, AI judgement nahi.':'Approved lessons aane par Knowledge Brain yahan index banayega.';
+ const q=(by('brainSearch').value||'').trim().replace(/^#/,'').toLocaleLowerCase();
+ const filtered=topics.map(([tag,items])=>[tag,items.filter(x=>!q||tag.includes(q)||String(x.title||'').toLocaleLowerCase().includes(q)||String(x.content||'').toLocaleLowerCase().includes(q))]).filter(([tag,items])=>items.length&&(!q||tag.includes(q)||items.length));
+ by('brainList').innerHTML=filtered.length?filtered.map(([tag,items])=>'<article class="entry"><span class="pill">#'+esc(tag)+'</span> <small>'+items.length+' lesson(s)</small>'+items.map(x=>'<p><b>'+esc(x.title)+'</b> · '+(testsByLesson.has(x.id)?'Recall attempted':'Revision pending')+'</p>').join('')+'</article>').join(''):'<p class="note">'+(approved.length?'Is search ke liye koi matching topic nahi mila.':'Abhi approved lessons nahi hain.')+'</p>';
+}
+by('brainSearch').addEventListener('input',renderKnowledgeBrain);
 function render(){
  const pending=state.lessons.filter(x=>x.status==='pending'),approved=state.lessons.filter(x=>x.status==='approved');
  const card=x=>'<article class="entry"><span class="pill">'+(x.status==='pending'?'PENDING':'APPROVED')+' · '+esc(labelType(x.source_type))+'</span><h3>'+esc(x.title)+'</h3>'+(x.attachment_path?'<img class="preview" data-photo-path="'+esc(x.attachment_path)+'" alt="K-MIND saved training photo">':'')+'<p>'+esc(x.content)+'</p>'+(x.source_url?'<p><a href="'+esc(x.source_url)+'" target="_blank" rel="noopener noreferrer">Open source</a></p>':'')+'<div class="actions">'+(x.status==='pending'?'<button data-km-approve="'+x.id+'">Approve</button>':'')+'<button class="secondary" data-km-remove="'+x.id+'">Remove</button></div></article>';
@@ -85,6 +106,7 @@ function render(){
  by('testSelect').innerHTML='<option value="">Lesson select karein</option>'+approved.map(x=>'<option value="'+x.id+'">'+esc(x.title)+'</option>').join('');
   const lessonNames=new Map(state.lessons.map(x=>[x.id,x.title]));
   by('progressList').innerHTML=state.tests.length?state.tests.map(t=>'<article class="entry"><b>'+esc(lessonNames.get(t.lesson_id)||'Saved lesson')+'</b><p>'+esc(t.answer)+'</p><small>'+esc(new Date(t.created_at).toLocaleString())+'</small></article>').join(''):'<p class="note">Abhi koi test attempt nahi.</p>';
+ renderKnowledgeBrain();
  hydratePhotoPreviews();
 }
 async function hydratePhotoPreviews(){
