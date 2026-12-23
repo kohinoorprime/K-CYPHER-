@@ -1964,8 +1964,8 @@ async function start(){
  say("Connecting to your K-CYPHER account…");
  if(!cloud||!db){say("Community screen loaded, but the cloud connection is unavailable. Please refresh or check your connection.");return}
  try{me=await cloud.currentUser()}catch(e){say("Community screen loaded. Please sign in on the K-CYPHER market page to view rooms and post. ");const a=document.createElement("a");a.href="./index.html";a.textContent="Open sign in";a.style.color="var(--gold)";$("notice").appendChild(a);return}
- const {error:profileError}=await db.from("chat_profiles").upsert({user_id:me.id,display_name:displayName(me)},{onConflict:"user_id"});
- if(profileError)throw profileError;
+ // Profile labels are optional; never let a profile-sync failure block Community navigation.
+ try{const {error:profileError}=await db.from("chat_profiles").upsert({user_id:me.id,display_name:displayName(me)},{onConflict:"user_id"});if(profileError)console.warn("Community profile sync:",profileError.message)}catch(profileError){console.warn("Community profile sync:",profileError)}
  $("app").hidden=false;$("notice").hidden=true;$("dmToggle").hidden=false;
  $("dmToggle").addEventListener("click",()=>{const opening=$("dmView").hidden;if(opening&&!$("dmFrame").src)$("dmFrame").src="./chat.html?embedded=1";$("dmView").hidden=!opening;$("app").hidden=opening;$("dmToggle").textContent=opening?"‹ Discussions":"Private messages";$("dmToggle").setAttribute("aria-expanded",String(opening));});
  $("postForm").addEventListener("submit",publishPost);
