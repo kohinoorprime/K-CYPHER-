@@ -204,7 +204,8 @@ by('askBookNotes').onclick=async()=>{
  if(!title||!notes){alert('Book ka naam aur notes ya short excerpt likhein. Sirf title/link se full book nahi padhi ja sakti.');return}
  by('kmindQuestion').value='Book: '+title+'\nSource URL: '+url+'\nMere notes / short excerpt:\n'+notes+'\n\nIn notes ko simple Hindi mein samjhao aur recall questions banao.';
  by('kmindAsk').scrollIntoView({behavior:'smooth',block:'start'});
- await askKmind(by('kmindQuestion').value.trim());
+ const answer=await askKmind(by('kmindQuestion').value.trim());
+ if(answer){by('bookNotes').value=(notes+'\\n\\nK-MIND AI explanation (review before approval):\\n'+answer).slice(0,4000);status('Book explanation notes mein add hua. Review karke Save as Pending karein.')}
 };
 by('saveTest').onclick=async()=>{const lessonId=by('testSelect').value,answer=by('testAnswer').value.trim();if(!lessonId||!answer)return alert('Lesson aur answer select/likhein.');try{const {error}=await cloud.client.from('kmind_test_attempts').insert({user_id:state.user.id,lesson_id:lessonId,answer});if(error)throw error;by('testAnswer').value='';by('testFeedback').textContent='Test attempt cloud mein save ho gaya.';await load()}catch(e){status(e.message,true)}};
 const banner=document.createElement('div');banner.className='note';banner.id='cloudStatus';banner.setAttribute('role','status');banner.setAttribute('aria-live','polite');document.querySelector('.card').appendChild(banner);
