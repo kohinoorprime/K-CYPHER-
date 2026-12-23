@@ -382,6 +382,39 @@ textarea:focus,input:focus{outline:2px solid var(--gold);outline-offset:1px}
 .toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);max-width:90vw;background:#fff;border:1px solid #9A6B12;color:#0E1526;padding:11px 15px;border-radius:12px;z-index:9;display:none;box-shadow:0 6px 20px rgba(14,21,38,.14)}
 @media(max-width:700px){.layout{display:flex;flex-direction:column;padding:9px;gap:9px}.rooms{position:static}.room-list{display:flex;gap:7px;overflow-x:auto}.room{width:auto;flex:0 0 auto;min-height:42px;padding:7px 10px}.coin{width:26px;height:26px}.eyebrow{padding:10px 12px}.feed-head{padding:13px}.compose{padding:11px}#feed{padding:9px}.post{padding:12px}}
 }
+
+/* === Community visual alignment with the main dashboard === */
+#kc-community-section{padding:14px;border-radius:20px;background:var(--bg);border-color:var(--line)}
+#kc-community-section .kc-module-head{padding:8px 4px 12px;margin-bottom:10px}
+#kc-community-section .kc-module-head button{min-height:44px;border-radius:14px;background:var(--card);color:var(--gold);font-weight:700}
+#kc-community-section .layout{gap:12px;padding:12px}
+#kc-community-section .panel{border-radius:20px;box-shadow:0 6px 20px rgba(14,21,38,.08);border-color:var(--line)}
+#kc-community-section .eyebrow{padding:14px 15px;color:var(--gold);font-size:12px;letter-spacing:.14em}
+#kc-community-section .room{min-height:44px;border-radius:14px;padding:9px 10px;font-size:14px}
+#kc-community-section .room.active{background:var(--gold);border-color:var(--gold);color:#fff}
+#kc-community-section .room.active .coin{background:#fff;color:var(--gold)}
+#kc-community-section .coin{background:#F1EBDD;color:var(--gold)}
+#kc-community-section .feed-head{padding:16px}
+#kc-community-section .feed-head h2{font-size:16px;letter-spacing:.04em}
+#kc-community-section .compose{padding:14px}
+#kc-community-section textarea{border-radius:14px;background:var(--bg);padding:12px;min-height:96px}
+#kc-community-section .gold-btn{min-height:44px;border:1px solid var(--gold);border-radius:14px;background:var(--gold);color:#fff;padding:0 16px;font:700 14px Inter,system-ui,sans-serif}
+#kc-community-section .post{border-radius:18px;padding:14px;background:var(--card);box-shadow:0 1px 3px rgba(14,21,38,.06)}
+#kc-community-section .reply input{min-height:44px;border-radius:12px}
+#kc-community-section .reply button{min-height:44px;border-radius:12px;background:var(--card);padding:0 12px;font:700 13px Inter,system-ui,sans-serif}
+#kc-community-section .report-btn{min-height:38px;border-radius:10px;background:var(--bg)}
+#kc-community-section .rules{border-radius:14px;background:var(--bg);font-size:12px}
+#kc-community-section .dm-shell{border-radius:20px;border-color:var(--line);box-shadow:0 6px 20px rgba(14,21,38,.08)}
+@media(max-width:700px){
+ #kc-community-section{padding:10px;border-radius:16px}
+ #kc-community-section .layout{padding:8px;gap:10px}
+ #kc-community-section .panel{border-radius:16px}
+ #kc-community-section .room{min-height:44px}
+ #kc-community-section .feed-head{padding:13px}
+ #kc-community-section .compose{padding:11px}
+ #kc-community-section .post{padding:12px}
+ #kc-community-section .dm-shell{height:calc(100dvh - 80px);margin:8px;border-radius:14px}
+}
 </style>
 </head>
 <body>
