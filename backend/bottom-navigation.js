@@ -77,7 +77,9 @@
       if (key === 'home') {
         window.scrollTo({ top: 0, behavior: 'smooth' });
       } else if (key === 'watchlist') {
-        scrollToElement(document.getElementById('wlist'));
+        const screener = document.getElementById('kc-screener-details');
+        if (screener) screener.open = true;
+        scrollToElement(document.getElementById('kc-market-screener'));
       } else if (key === 'chart') {
         scrollToElement(document.getElementById('tv'));
       } else if (key === 'profile') {
