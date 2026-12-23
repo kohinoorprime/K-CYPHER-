@@ -6,6 +6,11 @@ import { resolve } from "node:path";
 const server = createServer(async (req, res) => {
   try {
     const pathname = new URL(req.url, "http://127.0.0.1").pathname;
+    if (pathname === "/backend/supabase-client.js") {
+      res.writeHead(200, { "content-type": "text/javascript; charset=utf-8" });
+      res.end(mockCloud);
+      return;
+    }
     if (pathname !== "/k-mind.html") { res.writeHead(404); res.end("Not found"); return; }
     res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
     res.end(await readFile(resolve("k-mind.html")));
@@ -65,11 +70,14 @@ try {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
+  page.on("console", message => { if (message.type() === "error") errors.push("console: " + message.text()); });
   await page.route("https://cdn.jsdelivr.net/**", route => route.fulfill({ status: 200, contentType: "text/javascript", body: "" }));
-  await page.route("**/backend/supabase-client.js", route => route.fulfill({ status: 200, contentType: "text/javascript", body: mockCloud }));
+  await page.addInitScript(mockCloud);
   await page.goto(`http://127.0.0.1:${address.port}/k-mind.html`, { waitUntil: "domcontentloaded" });
   await page.getByRole("heading", { name: "K-MIND", exact: true }).waitFor();
-  await page.locator("#cloudStatus").waitFor();
+  await page.locator("#cloudStatus, .warning").first().waitFor({ timeout: 10000 }).catch(() => {});
+  const startup = await page.evaluate(() => ({ hasCloud: !!window.KCypherCloud, cloudStatus: !!document.querySelector("#cloudStatus"), warning: document.querySelector(".warning")?.textContent || "", scripts: [...document.scripts].map(s => s.src).filter(Boolean) }));
+  if (!startup.cloudStatus) throw new Error("K-MIND cloud startup failed: " + JSON.stringify(startup));
   await page.waitForFunction(() => document.querySelector("#cloudStatus")?.textContent.includes("Signed in · K-MIND cloud library synced."));
 
   let alertText = "";
