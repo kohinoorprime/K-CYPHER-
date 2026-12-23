@@ -66,7 +66,7 @@ try {
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
   await page.route("https://cdn.jsdelivr.net/**", route => route.fulfill({ status: 200, contentType: "text/javascript", body: "" }));
-  await page.addInitScript(mockCloud);
+  await page.addInitScript({ content: mockCloud });
   await page.route("**/backend/supabase-client.js", route => route.fulfill({ status: 200, contentType: "text/javascript", body: mockCloud }));
   await page.goto(`http://127.0.0.1:${address.port}/k-mind.html`, { waitUntil: "domcontentloaded" });
   await page.getByRole("heading", { name: "K-MIND", exact: true }).waitFor();
