@@ -24,6 +24,8 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Run desktop and mobile browser smoke tests
         run: node scripts/test-intelligence-browser.mjs
+      - name: Run K-MIND private photo upload browser tests
+        run: node scripts/test-kmind-photo-browser.mjs
       - name: Check Supabase and profile JavaScript syntax
         run: |
           node --check backend/supabase-client.js
