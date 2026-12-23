@@ -17,8 +17,9 @@
 <section class="card"><h2>5 · Approved K-MIND Library</h2><div id="approvedList"><p class="note">Abhi library khaali hai.</p></div></section>
 
 <section class="card" id="knowledgeBrain"><h2>6 · K-MIND Knowledge Brain</h2><p>Yeh aapki Approved Library ka searchable knowledge index hai. Lesson ke andar #EMA, #RSI, #Psychology jaise tags likhein; same tag wale lessons ek topic mein judenge. Koi AI inference nahi hota.</p><div class="grid"><div><span class="pill" id="brainLessonCount">0 approved lessons</span></div><div><span class="pill" id="brainTopicCount">0 topics</span></div></div><label for="brainSearch">Topic ya lesson khojein</label><input id="brainSearch" type="search" placeholder="Jaise: #EMA ya patience"><div id="brainSummary" class="note" aria-live="polite"></div><div id="brainList"><p class="note">Sign in karke approved lessons load karein.</p></div></section>
-<section class="card"><h2>7 · Recall Test</h2><p>Approved lesson se khud ko test karein. Answer type karke compare karein; scoring aap khud karenge.</p><label for="testSelect">Approved lesson</label><select id="testSelect"><option value="">Lesson select karein</option></select><label for="testAnswer">Aapka answer</label><textarea id="testAnswer" placeholder="Lesson ko apne shabdon mein samjhayen..."></textarea><div class="actions"><button id="showLesson" class="secondary">Lesson dekhein</button><button id="saveTest">Save my test attempt</button></div><div id="testFeedback" class="note"></div></section>
-<section class="card"><h2>8 · Progress History</h2><div id="progressList"><p class="note">Abhi koi test attempt nahi.</p></div></section>
+<section class="card" id="learningMemory"><h2>7 · Learning Memory & Revision</h2><p>Approved lessons aur aapke saved recall attempts se revision schedule banta hai. Naye lesson ko pehli baar test karna baaki ho to woh turant revision list mein aayega. Yeh fixed rule-based schedule hai, AI judgement nahi.</p><div class="grid"><div><span class="pill" id="memoryLessonCount">0 saved lessons</span></div><div><span class="pill" id="memoryAttemptCount">0 recall attempts</span></div><div><span class="pill" id="memoryDueCount">0 due for revision</span></div><div><span class="pill" id="memoryUpcomingCount">0 upcoming</span></div></div><div id="memorySummary" class="note" aria-live="polite">Sign in karke learning memory load karein.</div><div id="revisionQueue"><p class="note">Revision list load ho rahi hai…</p></div><p class="note">Schedule: first recall ke baad 1 din, phir 3, 7, 14 aur 30 din. Har saved recall ke baad agla interval aage badhega. Yeh learning planner hai, trading signal nahi.</p></section>
+<section class="card" id="recallTest"><h2>8 · Recall Test</h2><p>Approved lesson se khud ko test karein. Answer type karke compare karein; scoring aap khud karenge.</p><label for="testSelect">Approved lesson</label><select id="testSelect"><option value="">Lesson select karein</option></select><label for="testAnswer">Aapka answer</label><textarea id="testAnswer" placeholder="Lesson ko apne shabdon mein samjhayen..."></textarea><div class="actions"><button id="showLesson" class="secondary">Lesson dekhein</button><button id="saveTest">Save my test attempt</button></div><div id="testFeedback" class="note"></div></section>
+<section class="card"><h2>9 · Progress History</h2><div id="progressList"><p class="note">Abhi koi test attempt nahi.</p></div></section>
  <footer class="note">K-MIND lessons, test attempts aur photos aapke signed-in account ke private cloud storage mein save hote hain. Photos public nahi hain. Sensitive information, passwords, API keys ya recovery phrases kabhi add na karein. Educational use only.</footer>
 </div>
 <script>
@@ -97,6 +98,29 @@ function renderKnowledgeBrain(){
  by('brainList').innerHTML=filtered.length?filtered.map(([tag,items])=>'<article class="entry"><span class="pill">#'+esc(tag)+'</span> <small>'+items.length+' lesson(s)</small>'+items.map(x=>'<p><b>'+esc(x.title)+'</b> · '+(testsByLesson.has(x.id)?'Recall attempted':'Revision pending')+'</p>').join('')+'</article>').join(''):'<p class="note">'+(approved.length?'Is search ke liye koi matching topic nahi mila.':'Abhi approved lessons nahi hain.')+'</p>';
 }
 by('brainSearch').addEventListener('input',renderKnowledgeBrain);
+function renderLearningMemory(){
+ const approved=state.lessons.filter(x=>x.status==='approved');
+ const attemptsByLesson=new Map();
+ state.tests.forEach(t=>{if(!attemptsByLesson.has(t.lesson_id))attemptsByLesson.set(t.lesson_id,[]);attemptsByLesson.get(t.lesson_id).push(t)});
+ const now=Date.now(),rows=approved.map(x=>{
+  const attempts=(attemptsByLesson.get(x.id)||[]).slice().sort((a,b)=>new Date(b.created_at).getTime()-new Date(a.created_at).getTime());
+  const count=attempts.length,last=attempts[0]?new Date(attempts[0].created_at).getTime():null;
+  const interval=count?([1,3,7,14,30][Math.min(count-1,4)]*86400000):0;
+  const dueAt=last===null?now:last+interval;
+  return {lesson:x,count,last,dueAt};
+ }).sort((a,b)=>a.dueAt-b.dueAt);
+ const due=rows.filter(x=>x.dueAt<=now),upcoming=rows.filter(x=>x.dueAt>now&&x.dueAt<=now+86400000);
+ by('memoryLessonCount').textContent=approved.length+' approved lessons';
+ by('memoryAttemptCount').textContent=state.tests.length+' recall attempts';
+ by('memoryDueCount').textContent=due.length+' due for revision';
+ by('memoryUpcomingCount').textContent=upcoming.length+' upcoming';
+ by('memorySummary').textContent=approved.length?(due.length?due.length+' lesson(s) revision ke liye ready hain.':'Abhi koi lesson due nahi; next review date neeche dekhein.'):'Approved lessons add karne ke baad K-MIND unka revision plan banayega.';
+ by('revisionQueue').innerHTML=rows.length?rows.slice(0,12).map(x=>{
+  const status=x.dueAt<=now?'REVISION DUE':x.dueAt<=now+86400000?'DUE SOON':'SCHEDULED';
+  const date=x.last===null?'Abhi tak test nahi hua':new Date(x.dueAt).toLocaleDateString();
+  return '<article class="entry"><span class="pill">'+status+'</span><h3>'+esc(x.lesson.title)+'</h3><small>'+x.count+' recall attempt(s) · Next review: '+esc(date)+'</small><div class="actions"><button class="secondary" data-km-revise="'+esc(x.lesson.id)+'">Start revision</button></div></article>';
+ }).join(''):'<p class="note">Abhi approved lessons nahi hain. Pending lessons ko review karke approve karein.</p>';
+}
 function render(){
  const pending=state.lessons.filter(x=>x.status==='pending'),approved=state.lessons.filter(x=>x.status==='approved');
  const card=x=>'<article class="entry"><span class="pill">'+(x.status==='pending'?'PENDING':'APPROVED')+' · '+esc(labelType(x.source_type))+'</span><h3>'+esc(x.title)+'</h3>'+(x.attachment_path?'<img class="preview" data-photo-path="'+esc(x.attachment_path)+'" alt="K-MIND saved training photo">':'')+'<p>'+esc(x.content)+'</p>'+(x.source_url?'<p><a href="'+esc(x.source_url)+'" target="_blank" rel="noopener noreferrer">Open source</a></p>':'')+'<div class="actions">'+(x.status==='pending'?'<button data-km-approve="'+x.id+'">Approve</button>':'')+'<button class="secondary" data-km-remove="'+x.id+'">Remove</button></div></article>';
@@ -107,6 +131,7 @@ function render(){
   const lessonNames=new Map(state.lessons.map(x=>[x.id,x.title]));
   by('progressList').innerHTML=state.tests.length?state.tests.map(t=>'<article class="entry"><b>'+esc(lessonNames.get(t.lesson_id)||'Saved lesson')+'</b><p>'+esc(t.answer)+'</p><small>'+esc(new Date(t.created_at).toLocaleString())+'</small></article>').join(''):'<p class="note">Abhi koi test attempt nahi.</p>';
  renderKnowledgeBrain();
+ renderLearningMemory();
  hydratePhotoPreviews();
 }
 async function hydratePhotoPreviews(){
@@ -123,6 +148,8 @@ by('saveText').onclick=async()=>{const title=by('lessonTitle').value.trim(),cont
 by('savePhoto').onclick=async()=>{const f=by('lessonPhoto').files[0],content=by('photoNotes').value.trim();if(!f||!content)return alert('Photo select karein aur uska context likhein.');if(!state.user)return status('Photo upload karne ke liye Dashboard Account se sign in karein.',true);if(!['image/png','image/jpeg','image/webp'].includes(f.type)||f.size>5*1024*1024)return alert('PNG, JPG ya WEBP image 5 MB tak select karein.');const ext=({ 'image/png':'png','image/jpeg':'jpg','image/webp':'webp'})[f.type];const token=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():(Date.now()+'-'+Math.random().toString(36).slice(2));const path=state.user.id+'/'+token+'.'+ext;const bucket=cloud.client.storage.from('kmind-private');try{const {error:uploadError}=await bucket.upload(path,f,{contentType:f.type,upsert:false,cacheControl:'3600'});if(uploadError)throw uploadError;try{await saveLesson({title:f.name,content,type:'photo',attachmentPath:path});}catch(saveError){await bucket.remove([path]);throw saveError;}by('photoNotes').value='';by('lessonPhoto').value='';by('photoPreview').classList.add('hide');status('Photo private cloud mein save ho gayi.')}catch(e){status('Photo save nahi hui: '+(e.message||'Unknown error'),true)}};
 by('saveBook').onclick=async()=>{const title=by('bookTitle').value.trim(),content=by('bookNotes').value.trim(),url=(by('bookUrl').value||'').trim();if(!title||(!content&&!url))return alert('Book ka naam aur notes ya source URL add karein.');if(url&&!/^https:\/\//i.test(url))return alert('Sirf HTTPS source URL allowed hai.');try{await saveLesson({title,content,type:'book',url:url||null});by('bookNotes').value='';by('bookUrl').value=''}catch(e){status(e.message,true)}};
 document.addEventListener('click',async e=>{
+ const revise=e.target.closest('[data-km-revise]');
+ if(revise){by('testSelect').value=revise.dataset.kmRevise;by('recallTest').scrollIntoView({behavior:'smooth',block:'start'});by('testAnswer').focus({preventScroll:true});return}
  const a=e.target.closest('[data-km-approve]'),r=e.target.closest('[data-km-remove]');if(!a&&!r)return;
  if(!state.user)return status('Sign in required.',true);
  const id=(a||r).dataset[a?'kmApprove':'kmRemove'];
