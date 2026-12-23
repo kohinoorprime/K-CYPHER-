@@ -82,6 +82,7 @@ try {
   await page.locator("#photoNotes").fill("Demo note: chart ke labels ko samajhna.");
   await page.getByRole("button", { name: "Save Photo Note as Pending" }).click();
   await page.getByText("Photo private cloud mein save ho gayi.", { exact: true }).waitFor();
+  await page.waitForFunction(() => document.querySelector("#pendingList img[data-photo-path]")?.src.startsWith("https://storage.test/signed/"));
 
   const result = await page.evaluate(() => ({
     uploads: window.__mockKmind.uploads,
