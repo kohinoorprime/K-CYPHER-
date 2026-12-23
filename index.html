@@ -1958,8 +1958,12 @@ function toast(s){const el=$("toast");el.textContent=s;el.style.display="block";
 function displayName(u){const m=u.user_metadata||{};return String(m.full_name||m.name||(u.email||"K-CYPHER member").split("@")[0]).slice(0,40)}
 function when(v){return new Date(v).toLocaleString([], {month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"})}
 async function start(){
- if(!cloud||!db){say("K-CYPHER cloud connection is unavailable. Please refresh.");return}
- try{me=await cloud.currentUser()}catch(e){say("Please sign in on the K-CYPHER market page first. ");const a=document.createElement("a");a.href="./index.html";a.textContent="Open sign in";a.style.color="var(--gold)";$("notice").appendChild(a);return}
+ // Render the Community interface immediately; authentication gates posting/data, not navigation.
+ $("app").hidden=false;
+ $("notice").hidden=false;
+ say("Connecting to your K-CYPHER account…");
+ if(!cloud||!db){say("Community screen loaded, but the cloud connection is unavailable. Please refresh or check your connection.");return}
+ try{me=await cloud.currentUser()}catch(e){say("Community screen loaded. Please sign in on the K-CYPHER market page to view rooms and post. ");const a=document.createElement("a");a.href="./index.html";a.textContent="Open sign in";a.style.color="var(--gold)";$("notice").appendChild(a);return}
  const {error:profileError}=await db.from("chat_profiles").upsert({user_id:me.id,display_name:displayName(me)},{onConflict:"user_id"});
  if(profileError)throw profileError;
  $("app").hidden=false;$("notice").hidden=true;$("dmToggle").hidden=false;
