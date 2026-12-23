@@ -23,6 +23,16 @@ header a{color:var(--gold);text-decoration:none;font-weight:800;font-size:13px}h
 .empty,.notice{padding:22px;text-align:center;color:var(--muted);line-height:1.6}.rules{margin:12px;padding:12px 14px;border:1px solid #4b3a1c;border-radius:13px;color:var(--muted);font-size:11px;line-height:1.6}.rules b{color:var(--gold)}.toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);max-width:90vw;background:#2a2417;border:1px solid #806329;color:var(--text);padding:11px 15px;border-radius:12px;z-index:9;display:none}
 @media(max-width:700px){.layout{display:flex;flex-direction:column;padding:9px;gap:9px}.rooms{position:static}.room-list{display:flex;gap:7px;overflow-x:auto}.room{width:auto;flex:0 0 auto;min-height:42px;padding:7px 10px}.coin{width:26px;height:26px}.eyebrow{padding:10px 12px}.feed-head{padding:13px}.compose{padding:11px}#feed{padding:9px}.post{padding:12px}header h1{font-size:14px;letter-spacing:.1em}header .dm{padding:9px}}
 </style>
+
+<style id="kc-community-embed-style">
+html.kc-embedded,html.kc-embedded body{height:100%;min-height:100%;overflow:hidden}
+html.kc-embedded body{background:#090909}
+html.kc-embedded header{display:none}
+html.kc-embedded .layout{height:100%;max-height:100%;margin:0 auto;padding:10px;overflow:auto;overscroll-behavior:contain}
+html.kc-embedded .dm-shell{height:100%;max-height:100%;margin:0;border:0;border-radius:0}
+html.kc-embedded .notice{padding:20px}
+@media(max-width:700px){html.kc-embedded .layout{padding:8px;gap:8px}html.kc-embedded .rooms{position:static}}
+</style>
 </head>
 <body>
 <header><a href="./index.html">‹ MARKET</a><h1>K-CYPHER COMMUNITY</h1><button class="dm" id="dmToggle" type="button" aria-controls="dmView" aria-expanded="false" hidden>Private messages</button></header>
@@ -119,6 +129,10 @@ async function reply(e){
 }
 start().catch(e=>{say("Community setup issue: "+(e.message||"Please try again."));console.error(e)});
 })();
+</script>
+
+<script id="kc-community-embed-mode">
+(()=>{if(new URLSearchParams(location.search).get('embedded')!=='1')return;document.documentElement.classList.add('kc-embedded');const back=document.querySelector('header a[href="./index.html"]');if(back){back.addEventListener('click',e=>{e.preventDefault();parent.postMessage('KC_COMMUNITY_CLOSE',location.origin)})}})();
 </script>
 </body>
 </html>
