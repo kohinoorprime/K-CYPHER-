@@ -489,7 +489,12 @@ textarea:focus,input:focus{outline:2px solid var(--gold);outline-offset:1px}
   <div class="c full"><details class="fd"><summary><h2 style="margin:0" id="nt">Crypto News (sample feed)</h2></summary><div style="height:12px"></div><div class="row" id="nsrc"></div><div id="mood" class="mood"></div><div id="news"></div></details></div>
   <div class="c full gl"><details class="fd"><summary><h2 id="gls" style="margin:0" data-i18n="t_guide">Feature Guide</h2></summary><div id="glb"></div></details></div>
 </div>
-<footer class="mut"><div style="border:1px solid var(--line);border-left:4px solid var(--cy);border-radius:14px;background:var(--card);padding:14px;line-height:1.6;font-size:14px"><b style="color:var(--tx);letter-spacing:.12em;font-size:12px">DISCLAIMER</b><p style="margin:6px 0 0">KOHINOOR CYPHER is for education and information only. It is not financial, investment or trading advice. All signals (Buy/Sell, Scalping, Master Analysis, candlestick patterns, targets and stop loss) are algorithmic estimates and can be wrong. Backtest results are based on past data and do not guarantee future profit.</p><p style="margin:6px 0 0">Crypto and scalping carry a very high risk and you can lose your entire capital. Only invest money you can afford to lose, and do your own research and risk management before every trade. This app and its makers are not responsible for any loss.</p><p style="margin:6px 0 0">The app requests live prices and candles from Binance, with Bybit, OKX, KuCoin and Gate as fallbacks, and embeds TradingView charts. Data may be unavailable, delayed or blocked by the browser. When feeds fail, the app should show OFFLINE and pause automated practice logic. Only practice-trading funds are virtual.</p></div><div style="margin-top:10px">Signals are algorithmic estimates for education, not financial advice. Live data availability depends on third-party exchanges and your connection. If live data cannot be reached, the app shows OFFLINE; do not rely on cached values for a trade.</div></footer>
+<footer class="mut"><div style="border:1px solid var(--line);border-left:4px solid var(--cy);border-radius:14px;background:var(--card);padding:14px;line-height:1.6;margin-bottom:12px">
+  <b style="color:var(--tx);letter-spacing:.12em;font-size:12px">KOHINOOR CYPHER ANDROID APP</b>
+  <p id="kc-apk-status" style="margin:6px 0;color:var(--mut)">Official Android APK release status is being checked…</p>
+  <a id="kc-apk-link" href="https://github.com/kohinoorprime/KOHINOOR-CYPHER-ANDROID-/releases" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 16px;border-radius:10px;background:var(--cy);color:#fff;text-decoration:none;font-weight:700">View Android releases</a>
+  <p style="margin:8px 0 0;color:var(--mut);font-size:12px">Website updates appear in the Android app automatically after the website is published. Native app updates require Android’s installation confirmation.</p>
+</div><div style="border:1px solid var(--line);border-left:4px solid var(--cy);border-radius:14px;background:var(--card);padding:14px;line-height:1.6;font-size:14px"><b style="color:var(--tx);letter-spacing:.12em;font-size:12px">DISCLAIMER</b><p style="margin:6px 0 0">KOHINOOR CYPHER is for education and information only. It is not financial, investment or trading advice. All signals (Buy/Sell, Scalping, Master Analysis, candlestick patterns, targets and stop loss) are algorithmic estimates and can be wrong. Backtest results are based on past data and do not guarantee future profit.</p><p style="margin:6px 0 0">Crypto and scalping carry a very high risk and you can lose your entire capital. Only invest money you can afford to lose, and do your own research and risk management before every trade. This app and its makers are not responsible for any loss.</p><p style="margin:6px 0 0">The app requests live prices and candles from Binance, with Bybit, OKX, KuCoin and Gate as fallbacks, and embeds TradingView charts. Data may be unavailable, delayed or blocked by the browser. When feeds fail, the app should show OFFLINE and pause automated practice logic. Only practice-trading funds are virtual.</p></div><div style="margin-top:10px">Signals are algorithmic estimates for education, not financial advice. Live data availability depends on third-party exchanges and your connection. If live data cannot be reached, the app shows OFFLINE; do not rely on cached values for a trade.</div></footer>
 </div>
 
 <script>
@@ -2121,6 +2126,30 @@ start().catch(e=>{say("Community setup issue: "+(e.message||"Please try again.")
 </script>
 <script id="kc-community-shell-script">
 (()=>{const section=document.getElementById("kc-community-section"),open=document.getElementById("kc-community-open"),dashboard=document.querySelector(".w"),header=dashboard&&dashboard.querySelector("header");if(!section||!open||!dashboard||!header)return;if(section.parentElement!==dashboard)header.insertAdjacentElement("afterend",section);const setView=community=>{for(const child of dashboard.children){if(child===header||child===section||child.id==="mnp")continue;child.hidden=community;}section.hidden=!community;open.setAttribute("aria-expanded",String(community));window.scrollTo({top:0,behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});};open.setAttribute("aria-controls","kc-community-section");open.setAttribute("aria-expanded","false");open.addEventListener("click",()=>setView(true));if(location.hash==="#community")setView(true);window.addEventListener("hashchange",()=>{if(location.hash==="#community")setView(true)});})();
+</script>
+<script>
+(()=> {
+  const status=document.getElementById('kc-apk-status');
+  const link=document.getElementById('kc-apk-link');
+  if(!status||!link)return;
+  const releasesUrl='https://github.com/kohinoorprime/KOHINOOR-CYPHER-ANDROID-/releases';
+  fetch('https://api.github.com/repos/kohinoorprime/KOHINOOR-CYPHER-ANDROID-/releases/latest',{
+    headers:{'Accept':'application/vnd.github+json'}
+  }).then(response=>{
+    if(!response.ok)throw new Error('No published release');
+    return response.json();
+  }).then(release=>{
+    const asset=(release.assets||[]).find(item=>item.name==='app-release.apk'&&typeof item.browser_download_url==='string');
+    if(!asset||!asset.browser_download_url.startsWith('https://github.com/'))throw new Error('APK asset not published');
+    link.href=asset.browser_download_url;
+    link.textContent='Download Android APK';
+    status.textContent='Latest official release: '+(release.name||release.tag_name)+'.';
+  }).catch(()=>{
+    link.href=releasesUrl;
+    link.textContent='View Android releases';
+    status.textContent='A signed APK release is not published yet. The official download link will appear here after the first release.';
+  });
+})();
 </script>
 </body>
 </html>
