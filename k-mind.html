@@ -83,7 +83,7 @@ function renderKnowledgeBrain(){
  const testsByLesson=new Map();state.tests.forEach(t=>testsByLesson.set(t.lesson_id,(testsByLesson.get(t.lesson_id)||0)+1));
  const groups=new Map();
  approved.forEach(x=>{
-  const raw=(String(x.title||'')+' '+String(x.content||'')).match(/#[\\p{L}\\p{N}_-]{2,30}/gu)||[];
+  const raw=(String(x.title||'')+' '+String(x.content||'')).match(/#[A-Za-z0-9_-]{2,30}/g)||[];
   const tags=[...new Set(raw.map(t=>t.slice(1).toLocaleLowerCase()))];
   (tags.length?tags:['Unsorted']).forEach(tag=>{if(!groups.has(tag))groups.set(tag,[]);groups.get(tag).push(x)});
  });
