@@ -18,6 +18,8 @@ jobs:
           node-version: 22
       - name: Check inline JavaScript syntax
         run: node scripts/check-html.mjs
+      - name: Test Automation Hub foundation
+        run: node scripts/test-automation-hub.mjs
       - name: Run K-MIND bilingual retrieval tests
         run: node scripts/test-kmind-retrieval.mjs
       - name: Run K-MIND eight-concept workspace tests
