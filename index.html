@@ -2151,5 +2151,93 @@ start().catch(e=>{say("Community setup issue: "+(e.message||"Please try again.")
   });
 })();
 </script>
+
+<!-- K-MIND unified workspace: additive dashboard overlay -->
+<style id="kc-kmind-workspace-style">
+#kc-kmind-overlay{position:fixed;inset:0;z-index:10050;background:rgba(5,7,10,.86);display:none;align-items:center;justify-content:center;padding:clamp(8px,2vw,24px)}
+#kc-kmind-overlay.is-open{display:flex}
+#kc-kmind-shell{width:min(1180px,100%);height:min(900px,96dvh);background:#0b0b0a;border:1px solid #8c6d2b;border-radius:18px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 24px 90px #000b}
+#kc-kmind-bar{display:flex;align-items:center;gap:10px;padding:10px 12px;background:#14130f;border-bottom:1px solid #39301e;color:#f5f0e4}
+#kc-kmind-brand{font-weight:800;letter-spacing:.1em;color:#f0d58d;margin-right:auto}
+.kc-kmind-tab,.kc-kmind-close{min-height:42px;border:1px solid #514225;border-radius:10px;background:#211e17;color:#f0d58d;padding:8px 13px;font-weight:700;cursor:pointer}
+.kc-kmind-tab[aria-selected="true"]{background:linear-gradient(145deg,#e8c875,#a77b24);color:#151108;border-color:#e8c875}
+.kc-kmind-close{font-size:20px;line-height:1;padding:7px 13px}
+#kc-kmind-frame{border:0;width:100%;flex:1;min-height:0;background:#0b0b0a}
+#kc-kmind-launch{width:100%;text-align:left;cursor:pointer}
+@media(max-width:560px){#kc-kmind-overlay{padding:0}#kc-kmind-shell{height:100dvh;border-radius:0;border-left:0;border-right:0}#kc-kmind-bar{gap:6px;padding:8px}#kc-kmind-brand{font-size:12px}.kc-kmind-tab{padding:7px 9px;font-size:12px}.kc-kmind-close{padding:6px 10px}}
+</style>
+<div id="kc-kmind-overlay" aria-hidden="true">
+  <section id="kc-kmind-shell" role="dialog" aria-modal="true" aria-label="K-MIND unified workspace">
+    <div id="kc-kmind-bar">
+      <div id="kc-kmind-brand">✦ K-MIND WORKSPACE</div>
+      <button class="kc-kmind-tab" type="button" data-kc-kmind-tab="chat" aria-selected="true">✧ AI Chat</button>
+      <button class="kc-kmind-tab" type="button" data-kc-kmind-tab="learn" aria-selected="false">🧠 Learning</button>
+      <button class="kc-kmind-close" type="button" aria-label="Close K-MIND">×</button>
+    </div>
+    <iframe id="kc-kmind-frame" title="K-MIND AI Chat" src="about:blank" loading="lazy" allow="microphone; clipboard-read; clipboard-write"></iframe>
+  </section>
+</div>
+<script id="kc-kmind-unified-workspace">
+(()=> {
+  const overlay=document.getElementById('kc-kmind-overlay');
+  const frame=document.getElementById('kc-kmind-frame');
+  const closeBtn=overlay?.querySelector('.kc-kmind-close');
+  const tabButtons=[...overlay.querySelectorAll('[data-kc-kmind-tab]')];
+  if(!overlay||!frame||!closeBtn)return;
+  let active='chat',lastFocus=null;
+  const urls={chat:'./k-mind-chat.html',learn:'./k-mind.html'};
+  function setTab(tab){
+    if(!urls[tab])return;
+    active=tab;
+    tabButtons.forEach(b=>b.setAttribute('aria-selected',String(b.dataset.kcKmindTab===tab)));
+    frame.title=tab==='chat'?'K-MIND AI Chat':'K-MIND Learning Workspace';
+    if(frame.dataset.view!==tab){frame.dataset.view=tab;frame.src=urls[tab];}
+  }
+  function open(tab='chat'){
+    lastFocus=document.activeElement;
+    overlay.classList.add('is-open');
+    overlay.setAttribute('aria-hidden','false');
+    document.body.style.overflow='hidden';
+    setTab(tab);
+    closeBtn.focus();
+  }
+  function close(){
+    overlay.classList.remove('is-open');
+    overlay.setAttribute('aria-hidden','true');
+    document.body.style.overflow='';
+    if(lastFocus&&typeof lastFocus.focus==='function')lastFocus.focus();
+  }
+  closeBtn.addEventListener('click',close);
+  tabButtons.forEach(b=>b.addEventListener('click',()=>setTab(b.dataset.kcKmindTab)));
+  overlay.addEventListener('click',e=>{if(e.target===overlay)close();});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&overlay.classList.contains('is-open'))close();});
+  document.addEventListener('click',e=>{
+    const link=e.target.closest('a[href="./k-mind-chat.html"],a[href="./k-mind.html"]');
+    if(!link)return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    open(link.getAttribute('href').includes('chat')?'chat':'learn');
+  },true);
+  const menu=document.getElementById('mnp');
+  const heading=[...(menu?.querySelectorAll('.ml')||[])].find(el=>el.textContent.trim()==='K-MIND WORKSPACE');
+  if(heading&&!menu.querySelector('#kc-kmind-launch')){
+    const launch=document.createElement('button');
+    launch.type='button';launch.id='kc-kmind-launch';launch.className='mi';
+    launch.style.cssText='--c1:#CA8A04';
+    launch.innerHTML='<i class="ic" aria-hidden="true">✦</i><span class="kt">Open K-MIND Workspace</span>';
+    launch.addEventListener('click',()=>{open('chat');const m=document.getElementById('mnp');if(m)m.classList.remove('open');const mb=document.getElementById('mn');if(mb)mb.setAttribute('aria-expanded','false');});
+    heading.insertAdjacentElement('afterend',launch);
+  }
+  frame.addEventListener('load',()=>{
+    try{
+      frame.contentDocument.addEventListener('click',e=>{
+        const a=e.target.closest('a[href="./index.html"],a[href="index.html"]');
+        if(a){e.preventDefault();close();}
+      },true);
+    }catch(_){}
+  });
+})();
+</script>
+
 </body>
 </html>
