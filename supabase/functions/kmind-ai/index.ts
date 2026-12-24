@@ -214,6 +214,6 @@ Deno.serve(async (req: Request) => {
   }
 
   const result = await callConfiguredProvider(content, image);
-  if (result.response) return result.response;
+  if ("response" in result) return result.response;
   return json({ userId, answer: result.answer, provider: "configured", model: result.model });
 });
