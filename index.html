@@ -1244,7 +1244,7 @@ const autoTag=b=>b?'<span class="kc-tag">'+(b===4?'AUTO':b>=2?'C-H2':t('b_auto')
 const WHY=w=>w==='sl'?t('p_slhit'):w==='tp'?t('p_tphit'):awhy(w);
 
 const root=document.createElement('div');root.id='kcx';
-root.innerHTML='<div class="kc-bar"><h3 id="kct"></h3><button class="kc-x" data-k="close" aria-label="Close">\u2715</button></div><div class="kc-bd" id="kcb"></div>';
+root.innerHTML='<div class="kc-bar"><h3 id="kct"></h3><button class="kc-b kc-o kc-sm" id="kc-studio-back" data-k="studio-home" style="display:none">← Trading Studio</button><button class="kc-x" data-k="close" aria-label="Close">\u2715</button></div><div class="kc-bd" id="kcb"></div>';
 document.body.appendChild(root);
 
 let view=null,timer=null,armed='',tab='up',aerr='',fv={n:'',c:''},dlm=null;
