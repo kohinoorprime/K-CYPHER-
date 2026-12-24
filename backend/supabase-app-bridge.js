@@ -21,6 +21,8 @@
   let syncPaused = false;
   let syncTimer = null;
   let syncQueue = Promise.resolve();
+  let userDataChannel = null;
+  let lastCloudUpdatedAt = null;
 
   const $ = (id) => document.getElementById(id);
   const read = (key, fallback) => {
@@ -82,6 +84,7 @@
 
   function clearLocalCloudAccount() {
     if (!activeUserId) return;
+    stopUserDataRealtime();
     syncPaused = true;
     const accounts = read("kc_accts", []);
     write("kc_accts", (Array.isArray(accounts) ? accounts : []).filter((item) => item && item.id !== activeUserId));
@@ -96,6 +99,50 @@
 
   function newPractice() {
     return { bal: 10000, start: 10000, pos: [], hist: [] };
+  }
+
+  function stopUserDataRealtime() {
+    if (userDataChannel) {
+      cloud.client.removeChannel(userDataChannel).catch(() => {});
+      userDataChannel = null;
+    }
+    lastCloudUpdatedAt = null;
+  }
+
+  function applyRemoteUserData(row) {
+    if (!row || row.user_id !== activeUserId || !row.updated_at) return;
+    if (lastCloudUpdatedAt && Date.parse(row.updated_at) <= Date.parse(lastCloudUpdatedAt)) return;
+    syncPaused = true;
+    try {
+      write("kc_" + row.user_id + "_prac", row.prac && typeof row.prac === "object" ? row.prac : newPractice());
+      write("kc_" + row.user_id + "_jr", Array.isArray(row.journal) ? row.journal : []);
+      write("kp_wl", Array.isArray(row.watchlist) ? row.watchlist : []);
+      write("kp_al", Array.isArray(row.alerts) ? row.alerts : []);
+      if (row.settings && Array.isArray(row.settings.cardOrder)) write("kc_order", row.settings.cardOrder);
+      lastCloudUpdatedAt = row.updated_at;
+    } finally {
+      syncPaused = false;
+    }
+    document.dispatchEvent(new Event("kcypher:cloud-remote-update"));
+    setStatus("Live cloud update received on this device.", "success");
+  }
+
+  function startUserDataRealtime(userId) {
+    if (!userId || userId !== activeUserId) return;
+    if (userDataChannel) cloud.client.removeChannel(userDataChannel).catch(() => {});
+    userDataChannel = cloud.client
+      .channel("kcypher-user-data:" + userId)
+      .on("postgres_changes", {
+        event: "UPDATE",
+        schema: "public",
+        table: "user_data",
+        filter: "user_id=eq." + userId
+      }, (payload) => applyRemoteUserData(payload.new))
+      .subscribe((status) => {
+        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          setStatus("Live cloud updates disconnected. Your next sync will retry.", "error");
+        }
+      });
   }
 
   async function activateCloudUser(user) {
@@ -121,6 +168,7 @@
         });
       }
       const latest = await cloud.loadCloudData();
+      lastCloudUpdatedAt = latest.updated_at || null;
       const practice = latest.prac && typeof latest.prac === "object" && Object.keys(latest.prac).length
         ? latest.prac : newPractice();
       write("kc_" + user.id + "_prac", practice);
@@ -129,7 +177,8 @@
       write("kp_al", Array.isArray(latest.alerts) ? latest.alerts : []);
       if (latest.settings && Array.isArray(latest.settings.cardOrder)) write("kc_order", latest.settings.cardOrder);
       syncPaused = false;
-      setStatus("Signed in. Your K-CYPHER data is synced to your account.", "success");
+      startUserDataRealtime(user.id);
+      setStatus("Signed in. Your K-CYPHER data is synced and live updates are connected.", "success");
     } catch (error) {
       syncPaused = false;
       setStatus(error && error.message ? error.message : "Signed in, but cloud sync could not finish.", "error");
