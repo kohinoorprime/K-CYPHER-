@@ -55,10 +55,7 @@ async function callGeminiFree(content: string, image: ReturnType<typeof parseIma
     }, 503) };
   }
 
-  const model = Deno.env.get("GEMINI_FREE_MODEL") || "gemini-3.8-flash";
-  if (!/^[a-z0-9][a-z0-9._-]{0,80}$/i.test(model)) {
-    return { response: json({ error: "FREE_AI_MODEL_INVALID" }, 500) };
-  }
+  const model = "gemini-3.8-flash"; // Google lists Standard input/output as Free Tier for this model.
 
   const parts: Record<string, unknown>[] = [{ text: systemPrompt + "\n\n" + content }];
   if (image) parts.push({ inline_data: { mime_type: image.mimeType, data: image.data } });
@@ -212,7 +209,7 @@ Deno.serve(async (req: Request) => {
       return json({ error: "FREE_AI_CONSENT_REQUIRED", message: "Free AI use karne se pehle Google ke data-use notice ko accept karein." }, 400);
     }
     const result = await callGeminiFree(content, image);
-    if (result.response) return result.response;
+    if ("response" in result) return result.response;
     return json({ userId, answer: result.answer, provider: "gemini-free", model: result.model });
   }
 
