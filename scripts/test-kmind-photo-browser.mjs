@@ -16,6 +16,11 @@ const server = createServer(async (req, res) => {
       res.end(await readFile(resolve("backend/kmind-free-learning.js")));
       return;
     }
+    if (pathname === "/backend/kmind-intelligence.js") {
+      res.writeHead(200, { "content-type": "text/javascript; charset=utf-8" });
+      res.end(await readFile(resolve("backend/kmind-intelligence.js")));
+      return;
+    }
     if (pathname !== "/k-mind.html") { res.writeHead(404); res.end("Not found"); return; }
     res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
     res.end(await readFile(resolve("k-mind.html")));
