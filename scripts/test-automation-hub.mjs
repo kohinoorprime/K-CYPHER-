@@ -7,6 +7,14 @@ const expected = [
   "Trading Automation", "K-MIND Automation", "Community Automation",
   "Security Automation", "System Control"
 ];
+const aiModules = [
+  "AI Market Brain", "Smart Signal Engine", "Risk Intelligence",
+  "Strategy Backtesting", "Whale &amp; Volume Intelligence",
+  "News &amp; Sentiment AI", "AI Trading Coach", "Smart Coin Scanner"
+];
+for (const name of aiModules) assert.ok(html.includes(name), `Missing AI module: ${name}`);
+assert.match(html, /AI capabilities planned inside the same dashboard/i);
+assert.match(html, /No trade instructions/i);
 for (const name of expected) assert.ok(html.includes(name), `Missing module: ${name}`);
 assert.match(html, /id="kc-automation-panel"/);
 assert.match(html, /id="kc-automation-open"/);
