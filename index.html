@@ -1971,10 +1971,23 @@ root.addEventListener('click',e=>{
 root.addEventListener('change',e=>{if(e.target.id==='kp-s')liveP()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&view)shut()});
 try{if(typeof setLang==='function'){const _sl=window.setLang;window.setLang=function(){const r=_sl.apply(this,arguments);try{menuLabel();rtl();if(view)render()}catch(e){}return r}}}catch(e){}
+window.KPrimeFeed = function () {
+  const a = LA;
+  return {
+    live: isLive(),
+    symbol: sym,
+    timeframe: tf,
+    analysis: a ? { price:a.p, trend:a.tr, rsi:a.I.rs, macdHistogram:a.I.mh, ema9:a.e9[a.e9.length-1], ema21:a.e21[a.e21.length-1] } : null,
+    timeframes: TFS.map((name,i)=>({name,trend:MT[i] ?? null})),
+    candles: C.slice(-160).map(x=>({open:x.o,high:x.h,low:x.l,close:x.c,volume:x.v})),
+    market: Object.keys(COINS).map(symbol => {
+      const q = LTK[symbol] || {};
+      return {symbol,price:q.p,change:q.ch,volume:q.v,updatedAt:q.t};
+    })
+  };
+};
 menuLabel();
 })();
-
-</script>
 
 
 
@@ -2303,5 +2316,6 @@ start().catch(e=>{say("Community setup issue: "+(e.message||"Please try again.")
 (()=>{const panel=document.getElementById('kc-automation-panel'),open=document.getElementById('kc-automation-open'),close=document.getElementById('kc-automation-close'),menu=document.getElementById('mnp'),menuButton=document.getElementById('mn');if(!panel||!open||!close)return;let lastFocus=null;function show(){lastFocus=document.activeElement;panel.classList.add('is-open');panel.setAttribute('aria-hidden','false');document.body.style.overflow='hidden';if(menu)menu.classList.remove('open');if(menuButton)menuButton.setAttribute('aria-expanded','false');close.focus();}function hide(){panel.classList.remove('is-open');panel.setAttribute('aria-hidden','true');document.body.style.overflow='';if(lastFocus&&typeof lastFocus.focus==='function')lastFocus.focus();}open.addEventListener('click',show);close.addEventListener('click',hide);document.addEventListener('keydown',e=>{if(e.key==='Escape'&&panel.classList.contains('is-open'))hide();});})();
 </script>
 
+  <script src="./k-prime.js" defer></script>
 </body>
 </html>
