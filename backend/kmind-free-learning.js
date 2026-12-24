@@ -11,6 +11,11 @@
   card.id = 'kmindFreeEngine';
   card.innerHTML = '<h2>FREE SELF-LEARNING ENGINE</h2><p>Public book catalogue, open learning summaries aur aapki photo/PDF se text nikaal kar Pending Library mein jama karein. Koi paid AI API nahi.</p><p class="warning">Yeh Knowledge Collector + Search hai, generative AI model nahi. Book title se poori kitab nahi milti. Sirf public metadata aur short summaries use honge. Har item pehle Pending rahega.</p><label>Book ka naam / topic<input id="kmFreeQuery" maxlength="180" placeholder="Book ya topic ka naam"></label><div class="actions"><button id="kmFreeBooks" type="button">Public book catalogues search</button><button id="kmFreeOpen" class="secondary" type="button">Open learning summaries search</button></div><div id="kmFreeResults"></div><label>Photo / text-PDF<input id="kmFreeFile" type="file" accept="image/png,image/jpeg,image/webp,application/pdf"></label><div class="actions"><button id="kmFreeOCR" type="button">Extract text locally</button></div><label>Lesson title<input id="kmFreeTitle" maxlength="160"></label><label>Learning content<textarea id="kmFreeContent" rows="7" maxlength="12000" placeholder="Extracted text yahan aayega"></textarea></label><div class="actions"><button id="kmFreeSave" type="button">Save as Pending Lesson</button></div><p id="kmFreeStatus" role="status">Photo OCR browser mein locally hota hai; photo OCR service par upload nahi hoti.</p>';
   anchor.insertAdjacentElement('afterend', card);
+  const intelligenceScript = document.createElement('script');
+  intelligenceScript.src = './backend/kmind-intelligence.js';
+  intelligenceScript.defer = true;
+  intelligenceScript.onerror = () => { const note=document.createElement('p'); note.className='warning'; note.textContent='Intelligence workspace module could not load. Existing learning tools remain available.'; card.appendChild(note); };
+  document.head.appendChild(intelligenceScript);
   const $ = id => document.getElementById(id);
   const status = (s, bad=false) => { $('kmFreeStatus').textContent=s; $('kmFreeStatus').style.color=bad?'#b4233a':'#087f50'; };
   const safeUrl = s => { try { const u=new URL(s); return u.protocol==='https:'?u.href:''; } catch (_) { return ''; } };
