@@ -21,5 +21,6 @@ assert.match(bridge,/kcypher-user-data:/);
 assert.match(bridge,/table: "user_data"/);
 assert.match(bridge,/filter: "user_id=eq\." \+ userId/);
 assert.match(bridge,/applyRemoteUserData\(payload\.new\)/);
+assert.match(bridge,/if \(activeUserId && activeUserId !== user\.id\) stopUserDataRealtime\(\)/);
 assert.match(realtimeSql,/alter publication supabase_realtime add table public\.user_data/i);
 console.log("K-PRIME unified entry point and live cloud sync checks passed.");
