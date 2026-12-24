@@ -1,7 +1,7 @@
-# K-CYPHER Unified Automation Hub — Foundation
+# K-CYPHER Unified System — Automation Feature
 
 ## Goal
-Deliver one Automation Hub for Web and Android with eight coordinated modules. Android currently hosts the Web dashboard, so it should consume the same Hub rather than creating a second automation product.
+Deliver the Automation feature inside the existing K-CYPHER main dashboard. It is not a separate page, application, login, navigation system or backend. Android currently hosts the same Web dashboard, so it receives this same integrated feature without a duplicate implementation.
 
 ## Existing architecture constraints
 - Web is a static HTML dashboard with existing Supabase browser integration and GitHub Actions checks.
@@ -21,7 +21,7 @@ Deliver one Automation Hub for Web and Android with eight coordinated modules. A
 8. **System Control:** run history, audit events, permission checks, and explicit pause/resume controls.
 
 ## Delivery sequence
-- Phase A: dashboard shell and navigation (this PR).
+- Phase A: integrate the Automation panel into the existing main dashboard and navigation (this PR).
 - Phase B: authenticated module registry and per-user preferences using existing Supabase integration.
 - Phase C: GitHub/Web/Android read-only status integrations.
 - Phase D: market alerts and K-MIND scheduled tasks.
