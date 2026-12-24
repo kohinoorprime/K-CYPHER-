@@ -41,7 +41,7 @@
       const path = String(profile.avatar_path || chatProfile.avatar_url || "");
       state.user = user;
       state.profile = profile;
-      localStorage.setItem("kc_market_notifications", profile.preferences && profile.preferences.marketNotifications ? "on" : "off");
+      window.KCMarketNotifications = !!(profile.preferences && profile.preferences.marketNotifications);
       state.avatarPath = path.startsWith(user.id + "/avatars/") ? path : "";
       state.oldAvatarPath = state.avatarPath;
       const avatar = state.avatarPath ? await signedAvatar(state.avatarPath).catch(() => "") : "";
@@ -222,7 +222,7 @@
         }
       }
       toggle.checked = enabled;
-      localStorage.setItem("kc_market_notifications", enabled ? "on" : "off");
+      window.KCMarketNotifications = enabled;
       const preferences = Object.assign({}, state.profile.preferences || {}, { marketNotifications: enabled });
       const nextProfile = Object.assign({}, state.profile, { preferences });
       try {
@@ -234,7 +234,7 @@
         status("Notification preference saved.", "success");
       } catch (error) {
         toggle.checked = !!(state.profile.preferences && state.profile.preferences.marketNotifications);
-        localStorage.setItem("kc_market_notifications", toggle.checked ? "on" : "off");
+        window.KCMarketNotifications = toggle.checked;
         status(error && error.message ? error.message : "Could not save notification preference.", "error");
       }
     }
