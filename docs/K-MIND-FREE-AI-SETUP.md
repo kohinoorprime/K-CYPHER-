@@ -27,7 +27,6 @@ Official references:
 3. In Supabase Dashboard, open Project Settings / Edge Function Secrets (or the Edge Functions secrets page) for this project.
 4. Add:
    - `GEMINI_API_KEY` = the key created in AI Studio
-   - `GEMINI_FREE_MODEL` = `gemini-3.8-flash` (optional; this is the default in code)
 5. Deploy the updated `kmind-ai` function from `supabase/functions/kmind-ai/index.ts`.
 6. Check the project's active model limits in AI Studio before use. If free access is unavailable or quota is exhausted, the Free AI request returns a clear message and does not switch to a paid provider.
 
