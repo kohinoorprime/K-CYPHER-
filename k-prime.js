@@ -7,11 +7,11 @@ const css='#kc-kprime{position:fixed;inset:0;z-index:10080;display:none;overflow
 function feed(){try{return typeof window.KPrimeFeed==='function'?window.KPrimeFeed():null}catch(_){return null}}
 function screenerRows(){
  const rows=[...document.querySelectorAll('#kc-market-screener tbody tr')];
- return rows.map(tr=>{const c=[...tr.querySelectorAll('td')].map(x=>x.textContent.trim());if(c.length<4)return null;const p=Number(c[1].replace(/[$,]/g,'')),ch=parseFloat(c[2].replace('%','')),v=Number(c[3].replace(/[$,KMB]/g,''));return{symbol:c[0],price:Number.isFinite(p)?p:null,change:Number.isFinite(ch)?ch:null,volume:Number.isFinite(v)?v:null,volumeLabel:c[3]}}).filter(Boolean);
+ return rows.map(tr=>{const c=[...tr.querySelectorAll('td')].map(x=>x.textContent.trim());if(c.length<4)return null;const p=Number(c[1].replace(/[$,]/g,'')),ch=parseFloat(c[2].replace('%','')),raw=c[3].replace(/[$,]/g,''),m=raw.match(/^([0-9.]+)\\s*([KMB])?/i),factor=m&&m[2]?({K:1e3,M:1e6,B:1e9}[m[2].toUpperCase()]||1):1,v=m?Number(m[1])*factor:null;return{symbol:c[0],price:Number.isFinite(p)?p:null,change:Number.isFinite(ch)?ch:null,volume:Number.isFinite(v)?v:null,volumeLabel:c[3]}}).filter(Boolean);
 }
 function vwap(c){let pv=0,vol=0;for(const x of c||[]){const v=Number(x.volume)||0,typ=(Number(x.high)+Number(x.low)+Number(x.close))/3;if(v>0&&Number.isFinite(typ)){pv+=typ*v;vol+=v}}return vol?pv/vol:null}
-function calculate(f){
- const a=f&&f.analysis,c=f&&f.candles||[],mt=f&&f.timeframes||[],m=f&&f.market||[];
+function calculate(f,screen){
+ const a=f&&f.analysis,c=f&&f.candles||[],mt=f&&f.timeframes||[],m=screen&&screen.length?screen:(f&&f.market||[]);
  const valid=m.filter(x=>Number.isFinite(Number(x.change))),up=valid.filter(x=>x.change>0).length,down=valid.filter(x=>x.change<0).length,breadth=valid.length?up/valid.length*100:null;
  const vw=vwap(c),price=a&&Number(a.price),parts=[];
  if(a){parts.push({name:'EMA 9 / 21',value:a.ema9>a.ema21?'Above / bullish':a.ema9<a.ema21?'Below / bearish':'Flat',score:a.ema9>a.ema21?1:a.ema9<a.ema21?-1:0});
@@ -28,7 +28,7 @@ function calculate(f){
  return{a,mt,c,parts,used,score,state,cls,desc,breadth,up,down,valid:valid.length,vw};
 }
 function update(){
- const root=document.getElementById(ID);if(!root)return;const f=feed(),d=calculate(f),rows=screenerRows();
+ const root=document.getElementById(ID);if(!root)return;const f=feed(),rows=screenerRows(),d=calculate(f,rows);
  const set=(k,v)=>{const el=root.querySelector('[data-kp="'+k+'"]');if(el)el.textContent=v};
  const state=root.querySelector('[data-kp="state"]');state.textContent=d.state;state.className='kp-state '+d.cls;
  set('desc',d.desc);set('symbol',f&&f.symbol?f.symbol:'—');set('tf',f&&f.timeframe?f.timeframe.toUpperCase():'—');
