@@ -20,6 +20,9 @@ Deliver the Automation feature inside the existing K-CYPHER main dashboard. It i
 7. **Security Automation:** health checks, secret-safe logs, backup verification and alerting. Never record passwords, tokens or private keys.
 8. **System Control:** run history, audit events, permission checks, and explicit pause/resume controls.
 
+## Unified Trading Studio
+Practice Trading, Auto Demo BOT, C-H2 AI analysis, and Trade Journal are launched from one Trading Studio navigation entry. The existing mode implementations and their stored practice data are preserved; this change consolidates entry/navigation and provides an in-panel return path. The Studio explicitly identifies activity as simulated and does not connect to exchange order execution.
+
 ## AI intelligence roadmap
 The same dashboard panel also groups eight planned AI capabilities: AI Market Brain, Smart Signal Engine, Risk Intelligence, Strategy Backtesting, Whale & Volume Intelligence, News & Sentiment AI, AI Trading Coach, and Smart Coin Scanner. These are explicitly marked planned until reliable data sources, permissions, implementation, and tests confirm they are operational. AI outputs remain educational and informational; they do not execute trades or direct users to place trades.
 
