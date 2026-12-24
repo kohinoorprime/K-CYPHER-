@@ -27,7 +27,13 @@
     .kp-prime-item span{display:block;color:#c4bba9;font-size:13px;line-height:1.4}
     .kp-prime-close{min-height:44px;border:1px solid #715a2c;border-radius:10px;background:#211b10;color:#f1d58f;padding:8px 14px;font-weight:800}
     #kp-prime-launch{--c1:#d6ad55}
-    @media(max-width:560px){#kp-prime-overlay{padding:14px}.kp-prime-item{min-height:84px}}
+    #kp-prime-view{display:none;min-height:65vh}
+    #kp-prime-view.active{display:block}
+    #kp-prime-view-head{display:flex;align-items:center;gap:12px;margin:10px 0 14px}
+    #kp-prime-back{min-height:42px;border:1px solid #715a2c;border-radius:10px;background:#211b10;color:#f1d58f;padding:8px 12px;font-weight:800}
+    #kp-prime-view-title{color:#e8c875;font-weight:800}
+    #kp-prime-frame{display:block;width:100%;height:calc(100dvh - 180px);min-height:480px;border:1px solid #544321;border-radius:14px;background:#fff}
+    @media(max-width:560px){#kp-prime-overlay{padding:14px}.kp-prime-item{min-height:84px}#kp-prime-frame{height:calc(100dvh - 170px);min-height:420px}}
   `;
   document.head.appendChild(style);
   const launch=document.createElement("button");
@@ -40,32 +46,55 @@
   overlay.innerHTML=`
     <div id="kp-prime-shell">
       <header id="kp-prime-head"><div id="kp-prime-title">✦ K-PRIME</div><button type="button" class="kp-prime-close" id="kp-prime-close">Close</button></header>
-      <p class="kp-prime-sub">One unified K-CYPHER system. All existing capabilities are accessed here; this hub does not claim planned services are already live.</p>
-      <div class="kp-prime-grid" aria-label="K-PRIME features">
-        <button class="kp-prime-item" data-kp-feature="market"><strong>Market Dashboard</strong><span>Market overview, watchlists and public market data.</span></button>
-        <button class="kp-prime-item" data-kp-feature="analysis"><strong>Crypto Intelligence</strong><span>Indicators, market structure and educational analysis.</span></button>
-        <button class="kp-prime-item" data-kp-feature="studio"><strong>Unified Analysis Studio</strong><span>Analysis, simulated practice and learning tools.</span></button>
-        <button class="kp-prime-item" data-kp-feature="community"><strong>Community &amp; Chat</strong><span>One place for discussions and member conversations.</span></button>
-        <button class="kp-prime-item" data-kp-feature="ai"><strong>AI Knowledge</strong><span>AI chat and learning resources.</span></button>
-        <button class="kp-prime-item" data-kp-feature="automation"><strong>System Automation</strong><span>Automation status and integration roadmap.</span></button>
+      <p class="kp-prime-sub">One K-PRIME workspace for the existing K-CYPHER capabilities. Sections stay inside this workspace wherever the current pages support it; planned connections are not shown as live.</p>
+      <div class="kp-prime-grid" id="kp-prime-grid" aria-label="K-PRIME features">
+        <button class="kp-prime-item" data-kp-feature="market"><strong>K-PRIME Market</strong><span>Market overview, watchlists and public market data.</span></button>
+        <button class="kp-prime-item" data-kp-feature="analysis"><strong>K-PRIME Intelligence</strong><span>Indicators, market structure and educational analysis.</span></button>
+        <button class="kp-prime-item" data-kp-feature="studio"><strong>K-PRIME Analysis Studio</strong><span>Combined analysis, virtual practice and learning tools.</span></button>
+        <button class="kp-prime-item" data-kp-feature="community"><strong>K-PRIME Community</strong><span>One place for discussions and member conversations.</span></button>
+        <button class="kp-prime-item" data-kp-feature="ai"><strong>K-PRIME AI Knowledge</strong><span>AI chat and learning resources.</span></button>
+        <button class="kp-prime-item" data-kp-feature="automation"><strong>K-PRIME System</strong><span>Automation status and integration roadmap.</span></button>
       </div>
+      <section id="kp-prime-view" aria-label="K-PRIME section">
+        <div id="kp-prime-view-head"><button type="button" id="kp-prime-back">← K-PRIME Home</button><strong id="kp-prime-view-title">K-PRIME</strong></div>
+        <iframe id="kp-prime-frame" title="K-PRIME section" loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+      </section>
     </div>`;
   document.body.appendChild(overlay);
-  const close=()=>{overlay.classList.remove("open");overlay.setAttribute("aria-hidden","true");document.body.style.overflow="";launch.focus()};
+  const grid=overlay.querySelector("#kp-prime-grid");
+  const view=overlay.querySelector("#kp-prime-view");
+  const frame=overlay.querySelector("#kp-prime-frame");
+  const viewTitle=overlay.querySelector("#kp-prime-view-title");
+  function showPage(path,title){
+    if(!grid||!view||!frame)return;
+    grid.style.display="none";
+    view.classList.add("active");
+    viewTitle.textContent=title;
+    frame.title=title;
+    frame.src=path;
+  }
+  function showHome(){
+    if(frame)frame.src="about:blank";
+    if(view)view.classList.remove("active");
+    if(grid)grid.style.display="";
+  }
+  const close=()=>{showHome();overlay.classList.remove("open");overlay.setAttribute("aria-hidden","true");document.body.style.overflow="";launch.focus()};
   const open=()=>{overlay.classList.add("open");overlay.setAttribute("aria-hidden","false");document.body.style.overflow="hidden";const m=document.getElementById("mnp");if(m)m.classList.remove("open")};
   launch.addEventListener("click",open);
   overlay.querySelector("#kp-prime-close").addEventListener("click",close);
+  overlay.querySelector("#kp-prime-back").addEventListener("click",showHome);
   overlay.addEventListener("click",e=>{if(e.target===overlay)close()});
   document.addEventListener("keydown",e=>{if(e.key==="Escape"&&overlay.classList.contains("open"))close()});
   function activate(selector){const el=document.querySelector(selector);if(el){el.click();return true}return false}
   overlay.addEventListener("click",e=>{
     const item=e.target.closest("[data-kp-feature]");if(!item)return;
-    const feature=item.dataset.kpFeature;close();
-    if(feature==="market")return;
-    if(feature==="analysis"){location.href="./intelligence.html";return}
+    const feature=item.dataset.kpFeature;
+    if(feature==="market"){close();return}
+    if(feature==="analysis"){showPage("./intelligence.html","K-PRIME Intelligence");return}
+    if(feature==="ai"){showPage("./k-mind-chat.html","K-PRIME AI Knowledge");return}
+    close();
     if(feature==="studio"){activate('#mnp [data-kc="studio"]');return}
     if(feature==="community"){activate("#kc-community-open");return}
-    if(feature==="ai"){activate('#mnp a[href="./k-mind-chat.html"]');return}
     if(feature==="automation"){activate("#kc-automation-open")}
   });
 })();
