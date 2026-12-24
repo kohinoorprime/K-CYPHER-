@@ -3,7 +3,7 @@
    Research results are attributed public summaries/catalogue metadata, not authoritative advice. */
 (() => {
   'use strict';
-  if (!/k-mind\\.html$/.test(location.pathname)) return;
+  if (!/k-mind\.html$/.test(location.pathname)) return;
   const cloud = window.KCypherCloud;
   const anchor = document.getElementById('kmindFreeEngine');
   if (!cloud || !anchor || document.getElementById('kmindIntelligence')) return;
