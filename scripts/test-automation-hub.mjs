@@ -22,4 +22,12 @@ assert.match(html, /shares the main dashboard, account and navigation/i);
 assert.match(html, /No order execution/);
 assert.match(html, /human review/i);
 assert.doesNotMatch(html, /href="automation\.html"/);
+assert.match(html, /data-kc="studio"/);
+assert.doesNotMatch(html, /data-kc="(?:prac|auto|ai|jr)"/);
+for (const mode of ["studio-prac", "studio-auto", "studio-ai", "studio-jr"]) {
+  assert.ok(html.includes('data-k="' + mode + '"'), `Missing Trading Studio mode: ${mode}`);
+}
+assert.match(html, /function vStudio\(\)/);
+assert.match(html, /kc-studio-back/);
+assert.match(html, /All trading activity here is simulated/i);
 console.log("Integrated Automation Hub checks passed (main dashboard + 8 modules + safety guardrails).");
