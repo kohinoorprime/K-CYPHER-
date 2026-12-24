@@ -61,6 +61,8 @@
   function activateLocalAccount(user) {
     if (!user || !user.id) return;
     if (activeUserId === user.id && currentAccount()) return;
+    // Stop the previous account's Realtime channel before switching identities.
+    if (activeUserId && activeUserId !== user.id) stopUserDataRealtime();
     syncPaused = true;
     const oldSession = read("kc_sess", null);
     if (oldSession !== user.id && !localStorage.getItem("kc_previous_local_session")) {
