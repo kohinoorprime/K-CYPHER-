@@ -9,7 +9,7 @@ for (const concept of [
 ]) assert.ok(moduleSource.includes(concept), `missing concept: ${concept}`);
 for (const feature of [
   "kmind_test_attempts", "self_rating", "Open Library catalogue",
-  "wikipedia.org", "kmindAdaptive", "kmiNewDrill"
+  "wikipedia.org", "kmiAdaptive", "kmiNewDrill"
 ]) assert.ok(moduleSource.includes(feature), `missing workspace feature: ${feature}`);
 assert.ok(loaderSource.includes("./backend/kmind-intelligence.js"), "existing free-learning engine loads the new workspace");
 assert.ok(moduleSource.includes("objective score nahi") || moduleSource.includes("objective"), "self-rating is not presented as objective IQ");
