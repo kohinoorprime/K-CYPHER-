@@ -1941,14 +1941,18 @@ async function backtest(s, interval=tf){
   }));
   const runWindow=(series,startIndex,endExclusive)=>{
     const trades=[];let nextAvailable=startIndex;
-    for(let i=startIndex;i<=endExclusive-maxHoldBars-1;i++){
+    // Signal is confirmed at candle i close; enter only at candle i+1 open.
+    // The entry candle is included in the holding period and stop/target checks.
+    for(let i=startIndex;i<endExclusive-maxHoldBars;i++){
       if(i<nextAvailable)continue;
       const sub=series.slice(0,i+1),a=analyse(sub),dir=a.sg==='BUY'?1:a.sg==='SELL'?-1:0;
       if(!dir||a.conf<minS)continue;
       if((dir>0&&a.I.rs>70)||(dir<0&&a.I.rs<30))continue;
       const lv=sltp(a,sub,dir);if(lv.rr<1.2)continue;
+      const entryIndex=i+1,entryPrice=series[entryIndex]&&series[entryIndex].open;
+      if(!Number.isFinite(entryPrice)||entryPrice<=0)continue;
       const trade=engine.simulateTrade({
-        candles:series,entryIndex:i,direction:dir,entryPrice:a.p,
+        candles:series,entryIndex,direction:dir,entryPrice,
         stopLoss:lv.sl,takeProfit:lv.t1,maxHoldBars,
         feeBpsPerSide,slippageBpsPerSide
       });
