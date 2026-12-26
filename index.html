@@ -462,6 +462,11 @@ textarea:focus,input:focus{outline:2px solid var(--gold);outline-offset:1px}
   <div class="c full cc"><button class="fsb" id="fsb" data-act="fs" aria-label="Fullscreen">&#9974;</button><h2 id="ct">Chart</h2><div id="price"></div><div id="tv" data-h="420" style="height:420px"></div><canvas id="cv" style="display:none"></canvas>
     </div>
   <section class="c full" id="trend-engine" aria-label="Unified trend engine">
+    <div class="c" id="kprime-live-card" style="margin-bottom:12px;border:1px solid #B8923A">
+      <h2>K-PRIME · Unified Live Signal</h2>
+      <div id="kprime-live-signal" aria-live="polite"><div class="mut">Waiting for verified live exchange candles…</div></div>
+      <div class="mut" style="margin-top:8px">One combined EMA 9/21 · RSI 14 · MACD · VWAP · ATR analysis. Signal-only; no orders are placed. A stale/offline feed cannot produce an actionable signal.</div>
+    </div>
     <h2 style="margin:0 0 12px">K-CYPHER TREND ENGINE</h2>
     <div class="mut" style="margin-bottom:14px">Live exchange data · one combined analysis view · virtual practice balance only; no order execution.</div>
     <div class="c" style="margin-bottom:12px"><h2 data-i18n="t_master">Master Analysis</h2><div id="mab"></div><div id="tv_mab" data-h="420" style="margin-top:10px"></div></div>
@@ -497,6 +502,7 @@ textarea:focus,input:focus{outline:2px solid var(--gold);outline-offset:1px}
 </div><div style="border:1px solid var(--line);border-left:4px solid var(--cy);border-radius:14px;background:var(--card);padding:14px;line-height:1.6;font-size:14px"><b style="color:var(--tx);letter-spacing:.12em;font-size:12px">DISCLAIMER</b><p style="margin:6px 0 0">KOHINOOR CYPHER is for education and information only. It is not financial, investment or trading advice. All signals (Buy/Sell, Scalping, Master Analysis, candlestick patterns, targets and stop loss) are algorithmic estimates and can be wrong. Backtest results are based on past data and do not guarantee future profit.</p><p style="margin:6px 0 0">Crypto and scalping carry a very high risk and you can lose your entire capital. Only invest money you can afford to lose, and do your own research and risk management before every trade. This app and its makers are not responsible for any loss.</p><p style="margin:6px 0 0">The app requests live prices and candles from Binance, with Bybit, OKX, KuCoin and Gate as fallbacks, and embeds TradingView charts. Data may be unavailable, delayed or blocked by the browser. When feeds fail, the app should show OFFLINE and pause automated practice logic. Only practice-trading funds are virtual.</p></div><div style="margin-top:10px">Signals are algorithmic estimates for education, not financial advice. Live data availability depends on third-party exchanges and your connection. If live data cannot be reached, the app shows OFFLINE; do not rely on cached values for a trade.</div></footer>
 </div>
 
+<script src="./backend/k-prime-engine.js"></script>
 <script>
 let COINS={BTC:67000,ETH:3400,SOL:150,BNB:590,XRP:0.62,ADA:0.45,DOGE:0.16,AVAX:36,LINK:15,DOT:7.2,LTC:82,TRX:0.12};
 const TFS=['1m','5m','15m','1h','4h','1d'];
@@ -801,7 +807,1549 @@ const sv=`<svg width="${w}" height="92" viewBox="0 0 ${w} 92">`+cs.map((z,i)=>{c
 return `<div style="border:1px solid ${col};border-radius:12px;padding:10px;margin-bottom:10px;"><div style="display:flex;gap:14px;align-items:center">${sv}<div><div style="font-size:18px;font-weight:800;color:${col}">${nm}</div><div class="tag ${cls(x[1])}" style="display:inline-block;margin-top:4px">${dt}</div></div></div><div style="margin-top:8px;font-size:15px;line-height:1.5">${PM[nm]||''}</div></div>`}).join('')}
 function hsp(c){const v=c.slice(-60).map(x=>x.c),mx=Math.max(...v),mn=Math.min(...v),r=(mx-mn)||1,P=v.map((x,i)=>(i/(v.length-1)*300).toFixed(1)+','+(52-(x-mn)/r*46).toFixed(1)).join(' ');return `<svg width="100%" height="56" viewBox="0 0 300 56" preserveAspectRatio="none" role="img" aria-label="Price trend" style="display:block;margin-top:8px"><defs><linearGradient id="hg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E5C06A" stop-opacity=".45"/><stop offset="1" stop-color="#E5C06A" stop-opacity="0"/></linearGradient></defs><polyline points="${P} 300,56 0,56" fill="url(#hg)"/><polyline points="${P}" fill="none" stroke="#E5C06A" stroke-width="2.2" stroke-linejoin="round"/></svg>`}
 function spk(c){const v=c.slice(-30).map(x=>x.c),mx=Math.max(...v),mn=Math.min(...v),r=(mx-mn)||1;return `<svg width="56" height="16" viewBox="0 0 56 16" aria-hidden="true"><polyline fill="none" stroke="currentColor" stroke-width="1.6" points="${v.map((x,i)=>(i/(v.length-1)*56).toFixed(1)+','+(14-(x-mn)/r*12).toFixed(1)).join(' ')}"/></svg>`}
-function render(c){const A=analyse(c),p=A.p,ch=(p/open0[sym+tf]-1)*100;
+function renderKPrimeLive(c){
+  const host=$('kprime-live-signal');
+  if(!host)return;
+  const engine=window.KPrimeEngine;
+  const key=sym+tf,stamp=cacheAt[key]||0,age=stamp?Date.now()-stamp:Infinity;
+  const fresh=!!(live&&Date.now()-lastOk<=30000&&age<=45000);
+  if(!engine||typeof engine.analyze!=='function'){
+    host.innerHTML='<div class="mut dn">K-PRIME engine unavailable. No signal shown.</div>';return;
+  }
+  if(!Array.isArray(c)||c.length<engine.MIN_CANDLES||!fresh){
+    const ageText=Number.isFinite(age)?Math.max(0,Math.round(age/1000))+'s old':'not available';
+    host.innerHTML='<div class="sig nu" style="font-size:24px">HOLD · DATA '+(fresh?'INSUFFICIENT':'STALE / OFFLINE')+'</div><div class="mut">Exchange candle feed is not fresh enough for a live signal. Last candle cache: '+ageText+'. Wait for a fresh exchange response.</div>';
+    return;
+  }
+  let result;
+  try{result=engine.analyze(c.map(x=>({open:x.o,high:x.h,low:x.l,close:x.c,volume:x.v,time:x.time??null})));}
+  catch(error){host.innerHTML='<div class="sig nu" style="font-size:24px">HOLD · DATA ERROR</div><div class="mut">Candle validation failed; no signal shown.</div>';return;}
+  if(!result.ready){host.innerHTML='<div class="sig nu" style="font-size:24px">HOLD · NEED MORE CANDLES</div>';return;}
+  const color=result.signal==='BUY'?'up':result.signal==='SELL'?'dn':'nu';
+  const ind=result.indicators,fmtSafe=v=>Number.isFinite(v)?'
+$('ct').textContent=sym+'/USDT · '+tf.toUpperCase();
+$('price').innerHTML=`<div class="px ${ch>=0?'up':'dn'}">$${fmt(p)} <small style="font-size:14px">${ch>=0?'+':''}${ch.toFixed(2)}%</small></div>${hsp(c)}`;
+draw(c,A);
+const sc=A.sg=='BUY'?'up':A.sg=='SELL'?'dn':'nu',dim=A.sg=='WAIT';
+{const dim0=A.sg=='WAIT',cf=A.conf,CC=276.46,rw=dim0?[]:[['TARGET 2',A.t2,'up'],['TARGET 1',A.t1,'up'],['ENTRY',p,'tx'],['STOP LOSS',A.sl,'dn']].sort((x,y)=>y[1]-x[1]),rc=sc=='up'?'#0A7F4F':sc=='dn'?'#C0213A':'#B07A00';
+$('sig').innerHTML=`<div class="sig ${sc}" style="line-height:1.1">${A.sg}</div><div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:6px"><svg width="104" height="104" viewBox="0 0 104 104" role="img" aria-label="Heuristic setup score ${cf} percent" style="flex:0 0 auto"><circle cx="52" cy="52" r="44" fill="none" stroke="#EFEBDD" stroke-width="9"/><circle cx="52" cy="52" r="44" fill="none" stroke="${rc}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(CC*cf/100).toFixed(1)} ${CC}" transform="rotate(-90 52 52)"/><text x="52" y="54" text-anchor="middle" font-size="22" font-weight="700" fill="#0E1526" font-family="Inter,sans-serif">${cf}%</text><text x="52" y="69" text-anchor="middle" font-size="8" letter-spacing="1.5" fill="#505B70" font-family="Inter,sans-serif">SETUP SCORE</text></svg><div style="flex:1 1 170px;min-width:0">${dim0?'<div class="mut">Signals are mixed. Wait for a clear setup.</div>':rw.map(r=>`<div class="ld"><span class="d ${r[2]}"></span><span class="n">${r[0]}</span><b class="${r[2]=='tx'?'':r[2]}">$${fmt(r[1])}</b>${r[2]=='tx'?'<span class="now">NOW</span>':''}</div>`).join('')}</div></div>`}
+$('trend').innerHTML=`<div class="sig ${cls(A.tr)}" style="font-size:26px">${trn(A.tr)}</div><div class="kv"><span>EMA 9 / 21</span><b class="${cls(A.e9.at(-1)-A.e21.at(-1))}">${A.e9.at(-1)>A.e21.at(-1)?'9 above 21':'9 below 21'}</b></div><div class="kv"><span>Heuristic Setup Score</span><b>${A.conf}%</b></div><div class="bar"><i style="width:${A.conf}%"></i></div><div class="mut">Rule-based score from EMA, patterns and market structure; it is not a statistically calibrated probability of winning.</div>`;
+$('pat').innerHTML=patR(c,A.P);
+$('sr').innerHTML=A.L.r.slice().reverse().map((x,i)=>`<div class="kv"><span>Resistance ${A.L.r.length-i}</span><b class="dn">$${fmt(x)}</b></div>`).join('')+`<div class="kv"><span>Price</span><b>$${fmt(p)}</b></div>`+A.L.s.map((x,i)=>`<div class="kv"><span>Support ${i+1}</span><b class="up">$${fmt(x)}</b></div>`).join('');
+$('sm').innerHTML=`<div class="${cls(A.S.b)}" style="line-height:1.5">${A.S.t}</div>`;LA=A;ind(A);risk();chk(A.p);sigChart(c,A);sigChart(c,A,'sr2',1);sigChart(c,A,'lq',2);lqr(c,A);sigChart(c,A,'sm3',3);smr(c,A);boost();scalpR(c);lwAll(c,A)}
+async function mtf(){const rows=(await Promise.all(TFS.map(async t=>{const c=await candles(sym,t);if(!c||c.length<40)return null;return[t,analyse(c)]}))).filter(Boolean);if(rows.length<TFS.length)return;
+MT=rows.map(r=>r[1].tr);boost();$('mtf').innerHTML='<tr><th>TF</th><th>TREND</th><th>SIGNAL</th><th>CONF</th></tr>'+rows.map(([t,a])=>`<tr><td><b>${t.toUpperCase()}</b></td><td class="${cls(a.tr)}">${trn(a.tr)}</td><td class="${a.sg=='BUY'?'up':a.sg=='SELL'?'dn':'nu'}">${a.sg}</td><td>${a.conf}%</td></tr>`).join('')}
+async function load(){const c=await candles(sym,tf);if(!c||c.length<45){liveBadge();return}C=c;open0[sym+tf]=C[C.length-40].c;ui();render(C);mtf();tv();wlr();extra();liveBadge()}
+function tick(){}
+let coinQuery='';
+function ui(){$('coins').innerHTML=Object.keys(COINS).filter(s=>!coinQuery||s.includes(coinQuery)).map((s,idx)=>{const c=s==sym?C:cache[s+tf],hc=c&&c.length,k=LTK[s],pr=k?k.p:(hc?c.at(-1).c:0),ch=k?k.ch:(hc?(c.at(-1).c/c[Math.max(0,c.length-40)].c-1)*100:0);return `<button class="chip ${s==sym?'on':''}" title="24h volume rank ${idx+1}" data-s="${s}"><b>${s}</b><small>${pr?'$'+fmt(pr):'--'}</small>${pr?`<span class="pc2 ${ch>=0?'up':'dn'}">${ch>=0?'+':''}${ch.toFixed(1)}%</span>`:''}${hc?spk(c):''}</button>`}).join('');
+$('tfs').innerHTML=TFS.map(t=>`<button class="tf ${t==tf?'on':''}" data-t="${t}">${t.toUpperCase()}</button>`).join('')}
+$('coin-search').addEventListener('input',e=>{coinQuery=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,20);ui()});
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.s)sym=b.dataset.s;if(b.dataset.t)tf=b.dataset.t;if(b.dataset.s||b.dataset.t){ui();load()}});
+let NEWS=[];
+let lang='en';const SL={en:{'1':'POSITIVE','0':'NEUTRAL','-1':'NEGATIVE'},hi:{'1':'पॉजिटिव','0':'न्यूट्रल','-1':'नेगेटिव'}};
+const K=["menu_fs", "menu_lang", "menu_guide", "menu_acc", "t_master", "t_scalp", "t_sig", "t_trend", "t_pat", "t_sr", "t_sm", "t_smc", "t_lq", "t_boost", "t_risk", "t_watch", "t_mtf", "t_guide", "t_news", "t_newsl", "n_home", "n_chart", "n_signal", "n_scalp", "n_news", "mood", "pos", "neu", "neg", "sample", "ago"],TX={"en": {"menu_fs": "Chart Fullscreen / Rotate", "menu_lang": "Language", "menu_guide": "Feature Guide", "menu_acc": "Account (coming soon)", "t_master": "Master Analysis", "t_scalp": "Scalping Strategy & Signal", "t_sig": "Buy / Sell Signal", "t_trend": "AI Trend & Confidence", "t_pat": "Candlestick Pattern", "t_sr": "Support & Resistance", "t_sm": "Smart Money Analysis", "t_smc": "Smart Money Concepts", "t_lq": "Liquidity Zones", "t_boost": "Confidence Boosters", "t_risk": "Risk Calculator", "t_watch": "Watchlist & Price Alerts", "t_mtf": "Multi-Timeframe Analysis", "t_guide": "Feature Guide", "t_news": "Crypto News (live)", "t_newsl": "Crypto News (live)", "n_home": "Home", "n_chart": "Chart", "n_signal": "Signal", "n_scalp": "Scalp", "n_news": "News", "mood": "News Mood", "pos": "POSITIVE", "neu": "NEUTRAL", "neg": "NEGATIVE", "sample": "Sample headline", "ago": "min ago"}, "hi": {"menu_fs": "चार्ट फुलस्क्रीन / रोटेट", "menu_lang": "भाषा", "menu_guide": "फीचर गाइड", "menu_acc": "अकाउंट (जल्द आ रहा है)", "t_master": "मास्टर एनालिसिस", "t_scalp": "स्कैल्पिंग रणनीति और सिग्नल", "t_sig": "खरीद / बिक्री सिग्नल", "t_trend": "AI ट्रेंड और कॉन्फिडेंस", "t_pat": "कैंडलस्टिक पैटर्न", "t_sr": "सपोर्ट और रेजिस्टेंस", "t_sm": "स्मार्ट मनी एनालिसिस", "t_smc": "स्मार्ट मनी कॉन्सेप्ट्स", "t_lq": "लिक्विडिटी ज़ोन", "t_boost": "कॉन्फिडेंस बूस्टर", "t_risk": "रिस्क कैलकुलेटर", "t_watch": "वॉचलिस्ट और प्राइस अलर्ट", "t_mtf": "मल्टी-टाइमफ्रेम एनालिसिस", "t_guide": "फीचर का मतलब", "t_news": "क्रिप्टो न्यूज़ (लाइव)", "t_newsl": "क्रिप्टो न्यूज़ (लाइव)", "n_home": "होम", "n_chart": "चार्ट", "n_signal": "सिग्नल", "n_scalp": "स्कैल्प", "n_news": "न्यूज़", "mood": "न्यूज़ मूड", "pos": "पॉजिटिव", "neu": "न्यूट्रल", "neg": "नेगेटिव", "sample": "सैंपल हेडलाइन", "ago": "मिनट पहले"}, "ur": {"menu_fs": "چارٹ فل اسکرین / گھمائیں", "menu_lang": "زبان", "menu_guide": "فیچر گائیڈ", "menu_acc": "اکاؤنٹ (جلد آ رہا ہے)", "t_master": "ماسٹر تجزیہ", "t_scalp": "اسکیلپنگ حکمتِ عملی اور سگنل", "t_sig": "خرید / فروخت سگنل", "t_trend": "AI رجحان اور اعتماد", "t_pat": "کینڈل اسٹک پیٹرن", "t_sr": "سپورٹ اور ریزسٹنس", "t_sm": "اسمارٹ منی تجزیہ", "t_smc": "اسمارٹ منی تصورات", "t_lq": "لیکویڈیٹی زونز", "t_boost": "اعتماد بڑھانے والے عوامل", "t_risk": "رسک کیلکولیٹر", "t_watch": "واچ لسٹ اور قیمت الرٹ", "t_mtf": "ملٹی ٹائم فریم تجزیہ", "t_guide": "فیچر گائیڈ", "t_news": "کرپٹو خبریں (لائیو)", "t_newsl": "کرپٹو خبریں (لائیو)", "n_home": "ہوم", "n_chart": "چارٹ", "n_signal": "سگنل", "n_scalp": "اسکیلپ", "n_news": "خبریں", "mood": "خبروں کا رجحان", "pos": "مثبت", "neu": "غیر جانبدار", "neg": "منفی", "sample": "نمونہ سرخی", "ago": "منٹ پہلے"}, "pt": {"menu_fs": "Gráfico em tela cheia / Girar", "menu_lang": "Idioma", "menu_guide": "Guia de recursos", "menu_acc": "Conta (em breve)", "t_master": "Análise Master", "t_scalp": "Estratégia e sinal de scalping", "t_sig": "Sinal de compra / venda", "t_trend": "Tendência IA e confiança", "t_pat": "Padrão de candlestick", "t_sr": "Suporte e resistência", "t_sm": "Análise Smart Money", "t_smc": "Conceitos Smart Money", "t_lq": "Zonas de liquidez", "t_boost": "Reforços de confiança", "t_risk": "Calculadora de risco", "t_watch": "Favoritos e alertas de preço", "t_mtf": "Análise multi-timeframe", "t_guide": "Guia de recursos", "t_news": "Notícias cripto (ao vivo)", "t_newsl": "Notícias cripto (ao vivo)", "n_home": "Início", "n_chart": "Gráfico", "n_signal": "Sinal", "n_scalp": "Scalp", "n_news": "Notícias", "mood": "Humor das notícias", "pos": "POSITIVO", "neu": "NEUTRO", "neg": "NEGATIVO", "sample": "Manchete de exemplo", "ago": "min atrás"}, "vi": {"menu_fs": "Biểu đồ toàn màn hình / Xoay", "menu_lang": "Ngôn ngữ", "menu_guide": "Hướng dẫn tính năng", "menu_acc": "Tài khoản (sắp có)", "t_master": "Phân tích tổng hợp", "t_scalp": "Chiến lược & tín hiệu Scalping", "t_sig": "Tín hiệu Mua / Bán", "t_trend": "Xu hướng AI & độ tin cậy", "t_pat": "Mẫu hình nến", "t_sr": "Hỗ trợ & kháng cự", "t_sm": "Phân tích Smart Money", "t_smc": "Khái niệm Smart Money", "t_lq": "Vùng thanh khoản", "t_boost": "Yếu tố tăng độ tin cậy", "t_risk": "Máy tính rủi ro", "t_watch": "Danh sách theo dõi & cảnh báo giá", "t_mtf": "Phân tích đa khung thời gian", "t_guide": "Hướng dẫn tính năng", "t_news": "Tin tức Crypto (trực tiếp)", "t_newsl": "Tin tức Crypto (trực tiếp)", "n_home": "Trang chủ", "n_chart": "Biểu đồ", "n_signal": "Tín hiệu", "n_scalp": "Scalp", "n_news": "Tin tức", "mood": "Tâm lý tin tức", "pos": "TÍCH CỰC", "neu": "TRUNG LẬP", "neg": "TIÊU CỰC", "sample": "Tiêu đề mẫu", "ago": "phút trước"}, "id": {"menu_fs": "Grafik layar penuh / Putar", "menu_lang": "Bahasa", "menu_guide": "Panduan fitur", "menu_acc": "Akun (segera hadir)", "t_master": "Analisis Utama", "t_scalp": "Strategi & sinyal Scalping", "t_sig": "Sinyal Beli / Jual", "t_trend": "Tren AI & keyakinan", "t_pat": "Pola candlestick", "t_sr": "Support & resistance", "t_sm": "Analisis Smart Money", "t_smc": "Konsep Smart Money", "t_lq": "Zona likuiditas", "t_boost": "Penguat keyakinan", "t_risk": "Kalkulator risiko", "t_watch": "Watchlist & alert harga", "t_mtf": "Analisis multi-timeframe", "t_guide": "Panduan fitur", "t_news": "Berita Kripto (langsung)", "t_newsl": "Berita Kripto (langsung)", "n_home": "Beranda", "n_chart": "Grafik", "n_signal": "Sinyal", "n_scalp": "Scalp", "n_news": "Berita", "mood": "Suasana berita", "pos": "POSITIF", "neu": "NETRAL", "neg": "NEGATIF", "sample": "Contoh judul", "ago": "mnt lalu"}, "uk": {"menu_fs": "Графік на весь екран / Повернути", "menu_lang": "Мова", "menu_guide": "Посібник з функцій", "menu_acc": "Акаунт (скоро)", "t_master": "Головний аналіз", "t_scalp": "Стратегія та сигнал скальпінгу", "t_sig": "Сигнал купівлі / продажу", "t_trend": "AI-тренд і впевненість", "t_pat": "Свічковий патерн", "t_sr": "Підтримка та опір", "t_sm": "Аналіз Smart Money", "t_smc": "Концепції Smart Money", "t_lq": "Зони ліквідності", "t_boost": "Чинники впевненості", "t_risk": "Калькулятор ризику", "t_watch": "Список спостереження та цінові сповіщення", "t_mtf": "Аналіз на кількох таймфреймах", "t_guide": "Посібник з функцій", "t_news": "Крипто-новини (наживо)", "t_newsl": "Крипто-новини (наживо)", "n_home": "Головна", "n_chart": "Графік", "n_signal": "Сигнал", "n_scalp": "Скальп", "n_news": "Новини", "mood": "Настрій новин", "pos": "ПОЗИТИВНО", "neu": "НЕЙТРАЛЬНО", "neg": "НЕГАТИВНО", "sample": "Приклад заголовка", "ago": "хв тому"}, "ru": {"menu_fs": "График на весь экран / Повернуть", "menu_lang": "Язык", "menu_guide": "Руководство по функциям", "menu_acc": "Аккаунт (скоро)", "t_master": "Главный анализ", "t_scalp": "Стратегия и сигнал скальпинга", "t_sig": "Сигнал покупки / продажи", "t_trend": "AI-тренд и уверенность", "t_pat": "Свечной паттерн", "t_sr": "Поддержка и сопротивление", "t_sm": "Анализ Smart Money", "t_smc": "Концепции Smart Money", "t_lq": "Зоны ликвидности", "t_boost": "Факторы уверенности", "t_risk": "Калькулятор риска", "t_watch": "Список наблюдения и ценовые оповещения", "t_mtf": "Анализ на нескольких таймфреймах", "t_guide": "Руководство по функциям", "t_news": "Крипто-новости (онлайн)", "t_newsl": "Крипто-новости (онлайн)", "n_home": "Главная", "n_chart": "График", "n_signal": "Сигнал", "n_scalp": "Скальп", "n_news": "Новости", "mood": "Настроение новостей", "pos": "ПОЗИТИВНО", "neu": "НЕЙТРАЛЬНО", "neg": "НЕГАТИВНО", "sample": "Пример заголовка", "ago": "мин назад"}, "fil": {"menu_fs": "Chart Fullscreen / I-rotate", "menu_lang": "Wika", "menu_guide": "Gabay sa Features", "menu_acc": "Account (malapit na)", "t_master": "Master Analysis", "t_scalp": "Scalping Strategy at Signal", "t_sig": "Signal sa Pagbili / Pagbenta", "t_trend": "AI Trend at Kumpiyansa", "t_pat": "Candlestick Pattern", "t_sr": "Support at Resistance", "t_sm": "Smart Money Analysis", "t_smc": "Smart Money Concepts", "t_lq": "Liquidity Zones", "t_boost": "Pampalakas ng Kumpiyansa", "t_risk": "Risk Calculator", "t_watch": "Watchlist at Price Alert", "t_mtf": "Multi-Timeframe Analysis", "t_guide": "Gabay sa Features", "t_news": "Crypto News (live)", "t_newsl": "Crypto News (live)", "n_home": "Home", "n_chart": "Chart", "n_signal": "Signal", "n_scalp": "Scalp", "n_news": "Balita", "mood": "Mood ng Balita", "pos": "POSITIBO", "neu": "NEUTRAL", "neg": "NEGATIBO", "sample": "Sample na headline", "ago": "min ang nakalipas"}, "es": {"menu_fs": "Gráfico en pantalla completa / Girar", "menu_lang": "Idioma", "menu_guide": "Guía de funciones", "menu_acc": "Cuenta (próximamente)", "t_master": "Análisis Maestro", "t_scalp": "Estrategia y señal de scalping", "t_sig": "Señal de compra / venta", "t_trend": "Tendencia IA y confianza", "t_pat": "Patrón de velas", "t_sr": "Soporte y resistencia", "t_sm": "Análisis Smart Money", "t_smc": "Conceptos Smart Money", "t_lq": "Zonas de liquidez", "t_boost": "Refuerzos de confianza", "t_risk": "Calculadora de riesgo", "t_watch": "Lista de seguimiento y alertas de precio", "t_mtf": "Análisis multi-temporal", "t_guide": "Guía de funciones", "t_news": "Noticias cripto (en vivo)", "t_newsl": "Noticias cripto (en vivo)", "n_home": "Inicio", "n_chart": "Gráfico", "n_signal": "Señal", "n_scalp": "Scalp", "n_news": "Noticias", "mood": "Ánimo de las noticias", "pos": "POSITIVO", "neu": "NEUTRAL", "neg": "NEGATIVO", "sample": "Titular de ejemplo", "ago": "min atrás"}, "ar": {"menu_fs": "الرسم البياني بملء الشاشة / تدوير", "menu_lang": "اللغة", "menu_guide": "دليل الميزات", "menu_acc": "الحساب (قريباً)", "t_master": "التحليل الرئيسي", "t_scalp": "استراتيجية وإشارة المضاربة السريعة", "t_sig": "إشارة شراء / بيع", "t_trend": "اتجاه الذكاء الاصطناعي والثقة", "t_pat": "نمط الشموع", "t_sr": "الدعم والمقاومة", "t_sm": "تحليل الأموال الذكية", "t_smc": "مفاهيم الأموال الذكية", "t_lq": "مناطق السيولة", "t_boost": "عوامل تعزيز الثقة", "t_risk": "حاسبة المخاطر", "t_watch": "قائمة المراقبة وتنبيهات الأسعار", "t_mtf": "تحليل الأطر الزمنية المتعددة", "t_guide": "دليل الميزات", "t_news": "أخبار العملات المشفرة (مباشر)", "t_newsl": "أخبار العملات المشفرة (مباشر)", "n_home": "الرئيسية", "n_chart": "الرسم", "n_signal": "إشارة", "n_scalp": "سكالب", "n_news": "الأخبار", "mood": "مزاج الأخبار", "pos": "إيجابي", "neu": "محايد", "neg": "سلبي", "sample": "عنوان تجريبي", "ago": "دقيقة مضت"}, "tr": {"menu_fs": "Grafik tam ekran / Döndür", "menu_lang": "Dil", "menu_guide": "Özellik rehberi", "menu_acc": "Hesap (yakında)", "t_master": "Ana Analiz", "t_scalp": "Scalping stratejisi ve sinyali", "t_sig": "Al / Sat sinyali", "t_trend": "Yapay zekâ trendi ve güven", "t_pat": "Mum formasyonu", "t_sr": "Destek ve direnç", "t_sm": "Smart Money analizi", "t_smc": "Smart Money kavramları", "t_lq": "Likidite bölgeleri", "t_boost": "Güven artırıcılar", "t_risk": "Risk hesaplayıcı", "t_watch": "İzleme listesi ve fiyat uyarıları", "t_mtf": "Çoklu zaman dilimi analizi", "t_guide": "Özellik rehberi", "t_news": "Kripto haberleri (canlı)", "t_newsl": "Kripto haberleri (canlı)", "n_home": "Ana sayfa", "n_chart": "Grafik", "n_signal": "Sinyal", "n_scalp": "Scalp", "n_news": "Haberler", "mood": "Haber havası", "pos": "OLUMLU", "neu": "NÖTR", "neg": "OLUMSUZ", "sample": "Örnek başlık", "ago": "dk önce"}},GL={"hi": "hi", "ur": "ur", "pt": "pt", "vi": "vi", "id": "id", "uk": "uk", "ru": "ru", "fil": "tl", "es": "es", "ar": "ar", "tr": "tr"};
+TX.en.t_markets="Global Markets";
+TX.hi.t_markets="ग्लोबल मार्केट";
+TX.ur.t_markets="عالمی مارکیٹس";
+TX.pt.t_markets="Mercados globais";
+TX.vi.t_markets="Thị trường toàn cầu";
+TX.id.t_markets="Pasar global";
+TX.uk.t_markets="Світові ринки";
+TX.ru.t_markets="Мировые рынки";
+TX.fil.t_markets="Pandaigdigang Merkado";
+TX.es.t_markets="Mercados globales";
+TX.ar.t_markets="الأسواق العالمية";
+TX.tr.t_markets="Küresel piyasalar";
+TX.en.all="All";
+TX.hi.all="सभी";
+TX.ur.all="سب";
+TX.pt.all="Todas";
+TX.vi.all="Tất cả";
+TX.id.all="Semua";
+TX.uk.all="Усі";
+TX.ru.all="Все";
+TX.fil.all="Lahat";
+TX.es.all="Todas";
+TX.ar.all="الكل";
+TX.tr.all="Tümü";
+TX.en.tour_menu="Replay tutorial";TX.hi.tour_menu="ट्यूटोरियल फिर से देखें";
+const I=(l,k)=>(TX[l]&&TX[l][k])||TX.en[k];
+function applyLang(){document.querySelectorAll('[data-i18n]').forEach(el=>{el.textContent=I(lang,el.dataset.i18n)});const nt=$('nt');if(nt)nt.textContent=I(lang,window.NLV?'t_newsl':'t_news');document.documentElement.lang=lang;document.body.classList.toggle('rtl',lang=='ar'||lang=='ur')}
+function setLang(l){if(!TX[l])return;lang=l;try{localStorage.setItem('kl',l)}catch(e){}document.querySelectorAll('[data-l]').forEach(x=>x.classList.toggle('on',x.dataset.l==l));const m=$('mnp');if(m)m.classList.remove('open');news();applyLang()}
+var NF='all';const esc=x=>String(x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function news(){const srcs=[...new Set(NEWS.map(n=>n.src).filter(Boolean))];if(NF!='all'&&!srcs.includes(NF))NF='all';const L=NF=='all'?NEWS:NEWS.filter(n=>n.src==NF);
+if(lang!='en')L.slice(0,15).forEach(n=>{n.T=n.T||{};n.R=n.R||{};if(n.h&&!n.T.hi)n.T.hi=n.h;if(!n.T[lang]&&!n.R[lang]){n.R[lang]=1;fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl='+GL[lang]+'&dt=t&q='+encodeURIComponent(n.e)).then(r=>r.json()).then(d=>{n.T[lang]=d[0].map(x=>x[0]).join('');news()}).catch(()=>{})}});
+$('nsrc').innerHTML=srcs.length?['all',...srcs].map(x=>`<button class="tf ${x==NF?'on':''}" data-ns="${esc(x)}">${x=='all'?I(lang,'all'):esc(x)}</button>`).join(''):'';
+const p=L.filter(n=>n.s>0).length,g=L.filter(n=>n.s<0).length,T=L.length||1,u=L.length-p-g,sc=(p-g)/T,ov=sc>.15?1:sc<-.15?-1:0,SLb=v=>I(lang,v>0?'pos':v<0?'neg':'neu');
+$('mood').innerHTML=`<div class="kv" style="border:0;padding:0 0 6px"><span>${I(lang,'mood')}</span><b class="${cls(ov)}">${SLb(ov)} (${p} + / ${g} \u2212)</b></div><div class="mb"><i style="width:${p/T*100}%;background:var(--gr)"></i><i style="width:${u/T*100}%;background:var(--yl)"></i><i style="width:${g/T*100}%;background:var(--rd)"></i></div>`;
+if(!L.length){$('news').innerHTML='<div class="mut">'+(lang==='hi'?'लाइव न्यूज़ लोड हो रही है...':'Loading live news...')+'</div>';applyLang();return}
+$('news').innerHTML=L.map((n,i)=>{const tx=esc(lang=='en'?n.e:((n.T&&n.T[lang])||n.e)),lk=n.u&&/^https:\/\//i.test(n.u)?`<a href="${esc(n.u)}" target="_blank" rel="noopener">${tx}</a>`:tx;return `<div class="n"><span class="sg ${cls(n.s)}">${SLb(n.s)}</span><div>${lk}<br><small>${n.l?esc(n.l):I(lang,'sample')+' · '+(i+1)*12+' '+I(lang,'ago')}</small></div></div>`}).join('');applyLang()}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-ns]');if(!b)return;NF=b.dataset.ns;news()});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(!b)return;setLang(b.dataset.l)});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b){const t=$(b.dataset.go);if(t){const d=t.closest('details');if(d)d.open=true;t.scrollIntoView({behavior:'smooth',block:'start'})}}});
+document.addEventListener('click',e=>{const b=e.target.closest('.tb button');if(b)document.querySelectorAll('.tb button').forEach(x=>x.classList.toggle('on',x==b))});
+news();liveNews();setInterval(liveNews,300000);
+ui();load();liveLoop();setInterval(liveLoop,4000);setInterval(spkLoop,6000);setInterval(tick,1500);setInterval(load,8000);addEventListener('resize',()=>C.length&&render(C));
+</script>
+<script>
+(function(){
+let fsOn=false,native=false;const $$=id=>document.getElementById(id);
+function menu(o){const m=$$('mnp');m.classList.toggle('open',o);$$('mn').setAttribute('aria-expanded',o)}
+function fit(){const b=$$('tv');if(!b)return;const h=fsOn?Math.max(240,innerHeight-12):420;b.dataset.h=h;b.style.height=h+'px';const w=b.querySelector('.tradingview-widget-container');if(w)w.style.height=h+'px';try{if(typeof LW!=="undefined"&&LW.tv)LW.tv.ch.applyOptions({width:b.clientWidth,height:h})}catch(e){}
+document.body.classList.toggle('pt',fsOn&&innerHeight>innerWidth)}
+async function fs(on){fsOn=on;const card=$$('tv').closest('.c');card.classList.toggle('fs',on);document.body.classList.toggle('nofs',on);$$('fsb').innerHTML=on?'&#10005;':'&#9974;';
+if(on){try{if(card.requestFullscreen){await card.requestFullscreen();native=true}}catch(e){native=false}try{await screen.orientation.lock('landscape')}catch(e){}}
+else{try{screen.orientation&&screen.orientation.unlock()}catch(e){}try{if(document.fullscreenElement)await document.exitFullscreen()}catch(e){}native=false}
+fit();setTimeout(fit,250);setTimeout(fit,700)}
+document.addEventListener('click',e=>{const t=e.target;if(t.closest('#mn')){menu(!$$('mnp').classList.contains('open'));return}
+const a=t.closest('[data-act]');if(a){const k=a.dataset.act;if(k=='fs'){menu(false);fs(!fsOn)}else if(k=='close')menu(false);return}
+if(t.closest('[data-go]'))menu(false);else if(!t.closest('#mnp'))menu(false)});
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&fsOn&&native)fs(false)});
+addEventListener('resize',()=>{if(fsOn)fit()});addEventListener('orientationchange',()=>setTimeout(()=>{if(fsOn)fit()},300));
+document.addEventListener('toggle',e=>{if(e.target.id=='dm'||e.target.id=='ds')if(e.target.open)setTimeout(()=>dispatchEvent(new Event('resize')),150)},true);
+})();
+try{const v=localStorage.getItem('kl');if(v&&v!='en')setLang(v)}catch(e){}
+</script>
+<script>
+(function(){
+const $$=id=>document.getElementById(id),H='https://s3.tradingview.com/external-embedding/embed-widget-';let done=false;
+const S=(s,d)=>({s,d}),TABS=[{title:'Indices',symbols:[S('FOREXCOM:SPXUSD','S&P 500'),S('FOREXCOM:NSXUSD','Nasdaq 100'),S('FOREXCOM:DJI','Dow Jones'),S('NSE:NIFTY','Nifty 50'),S('BSE:SENSEX','Sensex'),S('FOREXCOM:UKXGBP','FTSE 100'),S('FOREXCOM:GRXEUR','DAX'),S('TVC:NI225','Nikkei 225'),S('TVC:HSI','Hang Seng'),S('SSE:000001','Shanghai')]},
+{title:'Commodities',symbols:[S('TVC:GOLD','Gold'),S('TVC:SILVER','Silver'),S('TVC:USOIL','WTI Crude'),S('TVC:UKOIL','Brent Crude'),S('NYMEX:NG1!','Natural Gas'),S('COMEX:HG1!','Copper')]},
+{title:'Forex',symbols:[S('FX:EURUSD','EUR/USD'),S('FX:GBPUSD','GBP/USD'),S('FX:USDJPY','USD/JPY'),S('FX_IDC:USDINR','USD/INR'),S('FX_IDC:USDCNY','USD/CNY'),S('FX:AUDUSD','AUD/USD'),S('FX:USDCAD','USD/CAD')]},
+{title:'Bonds',symbols:[S('TVC:US10Y','US 10Y'),S('TVC:US02Y','US 2Y'),S('TVC:DE10Y','Germany 10Y'),S('TVC:GB10Y','UK 10Y'),S('TVC:JP10Y','Japan 10Y'),S('TVC:IN10Y','India 10Y')]},
+{title:'Crypto',symbols:[S('BINANCE:BTCUSDT','Bitcoin'),S('BINANCE:ETHUSDT','Ethereum'),S('BINANCE:SOLUSDT','Solana'),S('BINANCE:BNBUSDT','BNB'),S('BINANCE:XRPUSDT','XRP'),S('CRYPTOCAP:TOTAL','Total Market Cap')]}].map(t=>Object.assign(t,{originalTitle:t.title}));
+const CF=[['mk_tape','ticker-tape.js',{symbols:[['FOREXCOM:SPXUSD','S&P 500'],['FOREXCOM:NSXUSD','Nasdaq'],['NSE:NIFTY','Nifty 50'],['BSE:SENSEX','Sensex'],['TVC:NI225','Nikkei'],['TVC:HSI','Hang Seng'],['TVC:GOLD','Gold'],['TVC:USOIL','Crude Oil'],['FX_IDC:USDINR','USD/INR'],['FX:EURUSD','EUR/USD'],['BITSTAMP:BTCUSD','Bitcoin']].map(a=>({proName:a[0],title:a[1]})),showSymbolLogo:true,displayMode:'adaptive'}],
+['mk_ov','market-overview.js',{dateRange:'12M',showChart:true,showSymbolLogo:true,showFloatingTooltip:true,width:'100%',height:600,tabs:TABS}],
+['mk_hm','stock-heatmap.js',{exchanges:[],dataSource:'SPX500',grouping:'sector',blockSize:'market_cap_basic',blockColor:'change',hasTopBar:true,isDataSetEnabled:false,isZoomEnabled:true,hasSymbolTooltip:true,isMonoSize:false,width:'100%',height:460}],
+['mk_fx','forex-heat-map.js',{width:'100%',height:380,currencies:['EUR','USD','JPY','GBP','CHF','AUD','CAD','NZD','CNY']}],
+['mk_cr','crypto-coins-heatmap.js',{dataSource:'Crypto',blockSize:'market_cap_calc',blockColor:'change',hasTopBar:true,isDataSetEnabled:false,isZoomEnabled:true,hasSymbolTooltip:true,isMonoSize:false,width:'100%',height:420}]];
+function mount(id,f,cfg){const b=$$(id);if(!b)return;const h=+b.dataset.h||400;b.style.height=h+'px';b.innerHTML='';const w=document.createElement('div');w.className='tradingview-widget-container';w.style.cssText='height:'+h+'px;width:100%';const i=document.createElement('div');i.className='tradingview-widget-container__widget';i.style.cssText='height:100%;width:100%';w.appendChild(i);const sc=document.createElement('script');sc.src=H+f;sc.async=true;sc.innerHTML=JSON.stringify(Object.assign({colorTheme:'light',isTransparent:true,locale:'en'},cfg));w.appendChild(sc);b.appendChild(w);
+setTimeout(()=>{if(!b.querySelector('iframe')){b.style.height='auto';b.innerHTML='<div class="tvm">The market chart did not load. Check your internet, or open the file in your own browser / host.</div>'}},7000)}
+function load(){if(done)return;done=true;CF.forEach(c=>mount(c[0],c[1],c[2]))}
+document.addEventListener('toggle',e=>{if(e.target.id=='dk'&&e.target.open)load()},true);
+document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b&&b.dataset.go=='mk'){const d=$$('dk');if(d){d.open=true;load()}}});
+})();
+</script>
+<script>
+(function(){
+/* Auto-translate all visible text (analysis, notes, guide, disclaimer) into the chosen language */
+const TL=Object.assign({en:'en'},GL),SK='script,style,svg,canvas,textarea,input,iframe,.mkw,[id^="tv"],#news,#mood,#nsrc,#mnp,[data-i18n],h1,.sb,.st,#fsh,.tradingview-widget-container,#nt,#mk';
+const ORIG=new WeakMap(),LAST=new WeakMap(),FAIL=new Set(),PEND=new Set();let CH={},cl='',inflight=0,q=[],tm=0,sv=0;
+const hasL=s=>/\p{L}/u.test(s);
+function loadC(l){cl=l;try{CH=JSON.parse(localStorage.getItem('ktr_'+l)||'{}')}catch(e){CH={}}}
+function saveC(){clearTimeout(sv);sv=setTimeout(()=>{try{localStorage.setItem('ktr_'+cl,JSON.stringify(CH))}catch(e){}},800)}
+function hidden(el){for(let p=el;p&&p!==document.body;p=p.parentElement){if(p.tagName=='DETAILS'&&!p.open){const sm=el.closest('summary');if(!(sm&&sm.parentElement===p))return true}}return false}
+function norm(t){const nums=[];const key=t.trim().replace(/\s+/g,' ').replace(/\$?\d[\d,]*\.?\d*%?/g,m=>{nums.push(m);return 'N'+nums.length});return{key,nums}}
+function skipStr(k){if(!hasL(k)||k.length<2)return true;if(/^[A-Z0-9\/\s·.%+\-$,:()#]+$/.test(k)&&(/[\/·]/.test(k)||k.replace(/[^A-Z]/g,'').length<=4))return true;return false}
+function restore(tr,nums){let ok=true;const out=tr.replace(/N\s?(\d+)/g,(m,i)=>nums[i-1]!==undefined?nums[i-1]:(ok=false,m));for(let i=1;i<=nums.length;i++)if(!new RegExp('N\\s?'+i+'(?!\\d)').test(tr))ok=false;return ok?out:null}
+function walk(){const out=[],w=document.createTreeWalker(document.querySelector('.w'),NodeFilter.SHOW_TEXT);let n;while(n=w.nextNode()){const p=n.parentElement;if(!p||p.closest(SK))continue;if(!n.nodeValue.trim())continue;out.push(n)}return out}
+function pass(){if(!cl||cl==='en')return;const l=cl;for(const n of walk()){let o;const cur=n.nodeValue;if(ORIG.has(n)&&LAST.get(n)===cur)o=ORIG.get(n);else{o=cur;ORIG.set(n,o);LAST.delete(n)}
+const {key,nums}=norm(o);if(skipStr(key))continue;if(hidden(n.parentElement))continue;const c=CH[key];
+if(c!==undefined&&c!==null){const r=restore(c,nums);if(r!==null){const lead=o.match(/^\s*/)[0],trail=o.match(/\s*$/)[0],v=lead+r+trail;if(n.nodeValue!==v){n.nodeValue=v}LAST.set(n,v)}}
+else if(!FAIL.has(l+'|'+key)&&!PEND.has(l+'|'+key)){PEND.add(l+'|'+key);q.push([l,key])}}
+pump()}
+function pump(){while(inflight<6&&q.length){const [l,key]=q.shift();if(l!==cl){PEND.delete(l+'|'+key);continue}inflight++;
+fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl='+TL[l]+'&dt=t&q='+encodeURIComponent(key)).then(r=>r.json()).then(d=>{const t=d[0].map(x=>x[0]).join('');if(t)CH[key]=t;else FAIL.add(l+'|'+key);saveC()}).catch(()=>FAIL.add(l+'|'+key)).finally(()=>{inflight--;PEND.delete(l+'|'+key);if(!q.length&&!inflight)sched();else pump()})}}
+function sched(){clearTimeout(tm);tm=setTimeout(()=>{try{pass()}catch(e){}},150)}
+window.trSwitch=function(){q=[];PEND.clear();loadC(lang);for(const n of walk()){if(ORIG.has(n)&&LAST.has(n)){n.nodeValue=ORIG.get(n);LAST.delete(n)}}sched()};
+const _s=window.setLang;window.setLang=function(l){_s(l);window.trSwitch()};
+new MutationObserver(()=>{try{pass()}catch(e){}}).observe(document.body,{childList:true,subtree:true,characterData:true});
+document.addEventListener('toggle',()=>sched(),true);
+window.trSwitch();
+})();
+(function(){
+const IDS=['tv','tv_mab','tv_scp','tv_sig','tv_sr','tv_smc','tv_lq'],mq=matchMedia('(pointer:coarse)');
+IDS.forEach(id=>{const b=document.getElementById(id);if(b)b.classList.add('lk')});
+let last=null,dn=null,pts=new Set(),multi=false;
+const lock=b=>{b.classList.remove('unl');last=null};
+document.addEventListener('pointerdown',e=>{
+pts.add(e.pointerId);if(pts.size>1)multi=true;
+if(pts.size==1)multi=false;
+document.querySelectorAll('.lk.unl').forEach(b=>{if(!b.contains(e.target))b.classList.remove('unl')});
+dn={x:e.clientX,y:e.clientY,t:Date.now()}},true);
+document.addEventListener('pointercancel',e=>{pts.delete(e.pointerId)},true);
+document.addEventListener('pointerup',e=>{
+pts.delete(e.pointerId);
+if(!mq.matches||e.pointerType==='mouse'||!dn)return;
+const moved=Math.hypot(e.clientX-dn.x,e.clientY-dn.y)>12,tap=!moved&&!multi&&Date.now()-dn.t<300;
+const u=e.target.closest&&e.target.closest('.lk.unl');
+if(u){ if(tap)lock(u); return }
+const b=e.target;if(!b||!b.classList||!b.classList.contains('lk'))return;
+if(!tap){last=null;return}
+const now=Date.now();
+if(last&&last.b===b&&now-last.t<350&&Math.hypot(e.clientX-last.x,e.clientY-last.y)<40){
+b.classList.add('unl');last=null}
+else last={b,t:now,x:e.clientX,y:e.clientY}},true);
+})();
+(function(){
+const KEY='kh_tour_v1',UI={skip:{en:'Skip',hi:'छोड़ें'},back:{en:'Back',hi:'पीछे'},next:{en:'Next',hi:'आगे'},done:{en:'Got it',hi:'समझ गया'}},
+x=o=>o[document.documentElement.lang]||o.en,STEPS=[
+{s:'#coins',t:{en:'Pick a coin',hi:'कॉइन चुनें'},d:{en:'Choose BTC, ETH or any other coin here. All the analysis below is for that coin.',hi:'यहाँ से BTC, ETH या कोई भी कॉइन चुनें। नीचे का पूरा एनालिसिस उसी कॉइन का दिखेगा।'}},
+{s:'#tfs',t:{en:'Pick a timeframe',hi:'टाइमफ्रेम चुनें'},d:{en:'Change the candle timeframe you want to look at.',hi:'जिस समय के कैंडल देखने हैं, उसे यहाँ से बदलें।'}},
+{s:'#tv',u:'.c',t:{en:'Live chart',hi:'लाइव चार्ट'},d:{en:'Swiping on the chart scrolls the page. To move or zoom the chart, double tap it. Tap once to lock it again.',hi:'चार्ट पर स्वाइप करने से पेज स्क्रॉल होगा। चार्ट को मूव या ज़ूम करने के लिए उस पर डबल टैप करें। वापस लॉक करने के लिए एक बार टैप करें।'}},
+{s:'#sig',u:'.c',t:{en:'BUY / SELL signal',hi:'BUY / SELL सिग्नल'},d:{en:'Here you see the signal, confidence score, entry, stop loss and targets.',hi:'यहाँ सिग्नल, कॉन्फिडेंस स्कोर, एंट्री, स्टॉप लॉस और टारगेट दिखते हैं।'}},
+{s:'#hc',t:{en:'Home circle',hi:'होम सर्कल'},d:{en:'Tap this circle to open every section as colourful round icons in one line. Swipe or use the arrows to go forward and back, and tap any icon to jump there. Press and drag the circle to move it anywhere on the screen.',hi:'इस सर्कल पर टैप करें, सारे सेक्शन रंगीन गोल आइकन के रूप में एक लाइन में खुल जाएंगे। आगे-पीछे जाने के लिए स्वाइप करें या तीर दबाएँ, और किसी भी आइकन पर टैप करके वहाँ पहुँचें। सर्कल को दबाकर खींचें तो उसे स्क्रीन पर कहीं भी रख सकते हैं।'}},
+{s:'#mn',t:{en:'Menu',hi:'मेन्यू'},d:{en:'Fullscreen chart, language and the guide live here. You can also replay this tutorial from here.',hi:'फुलस्क्रीन चार्ट, भाषा और गाइड यहाँ मिलेंगे। यह ट्यूटोरियल दोबारा देखना हो तो भी यहीं से।'}}];
+let i=0,dir=1,B,H,T,el=null,raf=0;
+const q=x=>document.querySelector(x),seen=()=>{try{return localStorage.getItem(KEY)}catch(e){return null}},mark=()=>{try{localStorage.setItem(KEY,'1')}catch(e){}};
+function target(st){let e=q(st.s);if(e&&st.u)e=e.closest(st.u)||e;if(!e)return null;const r=e.getBoundingClientRect();return r.width>0&&r.height>0?e:null}
+function build(){B=document.createElement('div');B.id='trB';H=document.createElement('div');H.id='trH';T=document.createElement('div');T.id='trT';T.setAttribute('role','dialog');T.setAttribute('aria-live','polite');
+document.body.append(B,H,T);
+B.addEventListener('wheel',e=>e.preventDefault(),{passive:false});
+T.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.a=='s')end();else if(b.dataset.a=='p')go(i-1,-1);else go(i+1,1)});
+addEventListener('scroll',sched,true);addEventListener('resize',sched);document.addEventListener('keydown',key)}
+function key(e){if(!T)return;if(e.key=='Escape')end();else if(e.key=='ArrowRight')go(i+1,1);else if(e.key=='ArrowLeft')go(i-1,-1)}
+function sched(){if(!raf)raf=requestAnimationFrame(()=>{raf=0;place()})}
+function go(n,d){dir=d;
+while(n>=0&&n<STEPS.length&&!target(STEPS[n]))n+=d;
+if(n<0)n=0;if(n>=STEPS.length){end();return}
+i=n;el=target(STEPS[i]);
+const r=el.getBoundingClientRect(),tall=r.height>innerHeight*.55;
+const mn=STEPS[i].s=='#mn';
+if(!mn)el.scrollIntoView({block:tall?'start':'center'});else scrollTo(0,0);
+const last=STEPS.length-1;
+T.innerHTML='<b>'+x(STEPS[i].t)+'</b><p>'+x(STEPS[i].d)+'</p><div class="tr-f"><div class="tr-d">'+STEPS.map((_,k)=>'<i class="'+(k==i?'on':'')+'"></i>').join('')+'</div>'+(i>0?'<button class="tr-p" data-a="p">'+x(UI.back)+'</button>':'<button class="tr-s" data-a="s">'+x(UI.skip)+'</button>')+'<button class="tr-n" data-a="n">'+x(i==last?UI.done:UI.next)+'</button></div>';
+place();setTimeout(place,80);setTimeout(place,300)}
+function place(){if(!el||!T)return;
+const r=el.getBoundingClientRect(),vw=innerWidth,vh=innerHeight,p=6,
+l=Math.max(4,r.left-p),t=Math.max(4,r.top-p),rr=Math.min(vw-4,r.right+p),b=Math.min(vh-4,r.bottom+p);
+H.style.left=l+'px';H.style.top=t+'px';H.style.width=Math.max(0,rr-l)+'px';H.style.height=Math.max(0,b-t)+'px';
+const w=Math.min(340,vw-24);T.style.width=w+'px';
+T.style.left=Math.max(12,Math.min(vw-w-12,(l+rr)/2-w/2))+'px';
+const th=T.offsetHeight,sb=vh-b,sa=t;let y;
+if(sb>=th+20)y=b+12;else if(sa>=th+20)y=t-th-12;else y=vh-th-16;
+T.style.top=Math.max(8,y)+'px'}
+function end(){mark();[B,H,T].forEach(x=>x&&x.remove());B=H=T=el=null;removeEventListener('scroll',sched,true);removeEventListener('resize',sched);document.removeEventListener('keydown',key)}
+function start(){if(T)return;build();go(0,1)}
+document.addEventListener('click',e=>{const a=e.target.closest('[data-act="tour"]');if(!a)return;const m=document.getElementById('mnp');if(m)m.classList.remove('open');const mb=document.getElementById('mn');if(mb)mb.setAttribute('aria-expanded','false');setTimeout(start,200)},true);
+// Do not launch the dimming spotlight automatically. Users can start it from Replay tutorial.
+// addEventListener('load',()=>{if(!seen())setTimeout(start,1200)});
+})();
+
+(function(){
+const G={en:{i:'Tap any name to see what it means.',e:[
+['Master Analysis','Combines all factors (trend, momentum, structure, liquidity, volume, timeframes) into one final verdict: STRONG BUY, BUY, WAIT, SELL or STRONG SELL. The more factors agree, the stronger the signal.'],
+['Buy / Sell Signal','Entry: the price to take the trade at. Stop Loss: exit here if you are wrong, which keeps the loss limited. Target 1 and 2: where to take profit.'],
+['Scalping Signal','For small, fast trades on 1M, 5M or 15M. A signal appears only when 4 of 5 rules match. A trade lasts from a few minutes to a few candles.'],
+['EMA 9/21 (and EMA 5/13)','A moving average that gives more weight to recent price. Short EMA above long EMA means an uptrend, below means a downtrend. A cross of the two hints at a trend change.'],
+['VWAP','Average price weighted by volume. Price above VWAP means buyers are strong, below means sellers are strong.'],
+['ATR','The average candle range, i.e. how much the market is moving. Stop Loss and Targets are set from it so they fit the volatility.'],
+['Candlestick Pattern','The shape of the latest candles shows the mood of buyers and sellers. Each pattern shows whether price may go up or down. Do not rely on one pattern alone; check the other signals.'],
+['Support & Resistance','Support: a level below where price bounced before (a floor). Resistance: a level above where price stalls (a ceiling). When price crosses a level it is called a breakout.'],
+['Smart Money Analysis','Looks for traces of big players (funds, institutions) such as liquidity sweeps or range breakouts. The idea is that big players push price to where small traders have their stops.'],
+['BOS (Break of Structure)','In an uptrend price breaks the previous swing high, or in a downtrend the previous swing low. It means the trend is likely to continue.'],
+['CHoCH (Change of Character)','The first structure break against the trend. For example, in a downtrend price breaks the previous lower high: the first hint that the trend is turning.'],
+['Order Block','The last candle before a big move, where big players are believed to have placed orders. If price returns to that zone, a reaction is likely. A bullish OB acts like support, a bearish OB like resistance.'],
+['Liquidity Zones','Places where many traders have stop losses: above equal highs (buy-side liquidity) and below equal lows (sell-side liquidity). Price often runs to these zones, takes the stops and then reverses. This is called a liquidity sweep.'],
+['Fake Breakout (Bull / Bear Trap)','Price breaks a level but comes back inside. Bull trap: it broke up and then fell. Bear trap: it broke down and then rose. The filter blocks such false signals.'],
+['RSI','A momentum meter from 0 to 100. Above 70 is overbought (risk of a fall), below 30 is oversold (chance of a bounce).'],
+['MACD','The difference of two EMAs, showing momentum. A histogram above zero is bullish, below zero is bearish.'],
+['Bollinger Bands','Volatility bands above and below the average. Price at the upper band is seen as expensive, at the lower band as cheap. When the bands narrow, a big move may come.'],
+['Volume & Order Book','Volume: how much was traded. A breakout is reliable only when volume is high. Order book: how many buyers and sellers are lined up.'],
+['Multi-Timeframe (MTF)','The trend of different timeframes (1M to 1D) in one table. The more timeframes agree, the stronger the signal (this is called confluence).'],
+['Fear & Greed','Market mood from 0 to 100. Extreme fear (below 25) is often a buying chance, extreme greed (above 75) warns of a fall.'],
+['Funding Rate','The fee paid between longs and shorts in the futures market. A very high positive rate means many people are long and the risk of a reversal grows.'],
+['Backtest Win Rate','The strategy is run on past candles to see how many trades won. It is only an estimate and no guarantee of future results.'],
+['Confidence %','The percentage of factors that agree with the signal. Higher confidence means more factors agree, but it does not guarantee a win.'],
+['Risk Calculator','From your capital and risk %, it tells you how much quantity to take so that a Stop Loss hit costs only that amount. Rule of thumb: never risk more than 1% on one trade.'],
+['Watchlist & Price Alerts','A list of favorite coins, and an alert when price reaches a level you set.'],
+['News Sentiment','Reads the words in headlines to find a positive, negative or neutral mood. It is only an estimate; read the news yourself too.']]},
+hi:{i:'किसी भी नाम पर टैप करें, उसका मतलब खुल जाएगा।',e:[
+['Master Analysis','सभी फैक्टर (ट्रेंड, मोमेंटम, स्ट्रक्चर, लिक्विडिटी, वॉल्यूम, टाइमफ्रेम) को जोड़कर एक फाइनल फैसला देता है: STRONG BUY, BUY, WAIT, SELL या STRONG SELL। जितने ज़्यादा फैक्टर एक तरफ हों, सिग्नल उतना मज़बूत।'],
+['Buy / Sell Signal','Entry: जिस भाव पर ट्रेड लेना है। Stop Loss: गलत जाने पर यहाँ निकल जाएँ, इससे नुकसान सीमित रहता है। Target 1 और 2: जहाँ मुनाफ़ा बुक करना है।'],
+['Scalping Signal','1M, 5M या 15M पर छोटे और तेज़ ट्रेड के लिए। 5 में से 4 नियम मिलें तभी सिग्नल आता है। ट्रेड कुछ मिनट से कुछ कैंडल तक चलता है।'],
+['EMA 9/21 (और EMA 5/13)','मूविंग एवरेज जो हाल के भाव को ज़्यादा वज़न देती है। छोटी EMA बड़ी के ऊपर हो तो ट्रेंड ऊपर, नीचे हो तो ट्रेंड नीचे। दोनों का क्रॉस होना ट्रेंड बदलने का इशारा है।'],
+['VWAP','वॉल्यूम के हिसाब से औसत भाव। भाव VWAP के ऊपर हो तो खरीदार मज़बूत, नीचे हो तो बेचने वाले मज़बूत।'],
+['ATR','कैंडल की औसत रेंज, यानी बाज़ार कितना हिल रहा है। Stop Loss और Target इसी से निकाले जाते हैं ताकि वे उतार-चढ़ाव के हिसाब से रहें।'],
+['Candlestick Pattern','ताज़ा कैंडल की शक्ल से खरीदारों और बेचने वालों का मूड पता चलता है। हर पैटर्न के साथ दिखता है कि भाव ऊपर जा सकता है या नीचे। सिर्फ एक पैटर्न पर भरोसा न करें, बाकी सिग्नल भी देखें।'],
+['Support & Resistance','Support: नीचे का लेवल जहाँ से भाव पहले उछला (फर्श)। Resistance: ऊपर का लेवल जहाँ भाव रुकता है (छत)। भाव इन लेवल को पार करे तो उसे ब्रेकआउट कहते हैं।'],
+['Smart Money Analysis','बड़े खिलाड़ियों (फंड, संस्थान) के निशान ढूँढता है, जैसे लिक्विडिटी स्वीप या रेंज ब्रेकआउट। सोच यह है कि बड़े खिलाड़ी भाव को वहाँ ले जाते हैं जहाँ छोटे ट्रेडरों के स्टॉप पड़े होते हैं।'],
+['BOS (Break of Structure)','अपट्रेंड में भाव पिछला स्विंग हाई तोड़ दे, या डाउनट्रेंड में पिछला स्विंग लो तोड़ दे। मतलब ट्रेंड अभी आगे चलेगा।'],
+['CHoCH (Change of Character)','ट्रेंड के उलटी तरफ पहला स्ट्रक्चर ब्रेक। जैसे डाउनट्रेंड में भाव पिछला लोअर हाई तोड़ दे, तो यह ट्रेंड पलटने का पहला इशारा है।'],
+['Order Block','बड़ी चाल से पहले की आखिरी कैंडल, जहाँ बड़े खिलाड़ियों के ऑर्डर माने जाते हैं। भाव उस ज़ोन में लौटे तो वहाँ से रिएक्शन आने की संभावना रहती है। Bullish OB सपोर्ट जैसा और Bearish OB रेज़िस्टेंस जैसा काम करता है।'],
+['Liquidity Zones','वे जगहें जहाँ बहुत से ट्रेडरों के स्टॉप लॉस पड़े होते हैं: इक्वल हाई के ऊपर (buy-side liquidity) और इक्वल लो के नीचे (sell-side liquidity)। भाव अक्सर इन ज़ोन तक जाकर स्टॉप उड़ाता है और फिर पलट जाता है। इसे लिक्विडिटी स्वीप कहते हैं।'],
+['Fake Breakout (Bull / Bear Trap)','भाव लेवल तोड़ता है लेकिन वापस अंदर आ जाता है। Bull trap: ऊपर तोड़कर नीचे गिर गया। Bear trap: नीचे तोड़कर ऊपर आ गया। फ़िल्टर ऐसे झूठे सिग्नल रोकता है।'],
+['RSI','0 से 100 तक का मोमेंटम मीटर। 70 के ऊपर overbought (गिरावट का खतरा), 30 के नीचे oversold (उछाल की संभावना)।'],
+['MACD','दो EMA का फर्क, जो मोमेंटम दिखाता है। हिस्टोग्राम ऊपर हो तो bullish, नीचे हो तो bearish।'],
+['Bollinger Bands','औसत के ऊपर और नीचे उतार-चढ़ाव के बैंड। ऊपरी बैंड पर भाव महँगा, निचले बैंड पर सस्ता माना जाता है। बैंड सँकरे हो जाएँ तो बड़ी चाल आ सकती है।'],
+['Volume & Order Book','Volume: कितनी ट्रेडिंग हुई। ब्रेकआउट तभी भरोसेमंद जब वॉल्यूम ज़्यादा हो। Order book: कितने खरीदार और कितने बेचने वाले कतार में हैं।'],
+['Multi-Timeframe (MTF)','अलग-अलग टाइमफ्रेम (1M से 1D) का ट्रेंड एक टेबल में। जितने ज़्यादा टाइमफ्रेम एक तरफ हों, सिग्नल उतना पक्का (इसे confluence कहते हैं)।'],
+['Fear & Greed','बाज़ार का मूड 0 से 100। बहुत डर (25 से कम) अक्सर खरीदारी का मौका, बहुत लालच (75 से ऊपर) गिरावट का खतरा।'],
+['Funding Rate','फ्यूचर्स बाज़ार में लॉन्ग और शॉर्ट के बीच चलने वाली फीस। बहुत ज़्यादा पॉज़िटिव हो तो ज़्यादा लोग लॉन्ग हैं और पलटने का जोखिम बढ़ता है।'],
+['Backtest Win Rate','पुरानी कैंडल पर स्ट्रैटेजी चलाकर देखा जाता है कि कितने ट्रेड जीते। यह सिर्फ अंदाज़ा है, आगे के नतीजे की गारंटी नहीं।'],
+['Confidence %','कितने फैक्टर सिग्नल के साथ हैं, उसका प्रतिशत। ज़्यादा कॉन्फिडेंस का मतलब ज़्यादा फैक्टर सहमत हैं, जीत की गारंटी नहीं।'],
+['Risk Calculator','कैपिटल और रिस्क % से बताता है कि कितनी क्वांटिटी लेनी है, ताकि Stop Loss लगने पर बस उतना ही नुकसान हो। आम नियम: एक ट्रेड में 1% से ज़्यादा रिस्क न लें।'],
+['Watchlist & Price Alerts','पसंदीदा कॉइन की सूची, और भाव किसी लेवल पर पहुँचे तो अलर्ट।'],
+['News Sentiment','हेडलाइन के शब्दों से पॉज़िटिव, नेगेटिव या न्यूट्रल मूड निकालता है। यह सिर्फ अंदाज़ा है, खबर खुद भी पढ़ें।']]}};
+function render(){const b=document.getElementById('glb');if(!b)return;const g=G[document.documentElement.lang]||G.en;b.innerHTML='';
+const m=document.createElement('div');m.className='mut';m.style.margin='10px 0 6px';m.textContent=g.i;b.appendChild(m);
+g.e.forEach(([t,x])=>{const d=document.createElement('details'),su=document.createElement('summary'),p=document.createElement('p');su.textContent=t;p.textContent=x;d.append(su,p);b.appendChild(d)})}
+render();const _s=window.setLang;if(_s)window.setLang=function(l){_s.apply(this,arguments);render()};
+})();
+</script>
+<script>
+(function(){
+const $=id=>document.getElementById(id);
+const DATA=`m_prac|Practice Trading (Demo)|प्रैक्टिस ट्रेडिंग (डेमो)|پریکٹس ٹریڈنگ (ڈیمو)|Treino de Trading (Demo)|Giao dịch thử (Demo)|Latihan Trading (Demo)|Практика трейдингу (демо)|Практика трейдинга (демо)|Practice Trading (Demo)|Práctica de trading (Demo)|التداول التجريبي (ديمو)|Alıştırma Ticareti (Demo)
+m_jr|Trade Journal|ट्रेड जर्नल|ٹریڈ جرنل|Diário de Trades|Nhật ký giao dịch|Jurnal Trading|Журнал угод|Журнал сделок|Trade Journal|Diario de trading|سجل التداول|İşlem Günlüğü
+m_acc|Account / Sign up|अकाउंट / साइन अप|اکاؤنٹ / سائن اپ|Conta / Cadastro|Tài khoản / Đăng ký|Akun / Daftar|Акаунт / Реєстрація|Аккаунт / Регистрация|Account / Mag-sign up|Cuenta / Registrarse|الحساب / إنشاء حساب|Hesap / Kayıt ol
+m_accn|Account: |अकाउंट: |اکاؤنٹ: |Conta: |Tài khoản: |Akun: |Акаунт: |Аккаунт: |Account: |Cuenta: |الحساب: |Hesap: 
+p_virt|Virtual account|वर्चुअल अकाउंट|ورچوئل اکاؤنٹ|Conta virtual|Tài khoản ảo|Akun virtual|Віртуальний рахунок|Виртуальный счёт|Virtual account|Cuenta virtual|الحساب الافتراضي|Sanal hesap
+p_free|Free balance|खाली बैलेंस|دستیاب بیلنس|Saldo livre|Số dư khả dụng|Saldo bebas|Вільний баланс|Свободный баланс|Libreng balanse|Saldo libre|الرصيد المتاح|Kullanılabilir bakiye
+p_eq|Equity|इक्विटी|ایکویٹی|Patrimônio|Vốn chủ sở hữu|Ekuitas|Капітал|Капитал|Equity|Patrimonio|حقوق الملكية|Özsermaye
+p_tot|Total P&L|कुल P&L|کل P&L|P&L total|Tổng lãi/lỗ|Total P&L|Загальний P&L|Общий P&L|Kabuuang P&L|P&L total|إجمالي الربح/الخسارة|Toplam K/Z
+p_cw|Closed / win rate|बंद / जीत दर|بند / جیت کی شرح|Fechadas / acerto|Đã đóng / tỷ lệ thắng|Ditutup / win rate|Закриті / % виграшів|Закрытые / % побед|Sarado / win rate|Cerradas / acierto|مغلقة / نسبة الربح|Kapanan / kazanma oranı
+p_reset|Reset practice account|प्रैक्टिस अकाउंट रीसेट करें|پریکٹس اکاؤنٹ ری سیٹ کریں|Redefinir conta de treino|Đặt lại tài khoản thử|Reset akun latihan|Скинути практичний рахунок|Сбросить учебный счёт|I-reset ang practice account|Reiniciar cuenta de práctica|إعادة ضبط الحساب التجريبي|Alıştırma hesabını sıfırla
+p_reset2|Tap again to reset to $10,000|$10,000 पर रीसेट के लिए फिर टैप करें|$10,000 پر ری سیٹ کے لیے دوبارہ ٹیپ کریں|Toque de novo para voltar a $10.000|Chạm lại để đặt về $10,000|Ketuk lagi untuk reset ke $10.000|Торкніться ще раз, щоб скинути до $10 000|Нажмите ещё раз, чтобы сбросить до $10 000|I-tap muli para i-reset sa $10,000|Toca de nuevo para reiniciar a $10.000|اضغط مرة أخرى لإعادة الضبط إلى 10,000$|$10.000’a sıfırlamak için tekrar dokun
+p_new|New practice trade|नया प्रैक्टिस ट्रेड|نیا پریکٹس ٹریڈ|Novo trade de treino|Lệnh thử mới|Trade latihan baru|Нова практична угода|Новая учебная сделка|Bagong practice trade|Nueva operación de práctica|صفقة تجريبية جديدة|Yeni alıştırma işlemi
+p_coin|Coin|कॉइन|کوائن|Moeda|Đồng coin|Koin|Монета|Монета|Coin|Moneda|العملة|Coin
+p_now|Price now|अभी की कीमत|موجودہ قیمت|Preço agora|Giá hiện tại|Harga sekarang|Поточна ціна|Текущая цена|Presyo ngayon|Precio ahora|السعر الآن|Şimdiki fiyat
+p_amt|Amount (virtual $)|राशि (वर्चुअल $)|رقم (ورچوئل $)|Valor ($ virtual)|Số tiền ($ ảo)|Jumlah ($ virtual)|Сума (віртуальні $)|Сумма (виртуальные $)|Halaga (virtual $)|Monto ($ virtual)|المبلغ ($ افتراضي)|Tutar (sanal $)
+p_sl|Stop loss % (optional)|स्टॉप लॉस % (वैकल्पिक)|اسٹاپ لاس % (اختیاری)|Stop loss % (opcional)|Cắt lỗ % (tùy chọn)|Stop loss % (opsional)|Стоп-лосс % (необов’язково)|Стоп-лосс % (необязательно)|Stop loss % (opsyonal)|Stop loss % (opcional)|وقف الخسارة % (اختياري)|Zarar durdur % (isteğe bağlı)
+p_tp|Target % (optional)|टारगेट % (वैकल्पिक)|ہدف % (اختیاری)|Alvo % (opcional)|Chốt lời % (tùy chọn)|Target % (opsional)|Ціль % (необов’язково)|Цель % (необязательно)|Target % (opsyonal)|Objetivo % (opcional)|الهدف % (اختياري)|Hedef % (isteğe bağlı)
+p_open|Open positions|खुली पोज़िशन|کھلی پوزیشنز|Posições abertas|Vị thế đang mở|Posisi terbuka|Відкриті позиції|Открытые позиции|Mga bukas na posisyon|Posiciones abiertas|المراكز المفتوحة|Açık pozisyonlar
+p_none|No open positions yet.|अभी कोई खुली पोज़िशन नहीं।|ابھی کوئی کھلی پوزیشن نہیں۔|Nenhuma posição aberta.|Chưa có vị thế nào.|Belum ada posisi terbuka.|Відкритих позицій ще немає.|Открытых позиций пока нет.|Wala pang bukas na posisyon.|Aún no hay posiciones abiertas.|لا توجد مراكز مفتوحة بعد.|Henüz açık pozisyon yok.
+p_hist|Recent closed trades|हाल के बंद ट्रेड|حالیہ بند ٹریڈز|Trades fechados recentes|Lệnh đã đóng gần đây|Trade yang baru ditutup|Останні закриті угоди|Недавние закрытые сделки|Mga kamakailang saradong trade|Operaciones cerradas recientes|الصفقات المغلقة مؤخرًا|Son kapanan işlemler
+p_nohist|Closed trades will show here.|बंद ट्रेड यहाँ दिखेंगे।|بند ٹریڈز یہاں نظر آئیں گے۔|Os trades fechados aparecem aqui.|Lệnh đã đóng sẽ hiện ở đây.|Trade yang ditutup tampil di sini.|Закриті угоди з’являться тут.|Закрытые сделки появятся здесь.|Dito lalabas ang mga saradong trade.|Las operaciones cerradas aparecerán aquí.|ستظهر الصفقات المغلقة هنا.|Kapanan işlemler burada görünecek.
+p_note|Practice only: virtual money, no real trades. Prices follow the chart on the home screen (DEMO candles are simulated). Closed trades are saved to your Trade Journal automatically.|सिर्फ़ प्रैक्टिस के लिए: वर्चुअल पैसा, असली ट्रेड नहीं। कीमतें होम स्क्रीन के चार्ट से आती हैं (DEMO में कैंडल नकली होती हैं)। बंद ट्रेड अपने आप ट्रेड जर्नल में सेव हो जाते हैं।|صرف پریکٹس کے لیے: ورچوئل رقم، اصل ٹریڈ نہیں۔ قیمتیں ہوم اسکرین کے چارٹ سے آتی ہیں (DEMO میں کینڈل نقلی ہوتی ہیں)۔ بند ٹریڈز خود بخود ٹریڈ جرنل میں محفوظ ہو جاتے ہیں۔|Apenas treino: dinheiro virtual, sem trades reais. Os preços seguem o gráfico da tela inicial (no DEMO os candles são simulados). Os trades fechados vão automaticamente para o Diário de Trades.|Chỉ để luyện tập: tiền ảo, không phải giao dịch thật. Giá theo biểu đồ ở màn hình chính (chế độ DEMO dùng nến giả lập). Lệnh đã đóng tự động lưu vào Nhật ký giao dịch.|Hanya latihan: uang virtual, bukan trade sungguhan. Harga mengikuti grafik di layar utama (di DEMO candle disimulasikan). Trade yang ditutup otomatis tersimpan di Jurnal Trading.|Лише для практики: віртуальні гроші, не реальні угоди. Ціни беруться з графіка на головному екрані (у DEMO свічки симульовані). Закриті угоди автоматично зберігаються в журналі угод.|Только для практики: виртуальные деньги, не настоящие сделки. Цены берутся с графика на главном экране (в DEMO свечи симулированы). Закрытые сделки автоматически сохраняются в журнал сделок.|Para sa practice lamang: virtual na pera, hindi totoong trade. Sinusunod ng presyo ang chart sa home screen (simulated ang candles sa DEMO). Awtomatikong nase-save ang mga saradong trade sa Trade Journal.|Solo práctica: dinero virtual, sin operaciones reales. Los precios siguen el gráfico de la pantalla principal (en DEMO las velas son simuladas). Las operaciones cerradas se guardan solas en el Diario de trading.|للتدريب فقط: أموال افتراضية وليست صفقات حقيقية. الأسعار من الرسم البياني في الشاشة الرئيسية (شموع DEMO محاكاة). تُحفظ الصفقات المغلقة تلقائيًا في سجل التداول.|Yalnızca alıştırma: sanal para, gerçek işlem değil. Fiyatlar ana ekrandaki grafiği izler (DEMO’da mumlar simüledir). Kapanan işlemler otomatik olarak İşlem Günlüğü’ne kaydedilir.
+p_e1|Enter an amount above 0.|0 से ज़्यादा राशि डालें।|0 سے زیادہ رقم درج کریں۔|Informe um valor maior que 0.|Nhập số tiền lớn hơn 0.|Masukkan jumlah di atas 0.|Введіть суму більше 0.|Введите сумму больше 0.|Maglagay ng halagang higit sa 0.|Introduce un monto mayor que 0.|أدخل مبلغًا أكبر من 0.|0’dan büyük bir tutar girin.
+p_e2|Not enough virtual balance.|वर्चुअल बैलेंस काफ़ी नहीं है।|ورچوئل بیلنس کافی نہیں۔|Saldo virtual insuficiente.|Không đủ số dư ảo.|Saldo virtual tidak cukup.|Недостатньо віртуального балансу.|Недостаточно виртуального баланса.|Kulang ang virtual na balanse.|Saldo virtual insuficiente.|الرصيد الافتراضي غير كافٍ.|Sanal bakiye yetersiz.
+p_e3|Stop loss and target % must be between 0 and 100.|स्टॉप लॉस और टारगेट % 0 से 100 के बीच होना चाहिए।|اسٹاپ لاس اور ہدف % کی قدر 0 اور 100 کے درمیان ہونی چاہیے۔|Stop loss e alvo % devem estar entre 0 e 100.|Cắt lỗ và chốt lời % phải trong khoảng 0 đến 100.|Stop loss dan target % harus antara 0 dan 100.|Стоп-лосс і ціль % мають бути між 0 і 100.|Стоп-лосс и цель % должны быть между 0 и 100.|Dapat nasa pagitan ng 0 at 100 ang stop loss at target %.|El stop loss y el objetivo % deben estar entre 0 y 100.|يجب أن تكون نسبة وقف الخسارة والهدف بين 0 و100.|Zarar durdur ve hedef % 0 ile 100 arasında olmalı.
+p_close|Close|बंद करें|بند کریں|Fechar|Đóng lệnh|Tutup|Закрити|Закрыть|Isara|Cerrar|إغلاق|Kapat
+p_entry|Entry|एंट्री|انٹری|Entrada|Vào lệnh|Entry|Вхід|Вход|Entry|Entrada|الدخول|Giriş
+p_slhit|Stop loss hit|स्टॉप लॉस लगा|اسٹاپ لاس لگا|Stop loss atingido|Chạm cắt lỗ|Stop loss kena|Спрацював стоп-лосс|Сработал стоп-лосс|Tinamaan ang stop loss|Stop loss alcanzado|تم الوصول لوقف الخسارة|Zarar durdur tetiklendi
+p_tphit|Target hit|टारगेट पूरा हुआ|ہدف پورا ہوا|Alvo atingido|Chạm chốt lời|Target tercapai|Ціль досягнуто|Цель достигнута|Naabot ang target|Objetivo alcanzado|تم الوصول للهدف|Hedefe ulaşıldı
+p_lb|Leaderboard (this device)|लीडरबोर्ड (इस डिवाइस पर)|لیڈر بورڈ (اس ڈیوائس پر)|Ranking (neste aparelho)|Bảng xếp hạng (thiết bị này)|Papan peringkat (perangkat ini)|Рейтинг (цей пристрій)|Рейтинг (это устройство)|Leaderboard (sa device na ito)|Clasificación (este dispositivo)|لوحة المتصدرين (هذا الجهاز)|Sıralama (bu cihaz)
+p_lbn|Only accounts on this device are ranked. An online leaderboard with friends needs a server.|सिर्फ़ इस डिवाइस के अकाउंट गिने जाते हैं। दोस्तों के साथ ऑनलाइन लीडरबोर्ड के लिए सर्वर चाहिए।|صرف اسی ڈیوائس کے اکاؤنٹس شامل ہیں۔ دوستوں کے ساتھ آن لائن لیڈر بورڈ کے لیے سرور درکار ہے۔|Só contas deste aparelho entram no ranking. Um ranking online com amigos precisa de servidor.|Chỉ tính các tài khoản trên thiết bị này. Bảng xếp hạng online với bạn bè cần máy chủ.|Hanya akun di perangkat ini yang diperingkat. Papan peringkat online bersama teman butuh server.|Враховуються лише акаунти на цьому пристрої. Онлайн-рейтинг з друзями потребує сервера.|Учитываются только аккаунты на этом устройстве. Онлайн-рейтинг с друзьями требует сервера.|Mga account lang sa device na ito ang kasama. Kailangan ng server para sa online leaderboard kasama ang mga kaibigan.|Solo cuentan las cuentas de este dispositivo. Una clasificación online con amigos necesita un servidor.|تُحتسب الحسابات على هذا الجهاز فقط. لوحة متصدرين عبر الإنترنت مع الأصدقاء تحتاج إلى خادم.|Yalnızca bu cihazdaki hesaplar sıralanır. Arkadaşlarla çevrimiçi sıralama için sunucu gerekir.
+p_you|you|आप|آپ|você|bạn|Anda|ви|вы|ikaw|tú|أنت|sen
+p_guest|Guest|मेहमान|مہمان|Visitante|Khách|Tamu|Гість|Гость|Bisita|Invitado|ضيف|Misafir
+j_sum|Summary|सारांश|خلاصہ|Resumo|Tóm tắt|Ringkasan|Підсумок|Итоги|Buod|Resumen|الملخص|Özet
+j_n|Entries|एंट्रियाँ|اندراجات|Registros|Số mục|Entri|Записи|Записи|Mga entry|Registros|السجلات|Kayıtlar
+j_win|Win rate|जीत दर|جیت کی شرح|Taxa de acerto|Tỷ lệ thắng|Win rate|% виграшів|% побед|Win rate|Tasa de acierto|نسبة الربح|Kazanma oranı
+j_net|Net P&L ($ entries)|नेट P&L ($ वाली एंट्री)|نیٹ P&L ($ والے اندراجات)|P&L líquido (registros em $)|Lãi/lỗ ròng (mục có $)|P&L bersih (entri $)|Чистий P&L (записи в $)|Чистый P&L (записи в $)|Net P&L (mga entry na may $)|P&L neto (registros en $)|صافي الربح/الخسارة (سجلات $)|Net K/Z ($ kayıtları)
+j_avg|Avg per trade|प्रति ट्रेड औसत|فی ٹریڈ اوسط|Média por trade|Trung bình mỗi lệnh|Rata-rata per trade|Середнє на угоду|Среднее на сделку|Average kada trade|Media por operación|المتوسط لكل صفقة|İşlem başına ort.
+j_add|Add a trade|ट्रेड जोड़ें|ٹریڈ شامل کریں|Adicionar trade|Thêm lệnh|Tambah trade|Додати угоду|Добавить сделку|Magdagdag ng trade|Añadir operación|إضافة صفقة|İşlem ekle
+j_side|Side|तरफ़|سمت|Lado|Hướng|Sisi|Напрямок|Направление|Panig|Lado|الاتجاه|Yön
+j_entry|Entry price|एंट्री कीमत|انٹری قیمت|Preço de entrada|Giá vào|Harga masuk|Ціна входу|Цена входа|Presyo ng entry|Precio de entrada|سعر الدخول|Giriş fiyatı
+j_exit|Exit price|एग्ज़िट कीमत|ایگزٹ قیمت|Preço de saída|Giá thoát|Harga keluar|Ціна виходу|Цена выхода|Presyo ng exit|Precio de salida|سعر الخروج|Çıkış fiyatı
+j_amt|Amount $ (optional)|राशि $ (वैकल्पिक)|رقم $ (اختیاری)|Valor $ (opcional)|Số tiền $ (tùy chọn)|Jumlah $ (opsional)|Сума $ (необов’язково)|Сумма $ (необязательно)|Halaga $ (opsyonal)|Monto $ (opcional)|المبلغ $ (اختياري)|Tutar $ (isteğe bağlı)
+j_note|Note (optional)|नोट (वैकल्पिक)|نوٹ (اختیاری)|Nota (opcional)|Ghi chú (tùy chọn)|Catatan (opsional)|Нотатка (необов’язково)|Заметка (необязательно)|Tala (opsyonal)|Nota (opcional)|ملاحظة (اختياري)|Not (isteğe bağlı)
+j_ph|Why did you take this trade? What did you learn?|यह ट्रेड क्यों लिया? क्या सीखा?|یہ ٹریڈ کیوں لیا؟ کیا سیکھا؟|Por que fez este trade? O que aprendeu?|Vì sao bạn vào lệnh này? Bạn học được gì?|Kenapa kamu ambil trade ini? Apa yang kamu pelajari?|Чому ви зробили цю угоду? Чого навчилися?|Почему вы совершили эту сделку? Чему научились?|Bakit mo ginawa ang trade na ito? Ano ang natutunan mo?|¿Por qué hiciste esta operación? ¿Qué aprendiste?|لماذا أجريت هذه الصفقة؟ ماذا تعلمت؟|Bu işlemi neden yaptın? Ne öğrendin?
+j_btn|Add to journal|जर्नल में जोड़ें|جرنل میں شامل کریں|Adicionar ao diário|Thêm vào nhật ký|Tambah ke jurnal|Додати в журнал|Добавить в журнал|Idagdag sa journal|Añadir al diario|إضافة إلى السجل|Günlüğe ekle
+j_err|Enter valid entry and exit prices.|सही एंट्री और एग्ज़िट कीमत डालें।|درست انٹری اور ایگزٹ قیمت درج کریں۔|Informe preços de entrada e saída válidos.|Nhập giá vào và giá thoát hợp lệ.|Masukkan harga masuk dan keluar yang valid.|Введіть коректні ціни входу та виходу.|Введите корректные цены входа и выхода.|Maglagay ng wastong presyo ng entry at exit.|Introduce precios de entrada y salida válidos.|أدخل سعر دخول وخروج صحيحين.|Geçerli giriş ve çıkış fiyatları girin.
+j_list|Your trades|आपके ट्रेड|آپ کے ٹریڈز|Seus trades|Các lệnh của bạn|Trade kamu|Ваші угоди|Ваши сделки|Mga trade mo|Tus operaciones|صفقاتك|İşlemlerin
+j_empty|No trades yet. Add your first one above.|अभी कोई ट्रेड नहीं। ऊपर पहला जोड़ें।|ابھی کوئی ٹریڈ نہیں۔ اوپر پہلا شامل کریں۔|Nenhum trade ainda. Adicione o primeiro acima.|Chưa có lệnh nào. Hãy thêm lệnh đầu tiên ở trên.|Belum ada trade. Tambahkan yang pertama di atas.|Угод ще немає. Додайте першу вище.|Сделок пока нет. Добавьте первую выше.|Wala pang trade. Magdagdag ng una sa itaas.|Aún no hay operaciones. Añade la primera arriba.|لا توجد صفقات بعد. أضف أول صفقة أعلاه.|Henüz işlem yok. Yukarıdan ilkini ekle.
+j_saved|Saved on this device in your account.|आपके अकाउंट में इसी डिवाइस पर सेव है।|آپ کے اکاؤنٹ میں اسی ڈیوائس پر محفوظ ہے۔|Salvo neste aparelho, na sua conta.|Lưu trên thiết bị này, trong tài khoản của bạn.|Tersimpan di perangkat ini, di akun kamu.|Збережено на цьому пристрої у вашому акаунті.|Сохранено на этом устройстве в вашем аккаунте.|Naka-save sa device na ito, sa account mo.|Guardado en este dispositivo, en tu cuenta.|محفوظ على هذا الجهاز في حسابك.|Bu cihazda hesabında kayıtlı.
+j_savedg|Saved on this device (guest). Create an account to keep it under your name.|इस डिवाइस पर सेव (मेहमान)। अपने नाम से रखने के लिए अकाउंट बनाएँ।|اسی ڈیوائس پر محفوظ (مہمان)۔ اپنے نام سے رکھنے کے لیے اکاؤنٹ بنائیں۔|Salvo neste aparelho (visitante). Crie uma conta para guardar no seu nome.|Lưu trên thiết bị này (khách). Tạo tài khoản để lưu dưới tên bạn.|Tersimpan di perangkat ini (tamu). Buat akun agar tersimpan atas namamu.|Збережено на цьому пристрої (гість). Створіть акаунт, щоб зберігати під своїм іменем.|Сохранено на этом устройстве (гость). Создайте аккаунт, чтобы хранить под своим именем.|Naka-save sa device na ito (bisita). Gumawa ng account para nasa pangalan mo ito.|Guardado en este dispositivo (invitado). Crea una cuenta para guardarlo a tu nombre.|محفوظ على هذا الجهاز (ضيف). أنشئ حسابًا لحفظه باسمك.|Bu cihazda kayıtlı (misafir). Adına kaydetmek için hesap oluştur.
+j_prac|Practice|प्रैक्टिस|پریکٹس|Treino|Thử|Latihan|Практика|Практика|Practice|Práctica|تجريبي|Alıştırma
+j_curve|Profit curve (cumulative %)|प्रॉफ़िट कर्व (जमा %)|منافع کا گراف (مجموعی %)|Curva de lucro (% acumulado)|Đường lợi nhuận (% tích lũy)|Kurva profit (% kumulatif)|Крива прибутку (накопичений %)|Кривая прибыли (накопленный %)|Profit curve (pinagsamang %)|Curva de beneficio (% acumulado)|منحنى الربح (% تراكمي)|Kâr eğrisi (kümülatif %)
+j_bycoin|Result by coin (%)|कॉइन के हिसाब से नतीजा (%)|کوائن کے لحاظ سے نتیجہ (%)|Resultado por moeda (%)|Kết quả theo coin (%)|Hasil per koin (%)|Результат за монетами (%)|Результат по монетам (%)|Resulta kada coin (%)|Resultado por moneda (%)|النتيجة لكل عملة (%)|Coin bazında sonuç (%)
+j_csv|Export CSV|CSV एक्सपोर्ट|CSV ایکسپورٹ|Exportar CSV|Xuất CSV|Ekspor CSV|Експорт CSV|Экспорт CSV|I-export ang CSV|Exportar CSV|تصدير CSV|CSV dışa aktar
+j_pdf|Export PDF|PDF एक्सपोर्ट|PDF ایکسپورٹ|Exportar PDF|Xuất PDF|Ekspor PDF|Експорт PDF|Экспорт PDF|I-export ang PDF|Exportar PDF|تصدير PDF|PDF dışa aktar
+j_exp|Download is not available here. Copy this CSV text instead:|यहाँ डाउनलोड उपलब्ध नहीं है। इसकी जगह यह CSV टेक्स्ट कॉपी करें:|یہاں ڈاؤن لوڈ دستیاب نہیں۔ اس کی جگہ یہ CSV متن کاپی کریں:|Download indisponível aqui. Copie este texto CSV:|Không thể tải xuống ở đây. Hãy sao chép văn bản CSV này:|Unduhan tidak tersedia di sini. Salin teks CSV ini:|Тут завантаження недоступне. Скопіюйте цей текст CSV:|Здесь скачивание недоступно. Скопируйте этот текст CSV:|Hindi available dito ang download. Kopyahin ang CSV text na ito:|La descarga no está disponible aquí. Copia este texto CSV:|التنزيل غير متاح هنا. انسخ نص CSV هذا:|Burada indirme yok. Bu CSV metnini kopyala:
+j_expna|PDF download is not available here.|यहाँ PDF डाउनलोड उपलब्ध नहीं है।|یہاں PDF ڈاؤن لوڈ دستیاب نہیں۔|Download de PDF indisponível aqui.|Không thể tải PDF ở đây.|Unduhan PDF tidak tersedia di sini.|Тут завантаження PDF недоступне.|Здесь скачивание PDF недоступно.|Hindi available dito ang PDF download.|La descarga de PDF no está disponible aquí.|تنزيل PDF غير متاح هنا.|Burada PDF indirme yok.
+a_in|Signed in|साइन इन है|سائن ان ہے|Conectado|Đã đăng nhập|Sudah masuk|Ви увійшли|Вы вошли|Naka-sign in|Sesión iniciada|تم تسجيل الدخول|Giriş yapıldı
+a_saved|Your practice account and journal are saved under this account on this device.|आपका प्रैक्टिस अकाउंट और जर्नल इसी डिवाइस पर इस अकाउंट में सेव हैं।|آپ کا پریکٹس اکاؤنٹ اور جرنل اسی ڈیوائس پر اس اکاؤنٹ میں محفوظ ہیں۔|Sua conta de treino e seu diário ficam salvos nesta conta, neste aparelho.|Tài khoản thử và nhật ký được lưu trong tài khoản này trên thiết bị này.|Akun latihan dan jurnal kamu tersimpan di akun ini pada perangkat ini.|Ваш практичний рахунок і журнал збережено в цьому акаунті на цьому пристрої.|Ваш учебный счёт и журнал сохранены в этом аккаунте на этом устройстве.|Naka-save sa account na ito sa device na ito ang practice account at journal mo.|Tu cuenta de práctica y tu diario se guardan en esta cuenta, en este dispositivo.|حساب التدريب والسجل محفوظان في هذا الحساب على هذا الجهاز.|Alıştırma hesabın ve günlüğün bu cihazda bu hesapta kayıtlı.
+a_out|Log out|लॉग आउट|لاگ آؤٹ|Sair|Đăng xuất|Keluar|Вийти|Выйти|Mag-log out|Cerrar sesión|تسجيل الخروج|Çıkış yap
+a_del|Delete account|अकाउंट डिलीट करें|اکاؤنٹ حذف کریں|Excluir conta|Xóa tài khoản|Hapus akun|Видалити акаунт|Удалить аккаунт|Burahin ang account|Eliminar cuenta|حذف الحساب|Hesabı sil
+a_del2|Tap again to delete account and its data|अकाउंट और उसका डेटा डिलीट करने के लिए फिर टैप करें|اکاؤنٹ اور اس کا ڈیٹا حذف کرنے کے لیے دوبارہ ٹیپ کریں|Toque de novo para excluir a conta e os dados|Chạm lại để xóa tài khoản và dữ liệu|Ketuk lagi untuk hapus akun dan datanya|Торкніться ще раз, щоб видалити акаунт і дані|Нажмите ещё раз, чтобы удалить аккаунт и данные|I-tap muli para burahin ang account at data|Toca de nuevo para eliminar la cuenta y sus datos|اضغط مرة أخرى لحذف الحساب وبياناته|Hesabı ve verilerini silmek için tekrar dokun
+a_up|Sign up|साइन अप|سائن اپ|Cadastrar|Đăng ký|Daftar|Реєстрація|Регистрация|Mag-sign up|Registrarse|إنشاء حساب|Kayıt ol
+a_login|Log in|लॉग इन|لاگ ان|Entrar|Đăng nhập|Masuk|Увійти|Войти|Mag-log in|Iniciar sesión|تسجيل الدخول|Giriş yap
+a_name|Your name|आपका नाम|آپ کا نام|Seu nome|Tên của bạn|Nama kamu|Ваше ім’я|Ваше имя|Pangalan mo|Tu nombre|اسمك|Adın
+a_contact|Email or phone|ईमेल या फ़ोन|ای میل یا فون|E-mail ou telefone|Email hoặc số điện thoại|Email atau telepon|Email або телефон|Email или телефон|Email o telepono|Correo o teléfono|البريد أو الهاتف|E-posta veya telefon
+a_pin|PIN (4 to 8 digits)|PIN (4 से 8 अंक)|PIN (4 سے 8 ہندسے)|PIN (4 a 8 dígitos)|PIN (4 đến 8 số)|PIN (4 sampai 8 digit)|PIN (4–8 цифр)|PIN (4–8 цифр)|PIN (4 hanggang 8 digit)|PIN (4 a 8 dígitos)|الرقم السري (4 إلى 8 أرقام)|PIN (4-8 hane)
+a_pin2|PIN|PIN|PIN|PIN|PIN|PIN|PIN|PIN|PIN|PIN|الرقم السري|PIN
+a_create|Create account|अकाउंट बनाएँ|اکاؤنٹ بنائیں|Criar conta|Tạo tài khoản|Buat akun|Створити акаунт|Создать аккаунт|Gumawa ng account|Crear cuenta|إنشاء حساب|Hesap oluştur
+a_note|You can use Practice Trading and the Journal without an account. This is a demo account: it is stored only on this device and browser (no server yet), so it will not sync to other devices and cannot recover a forgotten PIN. Never reuse a real password here.|प्रैक्टिस ट्रेडिंग और जर्नल बिना अकाउंट के भी चलते हैं। यह डेमो अकाउंट है: यह सिर्फ़ इसी डिवाइस और ब्राउज़र में सेव होता है (अभी सर्वर नहीं है), इसलिए दूसरे डिवाइस पर नहीं दिखेगा और भूला हुआ PIN वापस नहीं मिलेगा। यहाँ कभी अपना असली पासवर्ड इस्तेमाल न करें।|پریکٹس ٹریڈنگ اور جرنل بغیر اکاؤنٹ کے بھی چلتے ہیں۔ یہ ڈیمو اکاؤنٹ ہے: یہ صرف اسی ڈیوائس اور براؤزر میں محفوظ ہوتا ہے (ابھی سرور نہیں ہے)، اس لیے دوسرے ڈیوائس پر نہیں ملے گا اور بھولا ہوا PIN واپس نہیں ملے گا۔ یہاں کبھی اپنا اصل پاس ورڈ استعمال نہ کریں۔|Você pode usar o Treino e o Diário sem conta. Esta é uma conta demo: fica salva só neste aparelho e navegador (ainda sem servidor), então não sincroniza com outros aparelhos e não recupera PIN esquecido. Nunca use aqui uma senha real.|Bạn có thể dùng Giao dịch thử và Nhật ký mà không cần tài khoản. Đây là tài khoản demo: chỉ lưu trên thiết bị và trình duyệt này (chưa có máy chủ), nên không đồng bộ sang thiết bị khác và không khôi phục được PIN đã quên. Đừng dùng mật khẩu thật ở đây.|Kamu bisa memakai Latihan Trading dan Jurnal tanpa akun. Ini akun demo: hanya tersimpan di perangkat dan browser ini (belum ada server), jadi tidak sinkron ke perangkat lain dan PIN yang lupa tidak bisa dipulihkan. Jangan pakai kata sandi asli di sini.|Практику та журнал можна використовувати без акаунта. Це демо-акаунт: він зберігається лише на цьому пристрої й у браузері (сервера поки немає), тому не синхронізується з іншими пристроями, а забутий PIN відновити не можна. Ніколи не використовуйте тут справжній пароль.|Практику и журнал можно использовать без аккаунта. Это демо-аккаунт: он хранится только на этом устройстве и в браузере (сервера пока нет), поэтому не синхронизируется с другими устройствами, а забытый PIN восстановить нельзя. Никогда не используйте здесь настоящий пароль.|Magagamit mo ang Practice Trading at Journal nang walang account. Demo account ito: naka-save lang sa device at browser na ito (wala pang server), kaya hindi ito magsi-sync sa ibang device at hindi mababawi ang nakalimutang PIN. Huwag gumamit dito ng totoong password.|Puedes usar la Práctica y el Diario sin cuenta. Es una cuenta demo: se guarda solo en este dispositivo y navegador (aún sin servidor), así que no se sincroniza con otros dispositivos ni se puede recuperar un PIN olvidado. Nunca uses aquí una contraseña real.|يمكنك استخدام التداول التجريبي والسجل دون حساب. هذا حساب تجريبي: يُحفظ على هذا الجهاز والمتصفح فقط (لا يوجد خادم بعد)، لذا لا يتزامن مع أجهزة أخرى ولا يمكن استعادة رقم سري منسي. لا تستخدم هنا كلمة مرور حقيقية.|Hesap olmadan Alıştırma Ticareti ve Günlüğü kullanabilirsin. Bu bir demo hesaptır: yalnızca bu cihazda ve tarayıcıda saklanır (henüz sunucu yok), bu yüzden diğer cihazlarla eşitlenmez ve unutulan PIN geri alınamaz. Burada asla gerçek şifreni kullanma.
+a_e1|Please enter your name.|कृपया अपना नाम डालें।|براہ کرم اپنا نام درج کریں۔|Informe seu nome.|Vui lòng nhập tên của bạn.|Masukkan nama kamu.|Введіть ваше ім’я.|Введите ваше имя.|Ilagay ang pangalan mo.|Introduce tu nombre.|الرجاء إدخال اسمك.|Lütfen adını gir.
+a_e2|Enter a valid email or phone number.|सही ईमेल या फ़ोन नंबर डालें।|درست ای میل یا فون نمبر درج کریں۔|Informe um e-mail ou telefone válido.|Nhập email hoặc số điện thoại hợp lệ.|Masukkan email atau nomor telepon yang valid.|Введіть дійсний email або номер телефону.|Введите действительный email или номер телефона.|Maglagay ng wastong email o numero ng telepono.|Introduce un correo o teléfono válido.|أدخل بريدًا إلكترونيًا أو رقم هاتف صالحًا.|Geçerli bir e-posta veya telefon numarası gir.
+a_e3|PIN must be 4 to 8 digits.|PIN 4 से 8 अंकों का होना चाहिए।|PIN 4 سے 8 ہندسوں کا ہونا چاہیے۔|O PIN deve ter de 4 a 8 dígitos.|PIN phải có 4 đến 8 số.|PIN harus 4 sampai 8 digit.|PIN має містити 4–8 цифр.|PIN должен содержать 4–8 цифр.|Dapat 4 hanggang 8 digit ang PIN.|El PIN debe tener de 4 a 8 dígitos.|يجب أن يكون الرقم السري من 4 إلى 8 أرقام.|PIN 4-8 haneli olmalı.
+a_e4|This email or phone already has an account. Try logging in.|इस ईमेल/फ़ोन से अकाउंट पहले से है। लॉग इन करें।|اس ای میل/فون سے اکاؤنٹ پہلے سے ہے۔ لاگ ان کریں۔|Este e-mail/telefone já tem conta. Tente entrar.|Email/số này đã có tài khoản. Hãy đăng nhập.|Email/nomor ini sudah punya akun. Coba masuk.|Для цього email/телефону вже є акаунт. Спробуйте увійти.|Для этого email/телефона уже есть аккаунт. Попробуйте войти.|May account na ang email/telepono na ito. Subukang mag-log in.|Este correo/teléfono ya tiene cuenta. Intenta iniciar sesión.|هذا البريد/الهاتف لديه حساب بالفعل. جرّب تسجيل الدخول.|Bu e-posta/telefonla zaten hesap var. Giriş yapmayı dene.
+a_e5|Wrong email/phone or PIN.|ईमेल/फ़ोन या PIN ग़लत है।|ای میل/فون یا PIN غلط ہے۔|E-mail/telefone ou PIN incorreto.|Email/số điện thoại hoặc PIN sai.|Email/telepon atau PIN salah.|Невірний email/телефон або PIN.|Неверный email/телефон или PIN.|Mali ang email/telepono o PIN.|Correo/teléfono o PIN incorrecto.|البريد/الهاتف أو الرقم السري غير صحيح.|E-posta/telefon veya PIN yanlış.
+b_title|Auto trade (demo)|ऑटो ट्रेड (डेमो)|آٹو ٹریڈ (ڈیمو)|Auto trade (demo)|Giao dịch tự động (demo)|Auto trade (demo)|Автотрейд (демо)|Автотрейд (демо)|Auto trade (demo)|Auto trade (demo)|التداول الآلي (تجريبي)|Otomatik işlem (demo)
+b_start|Start bot|बॉट शुरू करें|بوٹ شروع کریں|Iniciar bot|Bật bot|Mulai bot|Запустити бота|Запустить бота|Simulan ang bot|Iniciar bot|تشغيل البوت|Botu başlat
+b_stop|Stop bot|बॉट रोकें|بوٹ روکیں|Parar bot|Tắt bot|Hentikan bot|Зупинити бота|Остановить бота|Ihinto ang bot|Detener bot|إيقاف البوت|Botu durdur
+b_run|Bot is running|बॉट चल रहा है|بوٹ چل رہا ہے|Bot em execução|Bot đang chạy|Bot sedang berjalan|Бот працює|Бот работает|Tumatakbo ang bot|El bot está activo|البوت يعمل|Bot çalışıyor
+b_idle|Bot is stopped|बॉट बंद है|بوٹ بند ہے|Bot parado|Bot đã tắt|Bot berhenti|Бота зупинено|Бот остановлен|Nakahinto ang bot|El bot está detenido|البوت متوقف|Bot durdu
+b_conf|Minimum confidence %|न्यूनतम कॉन्फ़िडेंस %|کم از کم اعتماد %|Confiança mínima %|Độ tin cậy tối thiểu %|Keyakinan minimum %|Мінімальна впевненість %|Минимальная уверенность %|Minimum na kumpiyansa %|Confianza mínima %|الحد الأدنى للثقة %|Minimum güven %
+b_note|The bot opens a practice trade when the app shows BUY or SELL with enough confidence, using the app’s stop loss and first target. It runs only while this page is open. Virtual money only, not financial advice.|बॉट तब प्रैक्टिस ट्रेड खोलता है जब ऐप में काफ़ी कॉन्फ़िडेंस के साथ BUY या SELL सिग्नल हो, और ऐप का स्टॉप लॉस और पहला टारगेट इस्तेमाल करता है। यह सिर्फ़ तब चलता है जब यह पेज खुला हो। सिर्फ़ वर्चुअल पैसा, वित्तीय सलाह नहीं।|بوٹ تب پریکٹس ٹریڈ کھولتا ہے جب ایپ میں کافی اعتماد کے ساتھ BUY یا SELL سگنل ہو، اور ایپ کا اسٹاپ لاس اور پہلا ہدف استعمال کرتا ہے۔ یہ صرف تب چلتا ہے جب یہ صفحہ کھلا ہو۔ صرف ورچوئل رقم، مالی مشورہ نہیں۔|O bot abre um trade de treino quando o app mostra BUY ou SELL com confiança suficiente, usando o stop loss e o primeiro alvo do app. Só funciona com esta página aberta. Apenas dinheiro virtual, não é conselho financeiro.|Bot mở lệnh thử khi ứng dụng báo BUY hoặc SELL với độ tin cậy đủ cao, dùng cắt lỗ và mục tiêu đầu tiên của ứng dụng. Chỉ chạy khi trang này đang mở. Chỉ là tiền ảo, không phải lời khuyên tài chính.|Bot membuka trade latihan saat aplikasi menampilkan BUY atau SELL dengan keyakinan cukup, memakai stop loss dan target pertama dari aplikasi. Hanya berjalan saat halaman ini terbuka. Hanya uang virtual, bukan saran keuangan.|Бот відкриває практичну угоду, коли застосунок показує BUY або SELL з достатньою впевненістю, використовуючи стоп-лосс і першу ціль із застосунку. Працює лише поки ця сторінка відкрита. Тільки віртуальні гроші, не фінансова порада.|Бот открывает учебную сделку, когда приложение показывает BUY или SELL с достаточной уверенностью, используя стоп-лосс и первую цель из приложения. Работает только пока эта страница открыта. Только виртуальные деньги, не финансовый совет.|Nagbubukas ang bot ng practice trade kapag nagpakita ang app ng BUY o SELL na may sapat na kumpiyansa, gamit ang stop loss at unang target ng app. Tumatakbo lang ito habang bukas ang page na ito. Virtual na pera lang, hindi payo sa pananalapi.|El bot abre una operación de práctica cuando la app muestra BUY o SELL con suficiente confianza, usando el stop loss y el primer objetivo de la app. Solo funciona con esta página abierta. Solo dinero virtual, no es asesoramiento financiero.|يفتح البوت صفقة تجريبية عندما يعرض التطبيق إشارة BUY أو SELL بثقة كافية، باستخدام وقف الخسارة والهدف الأول من التطبيق. يعمل فقط والصفحة مفتوحة. أموال افتراضية فقط، وليس نصيحة مالية.|Bot, uygulama yeterli güvenle BUY veya SELL gösterdiğinde alıştırma işlemi açar; uygulamanın zarar durdur ve ilk hedef değerlerini kullanır. Yalnızca bu sayfa açıkken çalışır. Yalnızca sanal para, finansal tavsiye değildir.
+b_auto|Auto|ऑटो|آٹو|Auto|Tự động|Auto|Авто|Авто|Auto|Auto|آلي|Oto
+b_log|Bot activity|बॉट गतिविधि|بوٹ کی سرگرمی|Atividade do bot|Hoạt động của bot|Aktivitas bot|Дії бота|Действия бота|Aktibidad ng bot|Actividad del bot|نشاط البوت|Bot etkinliği
+b_nolog|No bot trades yet.|अभी बॉट का कोई ट्रेड नहीं।|ابھی بوٹ کا کوئی ٹریڈ نہیں۔|Nenhum trade do bot ainda.|Bot chưa có lệnh nào.|Belum ada trade dari bot.|Бот ще не робив угод.|Бот ещё не совершал сделок.|Wala pang trade ang bot.|El bot aún no ha operado.|لا توجد صفقات للبوت بعد.|Botun henüz işlemi yok.
+b_pause|Bot paused after 3 losses in a row. Start it again to continue.|लगातार 3 नुकसान के बाद बॉट रुक गया। जारी रखने के लिए फिर शुरू करें।|مسلسل 3 نقصان کے بعد بوٹ رک گیا۔ جاری رکھنے کے لیے دوبارہ شروع کریں۔|Bot pausado após 3 perdas seguidas. Inicie de novo para continuar.|Bot tạm dừng sau 3 lệnh lỗ liên tiếp. Bật lại để tiếp tục.|Bot dijeda setelah 3 kerugian berturut-turut. Mulai lagi untuk melanjutkan.|Бота зупинено після 3 збитків поспіль. Запустіть знову, щоб продовжити.|Бот остановлен после 3 убытков подряд. Запустите снова, чтобы продолжить.|Naka-pause ang bot matapos ang 3 sunod na talo. Simulan ulit para magpatuloy.|Bot en pausa tras 3 pérdidas seguidas. Inícialo de nuevo para continuar.|توقف البوت بعد 3 خسائر متتالية. شغّله مجددًا للمتابعة.|Bot art arda 3 zarardan sonra durdu. Devam etmek için yeniden başlat.
+b_wait|Waiting for a BUY or SELL signal…|BUY या SELL सिग्नल का इंतज़ार…|BUY یا SELL سگنل کا انتظار…|Aguardando sinal BUY ou SELL…|Đang chờ tín hiệu BUY hoặc SELL…|Menunggu sinyal BUY atau SELL…|Очікування сигналу BUY або SELL…|Ожидание сигнала BUY или SELL…|Naghihintay ng BUY o SELL na signal…|Esperando señal BUY o SELL…|بانتظار إشارة BUY أو SELL…|BUY veya SELL sinyali bekleniyor…
+b_sig|Signal now|अभी का सिग्नल|موجودہ سگنل|Sinal agora|Tín hiệu hiện tại|Sinyal sekarang|Поточний сигнал|Текущий сигнал|Signal ngayon|Señal ahora|الإشارة الآن|Şimdiki sinyal
+m_ai|C-H2 AI|C-H2 AI
+ai_live|LIVE market data|लाइव मार्केट डेटा
+ai_demo|DEMO: simulated candles, so accuracy here is not real|डेमो: नकली कैंडल, इसलिए यहाँ की एक्यूरेसी असली नहीं है
+ai_setup|Setup|सेटअप
+ai_risk|Risk per trade %|प्रति ट्रेड रिस्क %
+ai_min|Minimum C-H2 score|न्यूनतम C-H2 स्कोर
+ai_all|All coins|सभी कॉइन
+ai_an|Analyze now|अभी एनालाइज़ करें
+ai_busy|Analyzing…|एनालाइज़ हो रहा है…
+ai_score|C-H2 score|C-H2 स्कोर
+ai_ok|Qualified|योग्य
+ai_no|Not qualified|योग्य नहीं
+ai_wait|No trade now: the signal is WAIT.|अभी ट्रेड नहीं: सिग्नल WAIT है।
+ai_why|Why|कारण
+ai_warn|Cautions|सावधानी
+ai_take|Take this trade (practice)|यह ट्रेड लें (प्रैक्टिस)
+ai_takeany|Take anyway (practice)|फिर भी लें (प्रैक्टिस)
+ai_size|Suggested size|सुझाया साइज़
+ai_rr|Reward/risk|रिवॉर्ड/रिस्क
+ai_auto|C-H2 Auto|C-H2 ऑटो
+ai_autonote|Scans the market every minute. Opens a practice trade only when the C-H2 score and reward/risk pass, sizes it by your risk %, and uses the plan’s stop loss and target. Max 3 open trades, and it pauses after 3 losses in a row. Runs only while this page is open.|हर मिनट मार्केट स्कैन करता है। C-H2 स्कोर और रिवॉर्ड/रिस्क पास होने पर ही प्रैक्टिस ट्रेड खोलता है, आपके रिस्क % से साइज़ तय करता है, और प्लान का स्टॉप लॉस व टारगेट इस्तेमाल करता है। अधिकतम 3 खुले ट्रेड, और लगातार 3 नुकसान पर रुक जाता है। सिर्फ़ तब चलता है जब यह पेज खुला हो।
+ai_start|Start C-H2 Auto|C-H2 ऑटो शुरू करें
+ai_stop|Stop C-H2 Auto|C-H2 ऑटो रोकें
+ai_run|C-H2 Auto is running|C-H2 ऑटो चल रहा है
+ai_idle|C-H2 Auto is stopped|C-H2 ऑटो बंद है
+ai_acc|Accuracy test|एक्यूरेसी टेस्ट
+ai_accnote|Every qualified signal is logged and checked against later candles: target first means win, stop loss first means loss (if both fall in one candle it counts as a loss). A result means little before about 30 signals. Live and demo are counted separately.|हर योग्य सिग्नल लॉग होता है और बाद की कैंडल से जाँचा जाता है: पहले टारगेट मतलब जीत, पहले स्टॉप लॉस मतलब हार (एक ही कैंडल में दोनों हों तो हार गिनी जाती है)। करीब 30 सिग्नल से पहले नतीजे का ज़्यादा मतलब नहीं। लाइव और डेमो अलग गिने जाते हैं।
+ai_signals|Signals|सिग्नल
+ai_wins|Wins|जीत
+ai_losses|Losses|हार
+ai_open|Open|खुले
+ai_wr|Win rate|जीत दर
+ai_exp|Avg per signal (R)|प्रति सिग्नल औसत (R)
+ai_small|Too few signals to trust|सिग्नल बहुत कम, भरोसा न करें
+ai_bt|Backtest on recent candles|हाल की कैंडल पर बैकटेस्ट
+ai_btnote|Replays the app’s signals over the loaded candles (base timeframe only, no higher-timeframe check).|लोड की गई कैंडल पर ऐप के सिग्नल दोहराता है (सिर्फ़ बेस टाइमफ्रेम, ऊँचे टाइमफ्रेम की जाँच नहीं)।
+ai_clear|Clear signal log|सिग्नल लॉग साफ़ करें
+ai_ask|Ask C-H2|C-H2 से पूछें
+ai_ph|e.g. Should I trade BTC now?|जैसे: क्या अभी BTC में ट्रेड लूँ?
+ai_send|Ask|पूछें
+ai_na|AI chat is not available here.|AI चैट यहाँ उपलब्ध नहीं है।
+ai_err|Could not get an answer. Try again later.|जवाब नहीं मिला। बाद में फिर कोशिश करें।
+ai_disc|C-H2 is a rule-based helper that uses this app’s own analysis, plus an optional AI chat. It does not predict the market and is not financial advice. Practice with virtual money only.|C-H2 इसी ऐप के एनालिसिस पर चलने वाला नियम-आधारित सहायक है, साथ में वैकल्पिक AI चैट। यह मार्केट की भविष्यवाणी नहीं करता और वित्तीय सलाह नहीं है। सिर्फ़ वर्चुअल पैसे से प्रैक्टिस करें।
+ai_tf|Timeframes|टाइमफ्रेम
+ai_noplan|Could not load candles.|कैंडल लोड नहीं हो सकीं।
+ai_paused|Paused after 3 losses in a row. Start again to continue.|लगातार 3 नुकसान के बाद रुका। जारी रखने के लिए फिर शुरू करें।
+ai_scan|Last scan|आख़िरी स्कैन
+ai_log|Recent signals|हाल के सिग्नल
+ai_taken|Practice trade opened.|प्रैक्टिस ट्रेड खुल गया।
+ai_nobal|Not enough free balance or size too small.|फ्री बैलेंस काफ़ी नहीं या साइज़ बहुत छोटा।
+st_win|Win|जीत
+st_loss|Loss|हार
+st_open|Open|खुला
+st_exp|Expired|एक्सपायर`;
+const LANGS=['en','hi','ur','pt','vi','id','uk','ru','fil','es','ar','tr'];
+const T={};DATA.trim().split('\n').forEach(r=>{const p=r.split('|');T[p[0]]=p.slice(1)});T.m_auto=['Auto Demo Trader','ऑटो डेमो ट्रेडर'];
+const lg=()=>{const i=LANGS.indexOf(document.documentElement.lang||'en');return i<0?0:i};
+const t=k=>{const a=T[k];return a?(a[lg()]||a[0]):k};
+const mem={};
+const ls={get(k){try{const v=localStorage.getItem(k);return v==null?(mem[k]===undefined?null:mem[k]):v}catch(e){return mem[k]===undefined?null:mem[k]}},
+ set(k,v){mem[k]=v;try{localStorage.setItem(k,v)}catch(e){}},
+ del(k){delete mem[k];try{localStorage.removeItem(k)}catch(e){}}};
+const J=(k,d)=>{try{const v=ls.get(k);return v?JSON.parse(v):d}catch(e){return d}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=v=>(v<0?'-':'')+'$'+Math.abs(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const fp=v=>v>=100?v.toFixed(2):v>=1?v.toFixed(3):v.toFixed(5);
+const sgn=v=>v>=0?'kc-up':'kc-dn';
+const sess=()=>J('kc_sess',null);
+const accts=()=>J('kc_accts',[]);
+const me=()=>{const id=sess();return accts().find(a=>a.id===id)||null};
+const U=()=>(me()?me().id:'guest');
+const KP=()=>'kc_'+U()+'_prac',KJ=()=>'kc_'+U()+'_jr';
+const newP=()=>({bal:10000,start:10000,pos:[],hist:[]});
+const prac=()=>J(KP(),newP());
+const savePrac=p=>ls.set(KP(),JSON.stringify(p));
+const jr=()=>J(KJ(),[]);
+const saveJr=a=>ls.set(KJ(),JSON.stringify(a));
+const PX={},PXT={};
+async function refreshPx(s){if(s===curSym()||Date.now()-(PXT[s]||0)<20000||(LTK[s]&&Date.now()-LTK[s].t<15000))return;PXT[s]=Date.now();try{const c=await candles(s,tf);if(c&&c.length)PX[s]={p:c[c.length-1].c,t:Date.now()}}catch(e){}}
+function price(s){try{const k=LTK[s];if(k&&Date.now()-k.t<60000)return k.p;if(s===sym&&C&&C.length&&isLive())return C[C.length-1].c;const q=PX[s];if(q&&Date.now()-q.t<60000&&isLive())return q.p}catch(e){}return 0}
+const coins=()=>{try{return Object.keys(COINS)}catch(e){return ['BTC']}};
+const curSym=()=>{try{return sym}catch(e){return 'BTC'}};
+const pct=e=>e.dir*(e.exit-e.entry)/e.entry*100;
+const usd=e=>e.amt?pct(e)/100*e.amt:null;
+const dstr=x=>new Date(x).toLocaleDateString('en-GB',{day:'2-digit',month:'short'})+' '+new Date(x).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+const opts=sel=>coins().map(s=>'<option'+(s===sel?' selected':'')+'>'+s+'</option>').join('');
+const autoTag=b=>b?'<span class="kc-tag">'+(b===4?'AUTO':b>=2?'C-H2':t('b_auto'))+'</span>':'';
+const WHY=w=>w==='sl'?t('p_slhit'):w==='tp'?t('p_tphit'):awhy(w);
+
+const root=document.createElement('div');root.id='kcx';
+root.innerHTML='<div class="kc-bar"><h3 id="kct"></h3><button class="kc-b kc-o kc-sm" id="kc-studio-back" data-k="studio-home" style="display:none">← Trading Studio</button><button class="kc-x" data-k="close" aria-label="Close">\u2715</button></div><div class="kc-bd" id="kcb"></div>';
+document.body.appendChild(root);
+
+let view=null,timer=null,armed='',tab='up',aerr='',fv={n:'',c:''},dlm=null;
+const KEYS={studio:'m_prac',prac:'m_prac',ai:'m_ai',jr:'m_jr',acc:'m_acc',auto:'m_auto'};
+function rtl(){const l=document.documentElement.lang;root.dir=(l==='ar'||l==='ur')?'rtl':'ltr'}
+function open(v){view=v;armed='';aerr='';dlm=null;root.classList.add('open');document.body.style.overflow='hidden';render();root.scrollTop=0}
+function shut(){root.classList.remove('open');document.body.style.overflow='';view=null;clearInterval(timer);timer=null}
+function render(){
+  rtl();$('kct').textContent=view==='studio'?'Trading Studio':t(KEYS[view]||'m_prac');const studioBack=$('kc-studio-back');if(studioBack)studioBack.style.display=view==='studio'?'none':'inline-flex';
+  clearInterval(timer);timer=null;
+  const b=$('kcb');
+  if(view==='studio'){b.innerHTML=vStudio()}
+  else if(view==='prac'){b.innerHTML=vPrac();liveP();timer=setInterval(liveP,2000)}
+  else if(view==='jr'){b.innerHTML=vJr()}
+  else if(view==='ai'){b.innerHTML=vAI();aiInit()}
+  else if(view==='acc'){b.innerHTML=vAcc()}
+  else if(view==='auto'){b.innerHTML=vAuto();autoInit();timer=setInterval(autoUI,2000)}
+  menuLabel();
+}
+
+function vStudio(){return '<div class="kc-k"><div class="kc-h">K-CYPHER · Unified Trading Studio</div><div class="kc-note">One workspace for virtual practice, BOT AI simulation, analysis and learning history. All trading activity here is simulated; no exchange orders are sent.</div></div>'
++'<div class="kc-k"><div class="kc-h">K-PRIME Learning &amp; Simulation Tools</div><div class="kc-two"><button class="kc-b kc-w" data-k="studio-prac">Virtual Practice</button><button class="kc-b kc-w" data-k="studio-auto">BOT AI Simulation</button></div><div class="kc-two" style="margin-top:8px"><button class="kc-b kc-o" data-k="studio-ai">K-PRIME AI Analysis</button><button class="kc-b kc-o" data-k="studio-jr">Learning Journal &amp; History</button></div></div>'
++'<div class="kc-k"><div class="kc-h">Included capabilities</div><div class="kc-note">EMA 9/21 · RSI · MACD · VWAP · Market trend · Risk awareness · Virtual trade history · AI-assisted explanations</div></div>'
++'<div class="kc-note">AI analysis is informational and can be wrong. This workspace is for learning and virtual practice, not instructions to place real trades.</div>'}
+
+/* ---------- Practice ---------- */
+function vPrac(){return '<div class="kc-k"><div class="kc-h">'+t('p_virt')+'</div><div id="kp-sum"></div><button class="kc-b kc-o kc-sm" style="margin-top:10px" data-k="reset" id="kp-rs">'+(armed==='reset'?t('p_reset2'):t('p_reset'))+'</button></div>'
++'<div class="kc-k"><div class="kc-h">'+t('p_new')+'</div><label for="kp-s">'+t('p_coin')+'</label><select id="kp-s">'+opts(curSym())+'</select><div class="kc-px">'+t('p_now')+': <b id="kp-px"></b></div><label for="kp-a">'+t('p_amt')+'</label><input id="kp-a" type="number" inputmode="decimal" value="1000" min="1"><div class="kc-pair"><div><label for="kp-sl">'+t('p_sl')+'</label><input id="kp-sl" type="number" inputmode="decimal" min="0" max="99" step="any"></div><div><label for="kp-tp">'+t('p_tp')+'</label><input id="kp-tp" type="number" inputmode="decimal" min="0" max="99" step="any"></div></div><div class="kc-two"><button class="kc-b kc-g" data-k="buy">BUY</button><button class="kc-b kc-r" data-k="sell">SELL</button></div><div class="kc-msg" id="kp-m"></div></div>'
++vBot()
++'<div class="kc-k"><div class="kc-h">'+t('p_open')+'</div><div id="kp-pos"></div></div>'
++'<div class="kc-k"><div class="kc-h">'+t('p_hist')+'</div><div id="kp-his"></div></div>'
++'<div class="kc-k"><div class="kc-h">'+t('p_lb')+'</div><div id="kp-lb"></div><div class="kc-note">'+t('p_lbn')+'</div></div>'
++'<div class="kc-note">'+t('p_note')+'</div>'}
+function vBot(){
+  const b=prac().bot||{};
+  return '<div class="kc-k"><div class="kc-h">'+t('b_title')+'</div><div id="kb-st" style="font-weight:700"></div><label for="kb-s">'+t('p_coin')+'</label><select id="kb-s"'+(b.on?' disabled':'')+'>'+opts(b.s||curSym())+'</select><div class="kc-pair"><div><label for="kb-a">'+t('p_amt')+'</label><input id="kb-a" type="number" inputmode="decimal" min="1" value="'+(b.amt||500)+'"'+(b.on?' disabled':'')+'></div><div><label for="kb-c">'+t('b_conf')+'</label><input id="kb-c" type="number" inputmode="decimal" min="0" max="95" value="'+(b.conf==null?60:b.conf)+'"'+(b.on?' disabled':'')+'></div></div><button class="kc-b kc-w'+(b.on?' kc-r':' kc-g')+'" data-k="bot">'+(b.on?t('b_stop'):t('b_start'))+'</button><div class="kc-msg" id="kb-m"></div><div class="kc-h" style="margin-top:12px">'+t('b_log')+'</div><div id="kb-log"></div><div class="kc-note">'+t('b_note')+'</div></div>';
+}
+function botUI(){
+  const st=$('kb-st');if(!st)return;
+  const b=prac().bot||{};
+  let h=b.on?'<span class="kc-up">\u25cf '+t('b_run')+'</span>':'<span>'+t('b_idle')+'</span>';
+  if(b.on&&b.last)h+='<div class="kc-m" style="font-weight:500">'+t('b_sig')+': '+esc(b.s)+' <b>'+esc(b.last.sg)+'</b> '+b.last.conf+'%</div>';
+  else if(b.on)h+='<div class="kc-m" style="font-weight:500">'+t('b_wait')+'</div>';
+  if(b.paused)h+='<div class="kc-m kc-dn" style="font-weight:600">'+t('b_pause')+'</div>';
+  st.innerHTML=h;
+  $('kb-log').innerHTML=(b.log&&b.log.length)?b.log.slice(0,5).map(l=>'<div class="kc-row"><div>'+esc(l.txt)+'<div class="kc-m">'+dstr(l.t)+'</div></div></div>').join(''):'<div class="kc-note">'+t('b_nolog')+'</div>';
+}
+function equityOf(p){let o=0;p.pos.forEach(x=>{o+=x.amt+x.dir*(price(x.s)-x.entry)/x.entry*x.amt});return p.bal+o}
+function liveP(){
+  if(view!=='prac'||!$('kp-sum'))return;
+  const p=prac(),eq=equityOf(p),tot=eq-p.start,w=p.hist.filter(h=>h.pnl>0).length;
+  $('kp-sum').innerHTML='<div class="kc-st"><div><small>'+t('p_free')+'</small><b>'+money(p.bal)+'</b></div><div><small>'+t('p_eq')+'</small><b>'+money(eq)+'</b></div><div><small>'+t('p_tot')+'</small><b class="'+sgn(tot)+'">'+money(tot)+'</b></div><div><small>'+t('p_cw')+'</small><b>'+p.hist.length+' / '+(p.hist.length?Math.round(w/p.hist.length*100)+'%':'-')+'</b></div></div>';
+  const s=$('kp-s').value;refreshPx(s);$('kp-px').textContent=price(s)>0?'$'+fp(price(s)):'--';
+  $('kp-pos').innerHTML=p.pos.length?p.pos.map(x=>{const now=price(x.s),pnl=x.dir*(now-x.entry)/x.entry*x.amt,pc=x.dir*(now-x.entry)/x.entry*100;
+    return '<div class="kc-row"><div><b>'+esc(x.s)+'</b> '+(x.dir>0?'BUY':'SELL')+' '+money(x.amt)+autoTag(x.bot)+'<div class="kc-m">'+t('p_entry')+' $'+fp(x.entry)+' \u2192 $'+fp(now)+'</div>'+((x.sl||x.tp)?'<div class="kc-m">'+(x.sl?'SL $'+fp(x.sl):'')+(x.sl&&x.tp?' \u00b7 ':'')+(x.tp?'TP $'+fp(x.tp):'')+'</div>':'')+'<div class="kc-m '+sgn(pnl)+'"><b>'+money(pnl)+' ('+(pc>=0?'+':'')+pc.toFixed(2)+'%)</b></div></div><button class="kc-b kc-sm" data-k="cls" data-id="'+x.id+'">'+t('p_close')+'</button></div>'}).join(''):'<div class="kc-note">'+t('p_none')+'</div>';
+  $('kp-his').innerHTML=p.hist.length?p.hist.slice(0,8).map(h=>'<div class="kc-row"><div><b>'+esc(h.s)+'</b> '+(h.dir>0?'BUY':'SELL')+' '+money(h.amt)+autoTag(h.bot)+(h.why?'<span class="kc-tag">'+esc(WHY(h.why))+'</span>':'')+'<div class="kc-m">$'+fp(h.entry)+' \u2192 $'+fp(h.exit)+' \u00b7 '+dstr(h.t)+'</div></div><b class="'+sgn(h.pnl)+'">'+money(h.pnl)+'</b></div>').join(''):'<div class="kc-note">'+t('p_nohist')+'</div>';
+  lb();botUI();
+}
+function lb(){
+  const el=$('kp-lb');if(!el)return;
+  const list=accts().map(a=>({id:a.id,name:a.name}));list.push({id:'guest',name:t('p_guest')});
+  const rows=[];
+  list.forEach(u=>{const p=J('kc_'+u.id+'_prac',null);if(!p)return;const eq=equityOf(p);rows.push({id:u.id,name:u.name,pl:(eq-p.start)/p.start*100,n:p.hist.length})});
+  rows.sort((a,b)=>b.pl-a.pl);
+  el.innerHTML=rows.length?rows.map((r,i)=>'<div class="kc-lb"><b>'+(i+1)+'</b><div>'+esc(r.name)+(r.id===U()?'<span class="kc-tag">'+t('p_you')+'</span>':'')+'<div class="kc-m">'+r.n+' \u00d7</div></div><b class="'+sgn(r.pl)+'">'+(r.pl>=0?'+':'')+r.pl.toFixed(2)+'%</b></div>').join(''):'<div class="kc-note">\u2014</div>';
+}
+function trade(dir){
+  const p=prac(),a=parseFloat($('kp-a').value),m=$('kp-m');
+  const sl=parseFloat($('kp-sl').value),tp=parseFloat($('kp-tp').value);
+  if(!(a>0)){m.textContent=t('p_e1');return}
+  if(a>p.bal+1e-9){m.textContent=t('p_e2');return}
+  if(!isLive()||!(price($('kp-s').value)>0)){m.textContent=ta('nolive');return}
+  if(($('kp-sl').value!==''&&!(sl>0&&sl<100))||($('kp-tp').value!==''&&!(tp>0&&tp<100))){m.textContent=t('p_e3');return}
+  const s=$('kp-s').value,e=price(s),x={id:Date.now(),s,dir,amt:a,entry:e,t:Date.now()};
+  if(sl>0)x.sl=e*(1-dir*sl/100);
+  if(tp>0)x.tp=e*(1+dir*tp/100);
+  p.bal-=a;p.pos.push(x);savePrac(p);m.textContent='';$('kp-sl').value='';$('kp-tp').value='';liveP();
+}
+function closePos(id,exitPx,why){
+  const p=prac(),i=p.pos.findIndex(x=>String(x.id)===String(id));if(i<0)return;
+  const x=p.pos[i],ex=exitPx||price(x.s),pnl=x.dir*(ex-x.entry)/x.entry*x.amt;if(!(ex>0))return;
+  p.pos.splice(i,1);p.bal+=x.amt+pnl;
+  p.hist.unshift({s:x.s,dir:x.dir,amt:x.amt,entry:x.entry,exit:ex,pnl,why:why||'',bot:x.bot===4?4:(x.bot?1:0),t:Date.now()});p.hist=p.hist.slice(0,200);
+  if(x.bot===1&&p.bot){p.bot.losses=pnl<0?(p.bot.losses||0)+1:0;if(p.bot.losses>=3&&p.bot.on){p.bot.on=false;p.bot.paused=true}}
+  if(x.bot===2&&p.ai){p.ai.losses=pnl<0?(p.ai.losses||0)+1:0;if(p.ai.losses>=3&&p.ai.on){p.ai.on=false;p.ai.paused=true}}
+  if(x.bot===4&&p.auto)autoClosed(p,x,ex,pnl,why);
+  savePrac(p);
+  const j=jr();j.unshift({id:Date.now()+Math.random(),t:Date.now(),s:x.s,dir:x.dir,entry:x.entry,exit:ex,amt:x.amt,note:'',why:why||'',src:'practice',bot:x.bot?1:0});saveJr(j.slice(0,500));
+  liveP();
+}
+function chk(){
+  let p;try{p=prac()}catch(e){return}
+  if(!p.pos.length)return;
+  new Set(p.pos.map(x=>x.s)).forEach(refreshPx);
+  const hit=[];
+  p.pos.forEach(x=>{if(!x.sl&&!x.tp)return;const now=price(x.s);if(!(now>0))return;
+    if(x.dir>0){if(x.sl&&now<=x.sl)hit.push([x.id,x.sl,x.be?'tr':'sl']);else if(x.tp&&now>=x.tp)hit.push([x.id,x.tp,'tp'])}
+    else{if(x.sl&&now>=x.sl)hit.push([x.id,x.sl,x.be?'tr':'sl']);else if(x.tp&&now<=x.tp)hit.push([x.id,x.tp,'tp'])}});
+  hit.forEach(h=>closePos(h[0],h[1],h[2]));
+}
+setInterval(chk,2000);
+let botBusy=false;
+async function botTick(){
+  if(botBusy||!isLive())return;const b0=prac().bot;if(!b0||!b0.on)return;botBusy=true;
+  try{
+    const c=await candles(b0.s,tf);if(!c||c.length<30)return;
+    const a=analyse(c);PX[b0.s]={p:c[c.length-1].c,t:Date.now()};PXT[b0.s]=Date.now();
+    const q=prac(),b=q.bot;if(!b||!b.on)return;
+    b.last={sg:a.sg,conf:a.conf};
+    if(a.sg==='WAIT'||(b.done&&a.sg!==b.done))b.done=null;
+    const has=q.pos.some(x=>x.bot===1&&x.s===b.s);
+    if((a.sg==='BUY'||a.sg==='SELL')&&a.conf>=b.conf&&!has&&a.sg!==b.done&&b.amt<=q.bal+1e-9){
+      const dir=a.sg==='BUY'?1:-1,e=c[c.length-1].c,ok=dir>0?(a.sl<e&&a.t1>e):(a.sl>e&&a.t1<e);
+      if(ok){q.bal-=b.amt;q.pos.push({id:Date.now(),s:b.s,dir,amt:b.amt,entry:e,sl:a.sl,tp:a.t1,t:Date.now(),bot:1});
+        b.done=a.sg;b.log=b.log||[];b.log.unshift({t:Date.now(),txt:b.s+' '+a.sg+' '+money(b.amt)+' \u00b7 '+a.conf+'%'});b.log=b.log.slice(0,10)}
+    }
+    savePrac(q);if(view==='prac')liveP();
+  }catch(e){}finally{botBusy=false}
+}
+setInterval(botTick,15000);
+
+/* ---------- Auto Demo Trader (reads the app's cards) ---------- */
+const AT={
+en:{hint:'Practice only (virtual money). The bot reads the cards of this app, opens trades by itself and closes them by itself. Signals can be wrong and past results do not predict the future. Not financial advice.',
+demo:'Live prices are not reachable right now, so the bot is paused and no trade is opened or closed on old prices. It continues by itself when live data is back.',nolive:'Live price is not available, so trading is paused.',
+run:'Auto trading is running',idle:'Auto trading is stopped',scan:'Last scan',
+pl:'Session P/L',eq:'Equity',tr:'Trades opened / closed',wr:'Win rate',
+set:'Settings',coin:'Coin',all:'All coins',tf:'Entry timeframe',risk:'Risk per trade (% of equity)',agree:'Min. cards that must agree',ag:'Max cards allowed against',score:'Min. score (0-95)',mopen:'Max open trades',loss:'Stop the bot if loss reaches (%)',tgt:'Stop the bot at profit (%, 0 = off)',maxn:'Max trades (0 = no limit)',hrs:'Run for hours (0 = no limit)',flat:'Close open trades when the bot stops',
+cards:'Cards the bot reads',fixed:'Master Analysis and Trend & Confidence are always used.',
+start:'Start auto trading',stop:'Stop now',few:'Pick at least one more card.',
+how:'How it decides',
+h1:'It reads the cards of the app for each coin: Master Analysis, Trend & Confidence, Scalping, Smart Money, Liquidity, Multi-timeframe, Confidence Boosters, Candle Pattern, RSI/MACD and Support/Resistance.',
+h2:'It opens a trade only if Master Analysis and the Trend card agree, enough cards agree, not more than 2 cards are against, the score is high enough and reward/risk is at least 1.2.',
+h3:'Stop Loss and Target come from the signal. At 60% of the way to the target the stop moves to breakeven, and at 85% it locks some profit.',
+h4:'It closes a trade by Stop Loss, Target, trailing stop, after 30 candles (time exit) or if the signal flips.',
+h5:'It stops itself when the loss limit or profit target is reached, max trades are done, the run time ends, or 3 losses come in a row.',
+pos:'Open auto trades',none:'No open auto trades.',his:'Closed auto trades',nohis:'No closed auto trades yet.',
+dec:'Latest decision',evs:'Coins checked',nolog:'No activity yet.',log:'Activity log',noev:'Waiting for the first scan...',
+close:'Close',
+w_sl:'Stop Loss hit',w_tp:'Target hit',w_tr:'Trailing stop',w_time:'Time exit',w_flip:'Signal flipped',w_sess:'Bot stopped',w_man:'Closed manually',
+stop_loss:'Stopped: loss limit reached',stop_target:'Stopped: profit target reached',stop_max:'Stopped: max trades done',stop_time:'Stopped: run time is over',stop_streak:'Stopped: 3 losses in a row',stop_manual:'Stopped by you',
+s_wait:'Master Analysis says WAIT',s_main:'Trend card signal does not match Master Analysis',s_agree:'Only {a} of {n} cards agree',s_against:'{a} cards are against the trade',s_score:'Score {a} is below the minimum',s_rr:'Reward/risk is too low',s_size:'Trade size is too small or balance is low',s_lv:'Stop Loss / Target levels are not valid',
+a_open:'Opened',a_hold:'In trade',a_skip:'Skipped',a_cool:'Cooling down',
+c_master:'Master Analysis',c_scalp:'Scalping',c_smc:'Smart Money',c_liq:'Liquidity',c_mtf:'Multi-timeframe',c_boost:'Confidence Boosters',c_pat:'Candle Pattern',c_mom:'RSI / MACD',c_sr:'Support / Resistance',c_trend:'Trend & Confidence'},
+hi:{hint:'सिर्फ़ प्रैक्टिस (वर्चुअल पैसा)। बॉट इस ऐप के कार्ड पढ़कर खुद ट्रेड खोलता है और खुद बंद करता है। सिग्नल गलत हो सकते हैं और पुराने नतीजे आगे की गारंटी नहीं हैं। यह वित्तीय सलाह नहीं है।',
+demo:'अभी लाइव प्राइस नहीं मिल रहे, इसलिए बॉट रुका है और पुराने प्राइस पर कोई ट्रेड नहीं खुलता या बंद होता। लाइव डेटा लौटते ही यह खुद चल पड़ेगा।',nolive:'लाइव प्राइस उपलब्ध नहीं है, इसलिए ट्रेडिंग रुकी है।',
+run:'ऑटो ट्रेडिंग चल रही है',idle:'ऑटो ट्रेडिंग बंद है',scan:'आख़िरी स्कैन',
+pl:'सेशन का P/L',eq:'इक्विटी',tr:'ट्रेड खुले / बंद',wr:'जीत दर',
+set:'सेटिंग्स',coin:'कॉइन',all:'सभी कॉइन',tf:'एंट्री टाइमफ्रेम',risk:'हर ट्रेड में रिस्क (इक्विटी का %)',agree:'कम से कम कितने कार्ड सहमत हों',ag:'अधिकतम कितने कार्ड खिलाफ़ चलेंगे',score:'न्यूनतम स्कोर (0-95)',mopen:'अधिकतम खुले ट्रेड',loss:'नुकसान इतने % होने पर बॉट रोकें',tgt:'मुनाफ़ा इतने % होने पर रोकें (0 = बंद)',maxn:'अधिकतम ट्रेड (0 = कोई सीमा नहीं)',hrs:'कितने घंटे चलाएँ (0 = कोई सीमा नहीं)',flat:'बॉट रुकने पर खुले ट्रेड बंद करें',
+cards:'बॉट कौन से कार्ड पढ़े',fixed:'मास्टर एनालिसिस और ट्रेंड व कॉन्फिडेंस हमेशा इस्तेमाल होते हैं।',
+start:'ऑटो ट्रेडिंग शुरू करें',stop:'अभी रोकें',few:'कम से कम एक और कार्ड चुनें।',
+how:'यह कैसे फैसला करता है',
+h1:'हर कॉइन के लिए यह ऐप के कार्ड पढ़ता है: मास्टर एनालिसिस, ट्रेंड व कॉन्फिडेंस, स्कैल्पिंग, स्मार्ट मनी, लिक्विडिटी, मल्टी-टाइमफ्रेम, कॉन्फिडेंस बूस्टर, कैंडल पैटर्न, RSI/MACD और सपोर्ट/रेज़िस्टेंस।',
+h2:'ट्रेड तभी खुलता है जब मास्टर एनालिसिस और ट्रेंड कार्ड सहमत हों, काफ़ी कार्ड सहमत हों, 2 से ज़्यादा कार्ड खिलाफ़ न हों, स्कोर काफ़ी हो और रिवॉर्ड/रिस्क कम से कम 1.2 हो।',
+h3:'स्टॉप लॉस और टारगेट सिग्नल से आते हैं। टारगेट के 60% रास्ते पर स्टॉप ब्रेकईवन पर आ जाता है और 85% पर कुछ मुनाफ़ा लॉक हो जाता है।',
+h4:'ट्रेड स्टॉप लॉस, टारगेट, ट्रेलिंग स्टॉप, 30 कैंडल बाद (टाइम एग्ज़िट) या सिग्नल पलटने पर बंद होता है।',
+h5:'नुकसान की सीमा या मुनाफ़े का लक्ष्य पूरा होने, अधिकतम ट्रेड होने, समय ख़त्म होने या लगातार 3 नुकसान होने पर यह खुद रुक जाता है।',
+pos:'खुले ऑटो ट्रेड',none:'कोई खुला ऑटो ट्रेड नहीं।',his:'बंद ऑटो ट्रेड',nohis:'अभी कोई बंद ऑटो ट्रेड नहीं।',
+dec:'ताज़ा फैसला',evs:'जाँचे गए कॉइन',nolog:'अभी कोई गतिविधि नहीं।',log:'गतिविधि लॉग',noev:'पहले स्कैन का इंतज़ार...',
+close:'बंद करें',
+w_sl:'स्टॉप लॉस लगा',w_tp:'टारगेट पूरा',w_tr:'ट्रेलिंग स्टॉप',w_time:'टाइम एग्ज़िट',w_flip:'सिग्नल पलटा',w_sess:'बॉट रुका',w_man:'हाथ से बंद',
+stop_loss:'रुका: नुकसान की सीमा पूरी',stop_target:'रुका: मुनाफ़े का लक्ष्य पूरा',stop_max:'रुका: अधिकतम ट्रेड पूरे',stop_time:'रुका: चलने का समय ख़त्म',stop_streak:'रुका: लगातार 3 नुकसान',stop_manual:'आपने रोका',
+s_wait:'मास्टर एनालिसिस कहता है WAIT',s_main:'ट्रेंड कार्ड का सिग्नल मास्टर एनालिसिस से नहीं मिलता',s_agree:'{n} में से सिर्फ़ {a} कार्ड सहमत',s_against:'{a} कार्ड इस ट्रेड के खिलाफ़ हैं',s_score:'स्कोर {a} न्यूनतम से कम है',s_rr:'रिवॉर्ड/रिस्क बहुत कम है',s_size:'ट्रेड साइज़ छोटा है या बैलेंस कम है',s_lv:'स्टॉप लॉस / टारगेट सही नहीं हैं',
+a_open:'ट्रेड खुला',a_hold:'ट्रेड में',a_skip:'छोड़ा',a_cool:'ठहराव',
+c_master:'मास्टर एनालिसिस',c_scalp:'स्कैल्पिंग',c_smc:'स्मार्ट मनी',c_liq:'लिक्विडिटी',c_mtf:'मल्टी-टाइमफ्रेम',c_boost:'कॉन्फिडेंस बूस्टर',c_pat:'कैंडल पैटर्न',c_mom:'RSI / MACD',c_sr:'सपोर्ट / रेज़िस्टेंस',c_trend:'ट्रेंड व कॉन्फिडेंस'}};
+const ta=k=>{const l=document.documentElement.lang;return((AT[l]||AT.en)[k])||AT.en[k]||k};
+const AFIX=[['master','c_master','#7C3AED'],['trend','c_trend','#0891B2']];
+const AOPT=[['scalp','c_scalp','#E11D48'],['smc','c_smc','#9333EA'],['liq','c_liq','#0284C7'],['mtf','c_mtf','#0D9488'],['boost','c_boost','#65A30D'],['pat','c_pat','#DB2777'],['mom','c_mom','#EA580C'],['sr','c_sr','#4F46E5']];
+const ACOL={};AFIX.concat(AOPT).forEach(z=>ACOL[z[0]]=z[2]);
+const ACLAB=k=>ta('c_'+k);
+const awhy=w=>w&&AT.en['w_'+w]?ta('w_'+w):'';
+const aclamp=(v,a,b,d)=>isFinite(v)?Math.min(b,Math.max(a,v)):d;
+const ACC={},BTK={};
+async function cget(s,f){const k=s+f,h=ACC[k];if(h&&Date.now()-h.t<30000&&Date.now()-(cacheAt[k]||0)<=45000)return h.c;const c=await candles(s,f);if(c&&c.length&&Date.now()-(cacheAt[k]||0)<=45000)ACC[k]={t:Date.now(),c};return c}
+const aDef=()=>({s:'ALL',tf:'15m',risk:1,minAgree:6,minScore:60,maxOpen:3,lossLimit:5,target:0,maxTrades:20,hours:0,flat:true,maxAgainst:2,cards:AOPT.map(z=>z[0])});
+
+async function evalCoin(s,cfg){
+  const f=cfg.tf||'15m',tfs=[...new Set([f,'5m','15m','1h','4h'])],D={};
+  for(const x of tfs){const c=await cget(s,x);if(!c||c.length<45)return{err:1};D[x]=c}
+  const c=D[f],A=analyse(c),p=A.p,I=A.I;PX[s]={p,t:Date.now()};PXT[s]=Date.now();
+  const T4=['5m','15m','1h','4h'].map(x=>analyse(D[x]).tr),tb=T4.filter(v=>v>0).length,tr=T4.filter(v=>v<0).length;
+  const S=smc(c),O=obk(c),F=fake(c),vb=vp(c);
+  let ms=I.mh>0?1:-1;if((ms>0&&I.rs>70)||(ms<0&&I.rs<30))ms=0;
+  const ob=O.bu&&p<=O.bu.hi*1.003&&p>=O.bu.lo*.997?1:O.be&&p>=O.be.lo*.997&&p<=O.be.hi*1.003?-1:0,ps=Math.sign(A.P.reduce((z,x)=>z+x[1],0));
+  const R=[A.tr,ms,tb>=3?1:tr>=3?-1:0,S.b,A.S.b,ob,vb>55?1:vb<45?-1:0,ps,F?F.b:0],sc=R.reduce((z,v)=>z+v,0);
+  let vd=sc>=5?2:sc>=2?1:sc<=-5?-2:sc<=-2?-1:0;if(F&&((sc>0&&F.b<0)||(sc<0&&F.b>0))&&vd!==0)vd=0;
+  const md=Math.sign(vd),magree=R.filter(v=>v*md>0).length,sd=A.sg==='BUY'?1:A.sg==='SELL'?-1:0;
+  /* boosters */
+  const bk=s+f+(c[c.length-2]?c[c.length-2].c:0);if(!(bk in BTK)){BTK[bk]=bt(c);const ks=Object.keys(BTK);if(ks.length>60)delete BTK[ks[0]]}
+  const B=BTK[bk],V=vol(c);let bp=0,bf=0;
+  if(md){const add=v=>{const z=v*md;if(z>0)bp++;else if(z<0)bf++};
+    if(B&&B.n>0){const wr=B.w/B.n*100;add(wr>=55?1:wr<45?-1:0)}
+    if(V){if(V.r>1.3)add(V.up?1:-1);else if(V.r<.8)bf++}
+    const ag=T4.filter(v=>v===md).length;if(ag>=3)bp++;else if(ag<=1)bf++;
+    try{if(FG)add(FG.v<=25?1:FG.v>=75?-1:0)}catch(e){}}
+  const adj=aclamp(A.conf+(bp-bf)*3,20,95,60);let cf=adj;if(B&&B.n>=3)cf=Math.round(.6*adj+.4*B.w/B.n*100);cf=aclamp(cf,20,95,60);
+  const SC=scalp(c),Q=liq(c),qa=Q.bs[0],qb=Q.ss[0],da=qa?qa.v/p-1:9,db=qb?1-qb.v/p:9,lq=(!qa&&!qb)?0:da<db?1:-1;
+  const at=atr(c),res=A.L.r[0],sup=A.L.s[0];let sr=0,srt='Mid-range';
+  if(sup&&sup<p&&(p-sup)<=.8*at){sr=1;srt='Near support $'+fp(sup)}else if(res&&res>p&&(res-p)<=.8*at){sr=-1;srt='Near resistance $'+fp(res)}
+  const V0={master:md,trend:sd,scalp:SC?SC.d:0,smc:Math.sign(S.b+ob+A.S.b),liq:lq,mtf:tb>=3?1:tr>=3?-1:0,boost:md?(bp-bf>=1?md:bp-bf<=-1?-md:0):0,pat:ps,mom:ms,sr};
+  const TX={master:(Math.abs(vd)>1?'STRONG ':'')+(md>0?'BUY':md<0?'SELL':'WAIT')+' \u00b7 '+magree+'/'+R.length,trend:A.sg+' \u00b7 '+A.conf+'%',scalp:SC?SC.sg+' (BUY '+SC.sb+' / SELL '+SC.ss+')':'-',smc:(S.ev||S.st)+(ob?' \u00b7 order block':''),liq:!qa&&!qb?'No pool found':da<db?'Buy-side pool above is closer':'Sell-side pool below is closer',mtf:tb+' bullish / '+tr+' bearish (5M-4H)',boost:md?('pass '+bp+', fail '+bf):'-',pat:A.P.length?A.P.map(x=>x[0]).join(', '):'None',mom:'RSI '+I.rs.toFixed(0)+', MACD '+(I.mh>0?'up':'down'),sr:srt};
+  const use=AFIX.map(z=>z[0]).concat((cfg.cards&&cfg.cards.length?cfg.cards:AOPT.map(z=>z[0])).filter(k=>AOPT.some(z=>z[0]===k)));
+  const votes=use.map(k=>({k,v:V0[k]||0,tx:TX[k]})),n=votes.length,agree=votes.filter(z=>z.v*md>0).length,against=votes.filter(z=>z.v*md<0).length;
+  const score=md?Math.round((cf+agree/n*100)/2):0;
+  const ev={s,p,dir:md,agree,against,n,score,cf,ok:false,skip:'',votes,rr:0,warn:[]};
+  if(!md)ev.skip=ta('s_wait');
+  else if(sd!==md)ev.skip=ta('s_main');
+  else{const lv=sltp(A,c,md);ev.sl=lv.sl;ev.t1=lv.t1;ev.rr=lv.rr;ev.warn=lv.warn;
+    if(!(md>0?lv.sl<p&&lv.t1>p:lv.sl>p&&lv.t1<p))ev.skip=ta('s_lv');
+    else if(agree<cfg.minAgree)ev.skip=ta('s_agree').replace('{a}',agree).replace('{n}',n);
+    else if(against>(cfg.maxAgainst==null?2:cfg.maxAgainst))ev.skip=ta('s_against').replace('{a}',against);
+    else if(score<cfg.minScore)ev.skip=ta('s_score').replace('{a}',score);
+    else if(lv.rr<1.2)ev.skip=ta('s_rr');
+    else ev.ok=true}
+  return ev}
+
+function alog(a,txt){a.log=a.log||[];a.log.unshift({t:Date.now(),txt});a.log=a.log.slice(0,25)}
+function autoClosed(p,x,ex,pnl,why){const a=p.auto;if(!a)return;
+  a.pnl=(a.pnl||0)+pnl;a.closed=(a.closed||0)+1;if(pnl>0)a.wins=(a.wins||0)+1;a.streak=pnl<0?(a.streak||0)+1:0;
+  a.cool=a.cool||{};a.cool[x.s]=Date.now()+(pnl<0?30:10)*60000;
+  alog(a,'CLOSE '+x.s+' '+(x.dir>0?'BUY':'SELL')+' '+money(pnl)+' \u00b7 '+(awhy(why)||ta('w_man')))}
+function stopAuto(reason){
+  const p=prac(),a=p.auto;if(!a||!a.on)return;
+  a.on=false;a.stop=reason;alog(a,ta('stop_'+reason));savePrac(p);
+  if(a.flat)p.pos.filter(x=>x.bot===4).forEach(x=>closePos(x.id,0,'sess'));
+  if(view==='auto')render()}
+function checkStop(){
+  const p=prac(),a=p.auto;if(!a||!a.on)return;
+  const eq=equityOf(p),pl=a.startEq?(eq-a.startEq)/a.startEq*100:0,open=p.pos.some(x=>x.bot===4);
+  if(a.lossLimit>0&&pl<=-a.lossLimit)stopAuto('loss');
+  else if(a.target>0&&pl>=a.target)stopAuto('target');
+  else if((a.streak||0)>=3)stopAuto('streak');
+  else if(a.hours>0&&Date.now()-a.startT>=a.hours*36e5)stopAuto('time');
+  else if(a.maxTrades>0&&(a.opened||0)>=a.maxTrades&&!open)stopAuto('max')}
+function autoManage(){
+  let p;try{p=prac()}catch(e){return}
+  let ch=false;const tid=[];
+  p.pos.forEach(x=>{if(x.bot!==4||!x.tp||!x.sl)return;
+    const now=price(x.s),d=x.dir,full=Math.abs(x.tp-x.entry);if(!(full>0)||!(now>0))return;
+    const prog=d*(now-x.entry)/full;
+    if(prog>=.85&&!x.lk){const ns=x.entry+d*.45*full;if(d>0?ns>x.sl:ns<x.sl){x.sl=ns;x.lk=1;x.be=1;ch=true;if(p.auto)alog(p.auto,x.s+': profit locked, stop moved to $'+fp(ns))}}
+    else if(prog>=.6&&!x.be){const ns=x.entry+d*.03*full;if(d>0?ns>x.sl:ns<x.sl){x.sl=ns;x.be=1;ch=true;if(p.auto)alog(p.auto,x.s+': stop moved to breakeven')}}
+    if(x.hold&&Date.now()-x.t>x.hold)tid.push(x.id)});
+  if(ch)savePrac(p);
+  tid.forEach(id=>closePos(id,0,'time'));
+  if(p.auto&&p.auto.on)checkStop();
+  if(view==='auto')autoUI()}
+setInterval(autoManage,5000);
+let aBusy=false;
+async function autoScan(){
+  if(aBusy||!isLive())return;const a0=prac().auto;if(!a0||!a0.on)return;aBusy=true;
+  try{
+    const list=a0.s==='ALL'?coins():[a0.s];
+    for(const s of list){
+      const cur=prac().auto;if(!cur||!cur.on)break;
+      const ev=await evalCoin(s,cur);if(ev.err)continue;
+      const q=prac(),a=q.auto;if(!a||!a.on)break;
+      a.ev=a.ev||{};
+      const pos=q.pos.find(x=>x.bot===4&&x.s===s);
+      let act='skip';
+      if(pos){act='hold';
+        if(ev.dir&&ev.dir!==pos.dir&&ev.agree>=a.minAgree&&ev.score>=a.minScore){a.ev[s]={t:Date.now(),dir:ev.dir,agree:ev.agree,n:ev.n,score:ev.score,act:'skip',skip:'',votes:ev.votes};savePrac(q);closePos(pos.id,0,'flip');continue}}
+      else{
+        const cnt=q.pos.filter(x=>x.bot===4).length,cool=(a.cool&&a.cool[s]||0)>Date.now(),maxed=a.maxTrades>0&&(a.opened||0)>=a.maxTrades;
+        if(cool&&ev.ok)act='cool';
+        else if(ev.ok&&cnt<a.maxOpen&&!maxed){
+          const amt=sizeFor({p:ev.p,sl:ev.sl},a.risk,q);
+          if(amt>0&&amt<=q.bal+1e-9){
+            q.bal-=amt;q.pos.push({id:Date.now()+Math.random(),s,dir:ev.dir,amt,entry:ev.p,sl:ev.sl,tp:ev.t1,t:Date.now(),bot:4,hold:(MS[a.tf]||9e5)*30,sc:ev.score,ag:ev.agree+'/'+ev.n});
+            a.opened=(a.opened||0)+1;act='open';
+            alog(a,'OPEN '+s+' '+(ev.dir>0?'BUY':'SELL')+' '+money(amt)+' \u00b7 '+ev.agree+'/'+ev.n+' cards \u00b7 score '+ev.score+' \u00b7 SL $'+fp(ev.sl)+' \u00b7 TP $'+fp(ev.t1))}
+          else ev.skip=ta('s_size')}}
+      a.ev[s]={t:Date.now(),dir:ev.dir,agree:ev.agree,n:ev.n,score:ev.score,act,skip:ev.skip,votes:ev.votes,rr:ev.rr};
+      savePrac(q)}
+    const f=prac(),fa=f.auto;if(fa&&fa.on){fa.scan=Date.now();savePrac(f)}
+  }catch(e){}finally{aBusy=false;if(view==='auto')autoUI()}}
+setInterval(autoScan,30000);
+
+/* UI */
+let adet='';
+function selOpts(arr,v){return arr.map(x=>'<option value="'+x[0]+'"'+(x[0]===v?' selected':'')+'>'+esc(x[1])+'</option>').join('')}
+function vAuto(){
+  const p=prac(),a=Object.assign(aDef(),p.auto||{}),dis=a.on?' disabled':'';
+  const num=(id,lab,v,mn,mx,st)=>'<div><label for="'+id+'">'+lab+'</label><input id="'+id+'" type="number" inputmode="decimal" min="'+mn+'" max="'+mx+'" step="'+(st||'any')+'" value="'+v+'"'+dis+'></div>';
+  const chips=AFIX.map(z=>'<span class="kc-chip on" style="--cc:'+z[2]+';opacity:.75">'+esc(ACLAB(z[0]))+'</span>').join('')
+    +AOPT.map(z=>'<button type="button" class="kc-chip'+(a.cards.includes(z[0])?' on':'')+'" style="--cc:'+z[2]+'" data-k="auto-card" data-id="'+z[0]+'"'+dis+'>'+esc(ACLAB(z[0]))+'</button>').join('');
+  return '<div class="kc-k"><div class="kc-badge '+(isLive()?'kc-bl':'kc-bd2')+'" id="au-mode"></div><div class="kc-note" style="padding:6px 0 0">'+esc(ta('hint'))+'</div><div class="kc-msg" id="au-warn"></div></div>'
+  +'<div class="kc-k"><div id="au-st" style="font-weight:700"></div><div id="au-sum"></div><button class="kc-b kc-w" data-k="auto-'+(a.on?'stop':'start')+'" id="au-btn">'+esc(a.on?ta('stop'):ta('start'))+'</button><div class="kc-msg" id="au-m"></div></div>'
+  +'<div class="kc-k" id="kau"><div class="kc-h">'+ta('set')+'</div>'
+  +'<label for="au-s">'+ta('coin')+'</label><select id="au-s"'+dis+'><option value="ALL"'+(a.s==='ALL'?' selected':'')+'>'+esc(ta('all'))+'</option>'+opts(a.s!=='ALL'?a.s:'')+'</select>'
+  +'<label for="au-tf">'+ta('tf')+'</label><select id="au-tf"'+dis+'>'+['5m','15m','1h'].map(x=>'<option'+(x===a.tf?' selected':'')+'>'+x+'</option>').join('')+'</select>'
+  +'<div class="kc-pair">'+num('au-r',ta('risk'),a.risk,.1,5)+num('au-g',ta('agree'),a.minAgree,2,10,1)+'</div>'
+  +'<div class="kc-pair">'+num('au-a',ta('ag'),a.maxAgainst,0,6,1)+num('au-m2',ta('score'),a.minScore,40,95,1)+'</div>'
+  +'<div class="kc-pair">'+num('au-o',ta('mopen'),a.maxOpen,1,5,1)+num('au-n',ta('maxn'),a.maxTrades,0,200,1)+'</div>'
+  +'<div class="kc-pair">'+num('au-l',ta('loss'),a.lossLimit,0,50)+num('au-p',ta('tgt'),a.target,0,200)+'</div>'
+  +'<div class="kc-pair">'+num('au-h',ta('hrs'),a.hours,0,168)+'<div></div></div>'
+  +'<label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input id="au-f" type="checkbox"'+(a.flat?' checked':'')+dis+' style="width:auto"> '+esc(ta('flat'))+'</label>'
+  +'<div class="kc-h" style="margin-top:14px">'+ta('cards')+'</div><div class="kc-chips">'+chips+'</div><div class="kc-note">'+esc(ta('fixed'))+'</div></div>'
+  +'<div class="kc-k"><div class="kc-h">'+ta('pos')+'</div><div id="au-pos"></div></div>'
+  +'<div class="kc-k"><div class="kc-h">'+ta('dec')+'</div><div id="au-det"></div><div class="kc-h" style="margin-top:12px">'+ta('evs')+'</div><div id="au-ev"></div></div>'
+  +'<div class="kc-k"><div class="kc-h">'+ta('log')+'</div><div id="au-log"></div><div class="kc-h" style="margin-top:12px">'+ta('his')+'</div><div id="au-his"></div></div>'
+  +'<div class="kc-k"><div class="kc-h">'+ta('how')+'</div>'+['h1','h2','h3','h4','h5'].map(k=>'<div class="kc-m" style="opacity:1;margin:6px 0">\u2022 '+esc(ta(k))+'</div>').join('')+'</div>'}
+function autoInit(){autoUI()}
+function autoUI(){
+  if(view!=='auto'||!$('au-st'))return;
+  const p=prac(),a=p.auto||{},eq=equityOf(p),live=isLive();
+  const m=$('au-mode');m.textContent=live?'LIVE':'OFFLINE';m.className='kc-badge '+(live?'kc-bl':'kc-bd2');
+  $('au-warn').textContent=live?'':ta('demo');
+  let h=a.on?'<span class="kc-up">\u25cf '+esc(ta('run'))+'</span>':'<span>'+esc(ta('idle'))+'</span>';
+  if(!a.on&&a.stop)h+='<div class="kc-m kc-dn" style="font-weight:600">'+esc(ta('stop_'+a.stop))+'</div>';
+  if(a.on&&a.scan)h+='<div class="kc-m" style="font-weight:500">'+esc(ta('scan'))+': '+dstr(a.scan)+'</div>';
+  $('au-st').innerHTML=h;
+  const pl=a.startEq?eq-a.startEq:0,plp=a.startEq?pl/a.startEq*100:0,cl2=a.closed||0;
+  $('au-sum').innerHTML='<div class="kc-st"><div><small>'+ta('pl')+'</small><b class="'+sgn(pl)+'">'+money(pl)+' ('+(plp>=0?'+':'')+plp.toFixed(2)+'%)</b></div><div><small>'+ta('eq')+'</small><b>'+money(eq)+'</b></div><div><small>'+ta('tr')+'</small><b>'+(a.opened||0)+' / '+cl2+'</b></div><div><small>'+ta('wr')+'</small><b>'+(cl2?Math.round((a.wins||0)/cl2*100)+'%':'-')+'</b></div></div>';
+  const ps=p.pos.filter(x=>x.bot===4);
+  $('au-pos').innerHTML=ps.length?ps.map(x=>{const now=price(x.s),pnl=x.dir*(now-x.entry)/x.entry*x.amt,pc=x.dir*(now-x.entry)/x.entry*100;
+    return '<div class="kc-row"><div><b>'+esc(x.s)+'</b> '+(x.dir>0?'BUY':'SELL')+' '+money(x.amt)+autoTag(4)+(x.ag?'<span class="kc-tag">'+esc(x.ag)+'</span>':'')+'<div class="kc-m">'+t('p_entry')+' $'+fp(x.entry)+' \u2192 $'+fp(now)+'</div><div class="kc-m">SL $'+fp(x.sl)+(x.be?' \u2713':'')+' \u00b7 TP $'+fp(x.tp)+'</div><div class="kc-m '+sgn(pnl)+'"><b>'+money(pnl)+' ('+(pc>=0?'+':'')+pc.toFixed(2)+'%)</b></div></div><button class="kc-b kc-sm" data-k="cls" data-id="'+x.id+'">'+esc(ta('close'))+'</button></div>'}).join(''):'<div class="kc-note">'+esc(ta('none'))+'</div>';
+  const ev=a.ev||{},keys=Object.keys(ev);
+  if(!keys.length){$('au-ev').innerHTML='<div class="kc-note">'+esc(ta('noev'))+'</div>';$('au-det').innerHTML='<div class="kc-note">'+esc(ta('noev'))+'</div>'}
+  else{
+    const best=ev[adet]?adet:keys.slice().sort((x,y)=>(ev[y].score||0)-(ev[x].score||0))[0],e=ev[best];
+    $('au-ev').innerHTML=keys.map(s=>{const z=ev[s];return '<div class="kc-row" data-k="auto-det" data-id="'+s+'" style="cursor:pointer"><div><b>'+esc(s)+'</b> '+(z.dir>0?'BUY':z.dir<0?'SELL':'WAIT')+'<span class="kc-tag">'+z.agree+'/'+z.n+'</span><span class="kc-tag '+(z.act==='open'||z.act==='hold'?'kc-tg':'')+'">'+esc(ta('a_'+z.act))+'</span>'+(z.skip?'<div class="kc-m">'+esc(z.skip)+'</div>':'')+'</div><b>'+z.score+'</b></div>'}).join('');
+    $('au-det').innerHTML='<div class="kc-row" style="border-top:0"><div><b>'+esc(best)+'</b> '+(e.dir>0?'BUY':e.dir<0?'SELL':'WAIT')+'<div class="kc-m">'+e.agree+'/'+e.n+' \u00b7 score '+e.score+(e.skip?' \u00b7 '+esc(e.skip):'')+'</div></div></div>'
+      +(e.votes||[]).map(v=>'<div class="kc-row"><div><b class="'+(v.v>0?(e.dir>0?'kc-up':'kc-dn'):v.v<0?(e.dir>0?'kc-dn':'kc-up'):'')+'" style="color:'+(v.v*e.dir>0?'#059669':v.v*e.dir<0?'#DC2626':'#94A3B8')+'">'+(v.v*e.dir>0?'\u2713':v.v*e.dir<0?'\u2717':'\u2013')+'</b> <span style="color:'+ACOL[v.k]+';font-weight:700">'+esc(ACLAB(v.k))+'</span><div class="kc-m">'+esc(v.tx)+'</div></div></div>').join('')}
+  $('au-log').innerHTML=(a.log&&a.log.length)?a.log.slice(0,10).map(l=>'<div class="kc-row"><div>'+esc(l.txt)+'<div class="kc-m">'+dstr(l.t)+'</div></div></div>').join(''):'<div class="kc-note">'+esc(ta('nolog'))+'</div>';
+  const hs=p.hist.filter(h=>h.bot===4).slice(0,8);
+  $('au-his').innerHTML=hs.length?hs.map(h=>'<div class="kc-row"><div><b>'+esc(h.s)+'</b> '+(h.dir>0?'BUY':'SELL')+' '+money(h.amt)+(h.why?'<span class="kc-tag">'+esc(awhy(h.why))+'</span>':'')+'<div class="kc-m">$'+fp(h.entry)+' \u2192 $'+fp(h.exit)+' \u00b7 '+dstr(h.t)+'</div></div><b class="'+sgn(h.pnl)+'">'+money(h.pnl)+'</b></div>').join(''):'<div class="kc-note">'+esc(ta('nohis'))+'</div>'}
+function readAuto(){
+  const p=prac(),old=Object.assign(aDef(),p.auto||{}),g=id=>{const e=$(id);return e?parseFloat(e.value):NaN},nOpt=AOPT.length+AFIX.length;
+  return Object.assign(old,{s:$('au-s').value,tf:$('au-tf').value,risk:aclamp(g('au-r'),.1,5,1),minAgree:Math.round(aclamp(g('au-g'),2,nOpt,6)),maxAgainst:Math.round(aclamp(g('au-a'),0,6,2)),minScore:aclamp(g('au-m2'),40,95,60),maxOpen:Math.round(aclamp(g('au-o'),1,5,3)),lossLimit:aclamp(g('au-l'),0,50,5),target:aclamp(g('au-p'),0,200,0),maxTrades:Math.round(aclamp(g('au-n'),0,200,20)),hours:aclamp(g('au-h'),0,168,0),flat:$('au-f').checked})}
+function saveCfg(){const p=prac();if(p.auto&&p.auto.on)return;p.auto=readAuto();savePrac(p)}
+function autoClick(k,x){
+  if(k==='auto-start'){
+    const c=readAuto(),m=$('au-m');
+    if(!c.cards.length){m.textContent=ta('few');return}
+    const q=prac();c.minAgree=Math.min(c.minAgree,c.cards.length+AFIX.length);
+    q.auto=Object.assign(c,{on:true,startEq:equityOf(q),startT:Date.now(),opened:0,closed:0,wins:0,pnl:0,streak:0,stop:'',log:[],ev:{},cool:{},scan:0});
+    savePrac(q);adet='';render();autoScan()}
+  else if(k==='auto-stop'){stopAuto('manual')}
+  else if(k==='auto-card'){const p=prac(),a=Object.assign(aDef(),p.auto||{});if(a.on)return;saveCfg();const q=prac(),b=Object.assign(aDef(),q.auto||{}),cs=new Set(b.cards),id=x.dataset.id;cs.has(id)?cs.delete(id):cs.add(id);b.cards=[...cs];q.auto=b;savePrac(q);render()}
+  else if(k==='auto-det'){adet=x.dataset.id;autoUI()}}
+root.addEventListener('change',e=>{if(view==='auto'&&e.target.closest('#kau'))saveCfg()});
+
+
+/* ---------- Journal ---------- */
+function curveSVG(a){
+  const arr=a.slice().reverse();let c=0;const pts=arr.map(e=>c+=pct(e));
+  const W=320,H=110,pad=10,n=pts.length,mn=Math.min(0,...pts),mx=Math.max(0,...pts),rg=(mx-mn)||1;
+  const X=i=>pad+(n===1?.5:i/(n-1))*(W-2*pad),Y=v=>pad+(1-(v-mn)/rg)*(H-2*pad);
+  const d=pts.map((v,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(v).toFixed(1)).join('');
+  const col=c>=0?'#0F9D58':'#D93025';
+  return '<svg viewBox="0 0 320 110" role="img" aria-label="'+esc(t('j_curve'))+'"><line x1="10" x2="310" y1="'+Y(0).toFixed(1)+'" y2="'+Y(0).toFixed(1)+'" stroke="#C9C4B4" stroke-dasharray="3 3"/><path d="'+d+'" fill="none" stroke="'+col+'" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>'+(n<=40?pts.map((v,i)=>'<circle cx="'+X(i).toFixed(1)+'" cy="'+Y(v).toFixed(1)+'" r="2.8" fill="'+col+'"/>').join(''):'')+'</svg><div class="kc-m '+sgn(c)+'"><b>'+(c>=0?'+':'')+c.toFixed(2)+'%</b></div>';
+}
+function coinBars(a){
+  const m={};a.forEach(e=>{m[e.s]=(m[e.s]||0)+pct(e)});
+  const rows=Object.keys(m).map(k=>[k,m[k]]).sort((x,y)=>Math.abs(y[1])-Math.abs(x[1])).slice(0,8),mx=Math.max(...rows.map(r=>Math.abs(r[1])),1e-9);
+  return rows.map(r=>'<div class="kc-cb"><span>'+esc(r[0])+'</span><i style="width:'+Math.max(2,Math.abs(r[1])/mx*100).toFixed(1)+'%;background:'+(r[1]>=0?'#0F9D58':'#D93025')+'"></i><b class="'+sgn(r[1])+'">'+(r[1]>=0?'+':'')+r[1].toFixed(2)+'%</b></div>').join('');
+}
+function vJr(){
+  const a=jr(),w=a.filter(e=>pct(e)>0).length,net=a.reduce((s,e)=>s+(usd(e)||0),0),avg=a.length?a.reduce((s,e)=>s+pct(e),0)/a.length:0;
+  return '<div class="kc-k"><div class="kc-h">'+t('j_sum')+'</div><div class="kc-st"><div><small>'+t('j_n')+'</small><b>'+a.length+'</b></div><div><small>'+t('j_win')+'</small><b>'+(a.length?Math.round(w/a.length*100)+'%':'-')+'</b></div><div><small>'+t('j_net')+'</small><b class="'+sgn(net)+'">'+money(net)+'</b></div><div><small>'+t('j_avg')+'</small><b class="'+sgn(avg)+'">'+(avg>=0?'+':'')+avg.toFixed(2)+'%</b></div></div></div>'
+  +(a.length>=2?'<div class="kc-k kc-chart"><div class="kc-h">'+t('j_curve')+'</div>'+curveSVG(a)+'</div><div class="kc-k"><div class="kc-h">'+t('j_bycoin')+'</div>'+coinBars(a)+'</div>':'')
+  +'<div class="kc-k"><div class="kc-h">'+t('j_add')+'</div><label for="kj-s">'+t('p_coin')+'</label><select id="kj-s">'+opts(curSym())+'</select><label for="kj-d">'+t('j_side')+'</label><select id="kj-d"><option value="1">BUY</option><option value="-1">SELL</option></select><label for="kj-e">'+t('j_entry')+'</label><input id="kj-e" type="number" inputmode="decimal" step="any"><label for="kj-x">'+t('j_exit')+'</label><input id="kj-x" type="number" inputmode="decimal" step="any"><label for="kj-a">'+t('j_amt')+'</label><input id="kj-a" type="number" inputmode="decimal" step="any"><label for="kj-n">'+t('j_note')+'</label><textarea id="kj-n" maxlength="200" placeholder="'+esc(t('j_ph'))+'"></textarea><div class="kc-msg" id="kj-m"></div><button class="kc-b kc-w" data-k="jadd">'+t('j_btn')+'</button></div>'
+  +'<div class="kc-k"><div class="kc-h">'+t('j_list')+'</div>'+(a.length?'<div class="kc-two" style="margin:0 0 6px"><button class="kc-b kc-o kc-sm" data-k="csv">'+t('j_csv')+'</button><button class="kc-b kc-o kc-sm" data-k="pdf">'+t('j_pdf')+'</button></div><div class="kc-exp" id="kj-exp"></div>':'')+(a.length?a.slice(0,100).map(e=>{const p=pct(e),u=usd(e);return '<div class="kc-row"><div><b>'+esc(e.s)+'</b> '+(e.dir>0?'BUY':'SELL')+(e.src==='practice'?'<span class="kc-tag">'+t('j_prac')+'</span>':'')+autoTag(e.bot)+(e.why?'<span class="kc-tag">'+esc(WHY(e.why))+'</span>':'')+'<div class="kc-m">$'+fp(e.entry)+' \u2192 $'+fp(e.exit)+' \u00b7 '+dstr(e.t)+'</div>'+(e.note?'<div class="kc-m">'+esc(e.note)+'</div>':'')+'<div class="kc-m '+sgn(p)+'"><b>'+(p>=0?'+':'')+p.toFixed(2)+'%'+(u!=null?' \u00b7 '+money(u):'')+'</b></div></div><button class="kc-b kc-o kc-sm" data-k="jdel" data-id="'+e.id+'" aria-label="Delete">\u2715</button></div>'}).join(''):'<div class="kc-note">'+t('j_empty')+'</div>')+'</div>'
+  +'<div class="kc-note">'+(me()?t('j_saved'):t('j_savedg'))+'</div>';
+}
+function jadd(){
+  const m=$('kj-m'),en=parseFloat($('kj-e').value),ex=parseFloat($('kj-x').value),am=parseFloat($('kj-a').value);
+  if(!(en>0)||!(ex>0)){m.textContent=t('j_err');return}
+  const j=jr();j.unshift({id:Date.now()+Math.random(),t:Date.now(),s:$('kj-s').value,dir:parseInt($('kj-d').value,10),entry:en,exit:ex,amt:am>0?am:0,note:$('kj-n').value.trim().slice(0,200),why:'',src:'manual'});
+  saveJr(j.slice(0,500));render();
+}
+/* export */
+async function dl(){try{if(window.claude&&claude.use)return await claude.use('downloads')}catch(e){}return null}
+const csvCell=v=>{if(typeof v==='string'){if(/^[=+\-@\t\r]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'}return v==null?'':String(v)};
+function csvText(){
+  const h=['Date','Coin','Side','Entry','Exit','Amount','PnL %','PnL $','Source','Note'];
+  const r=jr().slice().reverse().map(e=>[new Date(e.t).toISOString(),e.s,e.dir>0?'BUY':'SELL',e.entry,e.exit,e.amt||'',+pct(e).toFixed(2),usd(e)==null?'':+usd(e).toFixed(2),e.src||'',e.note||'']);
+  return [h].concat(r).map(x=>x.map(csvCell).join(',')).join('\r\n');
+}
+function pdfBlob(lines){
+  const per=58,pages=[];for(let i=0;i<lines.length;i+=per)pages.push(lines.slice(i,i+per));if(!pages.length)pages.push([' ']);
+  const A=s=>String(s).replace(/[^\x20-\x7e]/g,'?').replace(/[\\()]/g,m=>'\\'+m);
+  const o=[];o[1]='<< /Type /Catalog /Pages 2 0 R >>';
+  o[2]='<< /Type /Pages /Kids ['+pages.map((_,i)=>(4+2*i)+' 0 R').join(' ')+'] /Count '+pages.length+' >>';
+  o[3]='<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>';
+  pages.forEach((pl,i)=>{const body='BT /F1 9 Tf 12 TL 36 806 Td '+pl.map(l=>'('+A(l)+') Tj T*').join(' ')+' ET';
+    o[4+2*i]='<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents '+(5+2*i)+' 0 R >>';
+    o[5+2*i]='<< /Length '+body.length+' >>\nstream\n'+body+'\nendstream'});
+  let out='%PDF-1.4\n';const off=[];
+  for(let i=1;i<o.length;i++){off[i]=out.length;out+=i+' 0 obj\n'+o[i]+'\nendobj\n'}
+  const x=out.length;
+  out+='xref\n0 '+o.length+'\n0000000000 65535 f \n'+off.slice(1).map(v=>String(v).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<< /Size '+o.length+' /Root 1 0 R >>\nstartxref\n'+x+'\n%%EOF';
+  return new Blob([out],{type:'application/pdf'});
+}
+function pdfLines(){
+  const a=jr().slice().reverse(),w=a.filter(e=>pct(e)>0).length,net=a.reduce((s,e)=>s+(usd(e)||0),0);
+  const P=(s,n)=>String(s).slice(0,n).padEnd(n),R=(s,n)=>String(s).slice(0,n).padStart(n);
+  const L=['KOHINOOR CYPHER - Trade Journal','Generated: '+new Date().toISOString().slice(0,16).replace('T',' '),'Entries: '+a.length+'   Win rate: '+(a.length?Math.round(w/a.length*100)+'%':'-')+'   Net P&L ($ entries): '+net.toFixed(2),'',P('Date',16)+P('Coin',6)+P('Side',5)+R('Entry',11)+R('Exit',11)+R('PnL %',9)+R('PnL $',11)+'  Note',new Array(94).join('-')];
+  a.forEach(e=>{const u=usd(e);L.push(P(new Date(e.t).toISOString().slice(0,16).replace('T',' '),16)+P(e.s,6)+P(e.dir>0?'BUY':'SELL',5)+R(fp(e.entry),11)+R(fp(e.exit),11)+R(pct(e).toFixed(2),9)+R(u==null?'':u.toFixed(2),11)+'  '+String(e.note||(e.src==='practice'?'practice':'')).slice(0,24)+'')});
+  L.push('','Practice and journal data is for education only. Not financial advice.');
+  return L;
+}
+async function doExport(kind){
+  const box=$('kj-exp');if(!box)return;box.innerHTML='';
+  const d=await dl();
+  if(!d&&location.protocol==='file:'){
+    try{const blob=kind==='csv'?new Blob(['\ufeff'+csvText()],{type:'text/csv'}):pdfBlob(pdfLines());const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=kind==='csv'?'kohinoor-journal.csv':'kohinoor-journal.pdf';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);return}catch(e){}
+  }
+  if(!d){
+    if(kind==='csv'){box.innerHTML='<div class="kc-note">'+esc(t('j_exp'))+'</div><textarea readonly id="kj-ct"></textarea>';const ta=$('kj-ct');ta.value=csvText();ta.focus();ta.select()}
+    else box.innerHTML='<div class="kc-note">'+esc(t('j_expna'))+'</div>';
+    return;
+  }
+  try{await d.save(kind==='csv'?{filename:'kohinoor-journal.csv',data:'\ufeff'+csvText()}:{filename:'kohinoor-journal.pdf',data:pdfBlob(pdfLines())})}catch(e){}
+}
+
+/* ---------- Account ---------- */
+async function hash(pin,salt){
+  try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(salt+':'+pin));return Array.from(new Uint8Array(b)).map(x=>x.toString(16).padStart(2,'0')).join('')}
+  catch(e){let h=5381;const s=salt+':'+pin;for(let i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;return 'f'+h}
+}
+const normC=s=>{s=s.trim().toLowerCase();return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(s)?s:(/^\+?\d{7,15}$/.test(s.replace(/[\s-]/g,''))?s.replace(/[\s-]/g,''):'')};
+function vAcc(){
+  const a=me();
+  if(a)return '<div class="kc-k"><div class="kc-h">'+t('a_in')+'</div><div style="font-size:20px;font-weight:800">'+esc(a.name)+'</div><div class="kc-m" style="margin-top:4px">'+esc(a.contact)+'</div><div class="kc-note" style="margin-top:10px">'+t('a_saved')+'</div><button class="kc-b kc-w" data-k="out">'+t('a_out')+'</button><button class="kc-b kc-o kc-w" data-k="del">'+(armed==='del'?t('a_del2'):t('a_del'))+'</button></div>';
+  return '<div class="kc-k"><div class="kc-tabs"><button class="kc-b'+(tab==='up'?'':' kc-o')+'" data-k="tab" data-id="up">'+t('a_up')+'</button><button class="kc-b'+(tab==='in'?'':' kc-o')+'" data-k="tab" data-id="in">'+t('a_login')+'</button></div>'
+  +(tab==='up'?'<label for="ka-n">'+t('a_name')+'</label><input id="ka-n" maxlength="40" autocomplete="name" value="'+esc(fv.n)+'"><label for="ka-c">'+t('a_contact')+'</label><input id="ka-c" autocomplete="username" value="'+esc(fv.c)+'"><label for="ka-p">'+t('a_pin')+'</label><input id="ka-p" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password"><div class="kc-msg">'+esc(aerr)+'</div><button class="kc-b kc-w" data-k="up">'+t('a_create')+'</button>'
+   :'<label for="ka-c">'+t('a_contact')+'</label><input id="ka-c" autocomplete="username" value="'+esc(fv.c)+'"><label for="ka-p">'+t('a_pin2')+'</label><input id="ka-p" type="password" inputmode="numeric" maxlength="8" autocomplete="current-password"><div class="kc-msg">'+esc(aerr)+'</div><button class="kc-b kc-w" data-k="in">'+t('a_login')+'</button>')+'</div>'
+  +'<div class="kc-note">'+t('a_note')+'</div>';
+}
+async function signup(){
+  const n=$('ka-n').value.trim(),c=normC($('ka-c').value),p=$('ka-p').value;fv={n:n,c:$('ka-c').value.trim()};
+  if(!n){aerr=t('a_e1')}else if(!c){aerr=t('a_e2')}else if(!/^\d{4,8}$/.test(p)){aerr=t('a_e3')}
+  else if(accts().some(a=>a.contact===c)){aerr=t('a_e4')}
+  else{
+    const salt=Math.random().toString(36).slice(2),id='u'+Date.now().toString(36),h=await hash(p,salt),l=accts();
+    l.push({id,name:n,contact:c,salt,hash:h});ls.set('kc_accts',JSON.stringify(l));
+    const gp=ls.get('kc_guest_prac'),gj=ls.get('kc_guest_jr');
+    if(gp)ls.set('kc_'+id+'_prac',gp);if(gj)ls.set('kc_'+id+'_jr',gj);
+    ls.set('kc_sess',JSON.stringify(id));aerr='';fv={n:'',c:''};
+  }
+  render();
+}
+async function login(){
+  const c=normC($('ka-c').value),p=$('ka-p').value,a=accts().find(x=>x.contact===c);fv={n:'',c:$('ka-c').value.trim()};
+  if(!a||await hash(p,a.salt)!==a.hash){aerr=t('a_e5')}else{ls.set('kc_sess',JSON.stringify(a.id));aerr='';fv={n:'',c:''}}
+  render();
+}
+function menuLabel(){
+  document.querySelectorAll('[data-kc]').forEach(b=>{const el=b.querySelector('.kt');if(!el)return;const k=b.dataset.kc;
+    if(k==='acc'){const a=me();el.textContent=a?t('m_accn')+a.name:t('m_acc')}else if(k==='studio')el.textContent='Trading Studio · BOT AI';else el.textContent=t(KEYS[k])})
+}
+
+/* ---------- C-H2 AI ---------- */
+const KS=()=>'kc_'+U()+'_sig';
+const sigs=()=>J(KS(),[]);
+const saveSigs=a=>ls.set(KS(),JSON.stringify(a.slice(0,300)));
+const MS={'1m':6e4,'5m':3e5,'15m':9e5,'1h':36e5,'4h':144e5,'1d':864e5};
+const isLive=()=>{try{return !!live&&Date.now()-lastOk<45000}catch(e){return false}};
+let lastPl=null,aiBusy=false,btRes='',aiNote='';
+function tfSet(){let L;try{L=TFS}catch(e){L=['1m','5m','15m','1h','4h','1d']}
+  const i=Math.max(0,L.indexOf(tf)),r=[L[i]];[i+1,i+2].forEach(j=>{if(L[j])r.push(L[j])});
+  for(let j=i-1;r.length<3&&j>=0;j--)r.push(L[j]);return r}
+function sltp(a,c,dir){
+  const p=a.p,A=atr(c),res=a.L.r[0],sup=a.L.s[0],warn=[];let blocked=0;
+  let sl=a.sl,t1=a.t1,t2=a.t2;
+  if(dir>0){
+    if(sup&&sup<p&&sup-0.3*A>sl)sl=sup-0.3*A;
+    if(res&&res>p&&res-0.1*A<t1){if(res-0.1*A>p){t1=res-0.1*A;warn.push('Resistance $'+fmt(res)+' is close, so the target is shortened.')}else{blocked=1;warn.push('Resistance $'+fmt(res)+' is almost at the price, so there is no room to the target.')}}
+  }else{
+    if(res&&res>p&&res+0.3*A<sl)sl=res+0.3*A;
+    if(sup&&sup<p&&sup+0.1*A>t1){if(sup+0.1*A<p){t1=sup+0.1*A;warn.push('Support $'+fmt(sup)+' is close, so the target is shortened.')}else{blocked=1;warn.push('Support $'+fmt(sup)+' is almost at the price, so there is no room to the target.')}}
+  }
+  const risk=Math.abs(p-sl);let rr=risk>0?Math.abs(t1-p)/risk:0;
+  if(blocked||(dir>0&&!(t1>p))||(dir<0&&!(t1<p)))rr=0;
+  return{sl,t1,t2,rr,warn};
+}
+async function plan(s){
+  const T=tfSet(),out=[];
+  for(const f of T){const c=await candles(s,f);if(!c||c.length<40)return{err:1,s};out.push({f,c,a:analyse(c)})}
+  const base=out[0],a=base.a,c=base.c,p=a.p,dir=a.sg==='BUY'?1:a.sg==='SELL'?-1:0;
+  PX[s]={p,t:Date.now()};PXT[s]=Date.now();
+  const tfs=out.map(o=>({f:o.f,sg:o.a.sg,tr:o.a.tr,conf:o.a.conf}));
+  const cfg=prac().ai||{},minS=cfg.min==null?65:cfg.min;
+  if(!dir)return{s,tf:T[0],dir:0,p,tfs,score:0,ok:false,why:[],warn:[],rr:0,live:isLive()};
+  let score=a.conf;const why=[],warn=[];
+  out.slice(1).forEach(o=>{
+    if(o.a.tr*dir>0){score+=8;why.push(o.f+' trend agrees with the trade')}
+    else if(o.a.tr*dir<0){score-=12;warn.push(o.f+' trend is against this trade')}
+    else why.push(o.f+' trend is flat')});
+  why.unshift(T[0]+' signal is '+a.sg+' ('+a.conf+'% app confidence)');
+  const rs=a.I.rs;
+  if(dir>0&&rs>70){score-=10;warn.push('RSI '+rs.toFixed(0)+' is overbought')}
+  else if(dir<0&&rs<30){score-=10;warn.push('RSI '+rs.toFixed(0)+' is oversold')}
+  else why.push('RSI '+rs.toFixed(0)+' is not at an extreme');
+  why.push('MACD histogram is '+(a.I.mh>0?'positive':'negative'));
+  if(a.P&&a.P.length)why.push('Candle pattern: '+a.P.map(x=>x[0]).join(', '));
+  if(a.S&&a.S.b!==0)why.push(a.S.t);
+  const lv=sltp(a,c,dir);lv.warn.forEach(w=>warn.push(w));
+  if(lv.rr<1.2){score-=15;warn.push('Reward/risk is only '+lv.rr.toFixed(2)+', which is low')}
+  score=Math.max(0,Math.min(95,Math.round(score)));
+  return{s,tf:T[0],dir,p,tfs,score,ok:score>=minS&&lv.rr>=1.2,why,warn,sl:lv.sl,t1:lv.t1,t2:lv.t2,rr:lv.rr,live:isLive()};
+}
+function sizeFor(pl,riskPct,p){
+  const eq=equityOf(p),frac=Math.abs(pl.p-pl.sl)/pl.p;if(!(frac>0))return 0;
+  let amt=Math.min(eq*riskPct/100/frac,p.bal*0.25);amt=Math.floor(amt*100)/100;return amt>=10?amt:0}
+function logSignal(pl){
+  const a=sigs(),now=Date.now();
+  if(a.some(g=>g.s===pl.s&&g.dir===pl.dir&&g.tf===pl.tf&&g.status==='open'&&now-g.t<30*60000))return;
+  a.unshift({id:now+Math.random(),t:now,s:pl.s,tf:pl.tf,dir:pl.dir,entry:pl.p,sl:pl.sl,t1:pl.t1,score:pl.score,r:+pl.rr.toFixed(2),mode:pl.live?'live':'demo',status:'open'});
+  saveSigs(a);
+}
+async function evalSignals(){
+  const a=sigs(),upd={};
+  for(const g of a){
+    if(g.status!=='open')continue;
+    const el=Date.now()-g.t,ms=MS[g.tf]||9e5;
+    if(el>ms*48){upd[g.id]={status:'expired'};continue}
+    let c;try{c=await candles(g.s,g.tf)}catch(e){continue}
+    if(!c||!c.length)continue;
+    const seg=c.slice(-Math.min(c.length,Math.ceil(el/ms)+1));
+    for(const x of seg){
+      const hs=g.dir>0?x.l<=g.sl:x.h>=g.sl,ht=g.dir>0?x.h>=g.t1:x.l<=g.t1;
+      if(hs){upd[g.id]={status:'loss',exit:g.sl};break}
+      if(ht){upd[g.id]={status:'win',exit:g.t1};break}
+    }
+  }
+  if(Object.keys(upd).length){const f=sigs();f.forEach(g=>{if(upd[g.id]&&g.status==='open')Object.assign(g,upd[g.id])});saveSigs(f);if(view==='ai')accUI()}
+}
+setInterval(evalSignals,30000);
+function stat(mode){
+  const a=sigs().filter(g=>g.mode===mode),w=a.filter(g=>g.status==='win'),l=a.filter(g=>g.status==='loss'),o=a.filter(g=>g.status==='open');
+  const n=w.length+l.length,R=w.reduce((s,g)=>s+g.r,0)-l.length;
+  return{tot:a.length,w:w.length,l:l.length,o:o.length,n,wr:n?w.length/n*100:null,ex:n?R/n:null};
+}
+function accSummary(){const f=m=>{const s=stat(m);return{signals:s.tot,wins:s.w,losses:s.l,open:s.o,winRatePct:s.wr==null?null:+s.wr.toFixed(1),avgR:s.ex==null?null:+s.ex.toFixed(2)}};return{live:f('live'),demo:f('demo')}}
+function openPos(s,dir,amt,e,sl,tp,bot){const p=prac();if(!(amt>0)||amt>p.bal+1e-9)return false;if(dir>0?!(sl<e&&tp>e):!(sl>e&&tp<e))return false;p.bal-=amt;p.pos.push({id:Date.now()+Math.random(),s,dir,amt,entry:e,sl,tp,t:Date.now(),bot});savePrac(p);return true}
+
+/* auto */
+async function aiTick(){
+  const a0=prac().ai;if(!a0||!a0.on||aiBusy||!isLive())return;aiBusy=true;
+  try{
+    const list=a0.s==='ALL'?coins():[a0.s];
+    for(const s of list){
+      const c0=prac().ai;if(!c0||!c0.on)break;
+      const pl=await plan(s);if(!pl||pl.err)continue;
+      const q=prac(),b=q.ai;if(!b||!b.on)break;
+      b.scan=Date.now();b.done=b.done||{};b.log=b.log||[];
+      if(pl.ok)logSignal(pl);
+      if(!pl.ok||(b.done[s]&&b.done[s]!==pl.dir))delete b.done[s];
+      const has=q.pos.some(x=>x.bot===2&&x.s===s),cnt=q.pos.filter(x=>x.bot===2).length;
+      if(pl.ok&&!has&&cnt<3&&b.done[s]!==pl.dir){
+        const amt=sizeFor(pl,b.risk,q);
+        if(amt>0&&amt<=q.bal){q.bal-=amt;q.pos.push({id:Date.now()+Math.random(),s,dir:pl.dir,amt,entry:pl.p,sl:pl.sl,tp:pl.t1,t:Date.now(),bot:2});
+          b.done[s]=pl.dir;b.log.unshift({t:Date.now(),txt:s+' '+(pl.dir>0?'BUY':'SELL')+' '+money(amt)+' \u00b7 '+pl.score+(pl.live?' \u00b7 LIVE':' \u00b7 DEMO')});b.log=b.log.slice(0,10)}
+      }
+      savePrac(q);
+    }
+  }catch(e){}finally{aiBusy=false;if(view==='ai')aiUI()}
+}
+setInterval(aiTick,60000);
+
+/* backtest */
+async function backtest(s){
+  const c=await candles(s,tf);if(!c||c.length<80)return null;
+  const cfg=prac().ai||{},minS=cfg.min==null?65:cfg.min;let w=0,l=0,x=0,R=0;
+  for(let i=45;i<c.length-2;i++){
+    const sub=c.slice(0,i+1),a=analyse(sub),dir=a.sg==='BUY'?1:a.sg==='SELL'?-1:0;
+    if(!dir||a.conf<minS)continue;
+    if((dir>0&&a.I.rs>70)||(dir<0&&a.I.rs<30))continue;
+    const lv=sltp(a,sub,dir);if(lv.rr<1.2)continue;
+    let res=0;
+    for(let j=i+1;j<Math.min(c.length,i+25);j++){const q=c[j];
+      if(dir>0?q.l<=lv.sl:q.h>=lv.sl){res=-1;break}
+      if(dir>0?q.h>=lv.t1:q.l<=lv.t1){res=1;break}}
+    if(res===1){w++;R+=lv.rr}else if(res===-1){l++;R-=1}else x++;
+    i+=3;
+  }
+  return{w,l,x,R,n:w+l};
+}
+
+/* UI */
+const pctS=v=>v==null?'-':v.toFixed(1)+'%';
+function vAI(){
+  const b=prac().ai||{};
+  return '<div class="kc-k"><div class="kc-badge '+(isLive()?'kc-bl':'kc-bd2')+'" id="ca-mode"></div><div class="kc-note" style="padding:6px 0 0">'+t('ai_disc')+'</div></div>'
+  +'<div class="kc-k"><div class="kc-h">C-H2 \u00b7 '+t('ai_setup')+'</div><label for="ca-s">'+t('p_coin')+'</label><select id="ca-s"><option value="ALL"'+(b.s==='ALL'?' selected':'')+'>'+t('ai_all')+'</option>'+opts(b.s&&b.s!=='ALL'?b.s:curSym())+'</select><div class="kc-pair"><div><label for="ca-r">'+t('ai_risk')+'</label><input id="ca-r" type="number" inputmode="decimal" min="0.1" max="5" step="any" value="'+(b.risk||1)+'"></div><div><label for="ca-m">'+t('ai_min')+'</label><input id="ca-m" type="number" inputmode="decimal" min="40" max="95" value="'+(b.min==null?65:b.min)+'"></div></div><button class="kc-b kc-w" data-k="ai-an" id="ca-anb">'+t('ai_an')+'</button><div id="ca-plan"></div></div>'
+  +'<div class="kc-k"><div class="kc-h">'+t('ai_auto')+'</div><div id="ca-st" style="font-weight:700"></div><button class="kc-b kc-w" data-k="ai-auto" id="ca-ab"></button><div class="kc-h" style="margin-top:12px">'+t('ai_log')+'</div><div id="ca-log"></div><div class="kc-note">'+t('ai_autonote')+'</div></div>'
+  +'<div class="kc-k"><div class="kc-h">'+t('ai_acc')+'</div><div id="ca-acc"></div><div class="kc-two"><button class="kc-b kc-o kc-sm" data-k="ai-bt">'+t('ai_bt')+'</button><button class="kc-b kc-o kc-sm" data-k="ai-clr">'+t('ai_clear')+'</button></div><div class="kc-m" id="ca-bt" style="margin-top:8px"></div><div class="kc-note">'+t('ai_btnote')+'</div><div class="kc-note">'+t('ai_accnote')+'</div><div class="kc-h" style="margin-top:12px">'+t('ai_log')+'</div><div id="ca-sig"></div></div>'
+  +'<div class="kc-k"><div class="kc-h">'+t('ai_ask')+'</div><textarea id="ca-q" maxlength="300" placeholder="'+esc(t('ai_ph'))+'"></textarea><button class="kc-b kc-w" data-k="ai-ask">'+t('ai_send')+'</button><div class="kc-m" id="ca-ans" style="margin-top:10px;white-space:pre-wrap;opacity:1"></div></div>';
+}
+function aiInit(){
+  const m=$('ca-mode');if(!m)return;m.textContent=isLive()?t('ai_live'):t('ai_demo');
+  $('ca-plan').innerHTML=planHTML(lastPl);aiUI();
+}
+function aiUI(){
+  if(!$('ca-st'))return;
+  const m=$('ca-mode');if(m){m.textContent=isLive()?t('ai_live'):t('ai_demo');m.className='kc-badge '+(isLive()?'kc-bl':'kc-bd2')}
+  const b=prac().ai||{};
+  let h=b.on?'<span class="kc-up">\u25cf '+t('ai_run')+'</span>':'<span>'+t('ai_idle')+'</span>';
+  if(b.on&&b.scan)h+='<div class="kc-m" style="font-weight:500">'+t('ai_scan')+': '+dstr(b.scan)+'</div>';
+  if(b.paused)h+='<div class="kc-m kc-dn" style="font-weight:600">'+t('ai_paused')+'</div>';
+  $('ca-st').innerHTML=h;
+  const ab=$('ca-ab');ab.textContent=b.on?t('ai_stop'):t('ai_start');ab.className='kc-b kc-w '+(b.on?'kc-r':'kc-g');
+  $('ca-log').innerHTML=(b.log&&b.log.length)?b.log.slice(0,5).map(l=>'<div class="kc-row"><div>'+esc(l.txt)+'<div class="kc-m">'+dstr(l.t)+'</div></div></div>').join(''):'<div class="kc-note">\u2014</div>';
+  accUI();
+}
+function accUI(){
+  const el=$('ca-acc');if(!el)return;
+  const box=(lab,s)=>'<div class="kc-k" style="margin:0 0 10px;box-shadow:none"><b>'+lab+'</b><div class="kc-st" style="margin-top:8px"><div><small>'+t('ai_signals')+'</small><b>'+s.tot+'</b></div><div><small>'+t('ai_wr')+'</small><b class="'+(s.wr==null?'':sgn(s.wr-50))+'">'+pctS(s.wr)+'</b></div><div><small>'+t('ai_wins')+' / '+t('ai_losses')+' / '+t('ai_open')+'</small><b>'+s.w+' / '+s.l+' / '+s.o+'</b></div><div><small>'+t('ai_exp')+'</small><b class="'+(s.ex==null?'':sgn(s.ex))+'">'+(s.ex==null?'-':(s.ex>=0?'+':'')+s.ex.toFixed(2))+'</b></div></div>'+(s.n<30?'<div class="kc-note">'+t('ai_small')+' ('+s.n+'/30)</div>':'')+'</div>';
+  el.innerHTML=box('LIVE',stat('live'))+box('DEMO (simulated)',stat('demo'));
+  $('ca-sig').innerHTML=sigs().slice(0,8).map(g=>'<div class="kc-row"><div><b>'+esc(g.s)+'</b> '+(g.dir>0?'BUY':'SELL')+'<span class="kc-tag">'+g.tf+'</span><span class="kc-tag">'+(g.mode==='live'?'LIVE':'DEMO')+'</span><div class="kc-m">$'+fp(g.entry)+' \u00b7 SL $'+fp(g.sl)+' \u00b7 T $'+fp(g.t1)+' \u00b7 '+dstr(g.t)+'</div></div><b class="'+(g.status==='win'?'kc-up':g.status==='loss'?'kc-dn':'')+'">'+t(g.status==='win'?'st_win':g.status==='loss'?'st_loss':g.status==='open'?'st_open':'st_exp')+'</b></div>').join('')||'<div class="kc-note">\u2014</div>';
+  $('ca-bt').textContent=btRes;
+}
+function planHTML(pl){
+  if(!pl)return '';
+  if(pl.err)return '<div class="kc-msg">'+t('ai_noplan')+'</div>';
+  const tfs=pl.tfs.map(o=>'<span class="kc-tag">'+esc(o.f)+' '+esc(o.sg)+'</span>').join('');
+  const head='<div class="kc-row" style="border-top:0"><div><b>'+esc(pl.s)+'</b> '+(pl.dir>0?'BUY':pl.dir<0?'SELL':'WAIT')+'<div class="kc-m">'+t('ai_tf')+': '+tfs+'</div></div>'+(pl.dir?'<div style="text-align:end"><small>'+t('ai_score')+'</small><div style="font-size:24px;font-weight:800" class="'+(pl.ok?'kc-up':'kc-dn')+'">'+pl.score+'</div></div>':'')+'</div>';
+  if(!pl.dir)return head+'<div class="kc-note">'+t('ai_wait')+'</div>';
+  const p=prac(),amt=sizeFor(pl,(p.ai&&p.ai.risk)||1,p);
+  return head+'<div><span class="kc-tag '+(pl.ok?'kc-tg':'kc-tr')+'">'+(pl.ok?t('ai_ok'):t('ai_no'))+'</span></div>'
+  +'<div class="kc-st" style="margin-top:10px"><div><small>Entry</small><b>$'+fp(pl.p)+'</b></div><div><small>Stop loss</small><b class="kc-dn">$'+fp(pl.sl)+'</b></div><div><small>Target 1</small><b class="kc-up">$'+fp(pl.t1)+'</b></div><div><small>Target 2</small><b class="kc-up">$'+fp(pl.t2)+'</b></div><div><small>'+t('ai_rr')+'</small><b>'+pl.rr.toFixed(2)+'</b></div><div><small>'+t('ai_size')+'</small><b>'+(amt?money(amt):'-')+'</b></div></div>'
+  +'<div class="kc-h" style="margin-top:12px">'+t('ai_why')+'</div>'+pl.why.map(w=>'<div class="kc-m">\u2022 '+esc(w)+'</div>').join('')
+  +(pl.warn.length?'<div class="kc-h" style="margin-top:12px">'+t('ai_warn')+'</div>'+pl.warn.map(w=>'<div class="kc-m kc-dn">\u2022 '+esc(w)+'</div>').join(''):'')
+  +'<button class="kc-b kc-w'+(pl.ok?' kc-g':' kc-o')+'" data-k="ai-take">'+(pl.ok?t('ai_take'):t('ai_takeany'))+'</button><div class="kc-m" id="ca-tm"></div>';
+}
+function readCfg(){
+  const p=prac(),b=p.ai||{},r=parseFloat($('ca-r').value),m=parseFloat($('ca-m').value);
+  b.s=$('ca-s').value;b.risk=r>0&&r<=5?r:1;b.min=m>=40&&m<=95?m:65;p.ai=b;savePrac(p);return b;
+}
+async function aiClick(k,x){
+  if(k==='ai-an'){
+    if(aiBusy&&0)return;const b=readCfg(),btn=$('ca-anb');btn.disabled=true;btn.textContent=t('ai_busy');
+    const s=b.s==='ALL'?curSym():b.s;
+    try{lastPl=await plan(s);if(lastPl&&!lastPl.err&&lastPl.ok)logSignal(lastPl)}catch(e){lastPl={err:1,s}}
+    if(view==='ai'&&$('ca-plan')){btn.disabled=false;btn.textContent=t('ai_an');$('ca-plan').innerHTML=planHTML(lastPl);accUI()}
+  }
+  else if(k==='ai-take'){
+    const pl=lastPl;if(!pl||!pl.dir)return;const p=prac(),amt=sizeFor(pl,(p.ai&&p.ai.risk)||1,p),m=$('ca-tm');
+    if(amt>0&&openPos(pl.s,pl.dir,amt,pl.p,pl.sl,pl.t1,3)){m.textContent=t('ai_taken');m.className='kc-m kc-up'}
+    else{m.textContent=t('ai_nobal');m.className='kc-m kc-dn'}
+  }
+  else if(k==='ai-auto'){
+    const p=prac(),b=p.ai||{};
+    if(b.on){b.on=false;p.ai=b;savePrac(p);aiUI()}
+    else{const c=readCfg(),q=prac();q.ai=Object.assign(c,{on:true,losses:0,paused:false,done:{},log:c.log||[]});savePrac(q);aiUI();aiTick()}
+  }
+  else if(k==='ai-bt'){
+    const b=readCfg(),s=b.s==='ALL'?curSym():b.s,el=$('ca-bt');el.textContent=t('ai_busy');
+    const r=await backtest(s);
+    btRes=r?(s+' '+tf+': '+r.n+' '+t('ai_signals').toLowerCase()+', '+t('ai_wins').toLowerCase()+' '+r.w+', '+t('ai_losses').toLowerCase()+' '+r.l+', '+t('ai_wr').toLowerCase()+' '+(r.n?pctS(r.w/r.n*100):'-')+(r.n?', '+(r.R/r.n>=0?'+':'')+(r.R/r.n).toFixed(2)+' R':'')+(isLive()?'':' (DEMO)')):t('ai_noplan');
+    if(view==='ai'&&$('ca-bt'))$('ca-bt').textContent=btRes;
+  }
+  else if(k==='ai-clr'){saveSigs([]);btRes='';accUI()}
+  else if(k==='ai-ask')askAI();
+}
+async function askAI(){
+  const qv=$('ca-q').value.trim();if(!qv)return;const out=$('ca-ans');out.textContent='Analyzing the current dashboard…';
+  const p=prac(),pl=lastPl,A=LA;
+  const price=A&&isFinite(A.p)?'$'+fmt(A.p):'not available';
+  const signal=A?A.sg:'WAIT';
+  const rr=pl&&pl.dir&&pl.rr?pl.rr:(A&&A.sg!=='WAIT'?Math.abs(A.t1-A.p)/Math.max(1e-12,Math.abs(A.p-A.sl)):0);
+  const q=qv.toLowerCase();let lines=[];
+  if(/risk|capital|position|size|quantity|रिस्क|पूंजी/.test(q)){
+    const cap=+$('cap')?.value||0,riskPct=+$('rp')?.value||0;
+    lines.push(`Risk calculator: capital $${fmt(cap)}, risk ${riskPct}%, so planned maximum loss is about $${fmt(cap*riskPct/100)} if the stop is filled at its planned price.`);
+    lines.push('Position size depends on the distance between entry and stop loss. Fees, slippage and gaps can make the actual loss larger.');
+  }else if(/ema|9.?21|trend|ट्रेंड/.test(q)){
+    lines.push(`Current ${sym}/USDT ${tf} trend: ${A?trn(A.tr):'not loaded'}.`);
+    if(A)lines.push(`EMA 9 is ${A.e9.at(-1)>A.e21.at(-1)?'above':'below'} EMA 21. This is a trend filter, not a guarantee of continuation.`);
+  }else if(/pattern|candle|कैंडल/.test(q)){
+    lines.push(A&&A.P.length?`Detected on the latest candle(s): ${A.P.map(x=>x[0]).join(', ')}.`:'No clear candlestick pattern is currently detected.');
+    lines.push('Confirm a pattern with trend, volume and nearby support/resistance; a candle pattern alone is not an entry signal.');
+  }else if(/win rate|backtest|accuracy|performance|जीत|एक्यूरेसी/.test(q)){
+    const z=accSummary();lines.push(`Recorded signals — LIVE: ${z.live.signals} signals, ${z.live.wins} wins, ${z.live.losses} losses; DEMO: ${z.demo.signals} signals, ${z.demo.wins} wins, ${z.demo.losses} losses.`);
+    lines.push('Small samples are unreliable. Review at least 30–100 trades, include fees/slippage, and test on unseen data. A backtest does not predict future results.');
+  }else if(/news|headline|न्यूज/.test(q)){
+    lines.push('Open the Crypto News section to view headlines from the connected RSS sources. News sentiment is a simple keyword estimate, not a verified market-impact model.');
+  }else{
+    lines.push(`Current market: ${sym}/USDT, ${tf}; price ${price}; main signal ${signal}; data status ${isLive()?'LIVE':'OFFLINE'}.`);
+    if(A)lines.push(`Trend: ${trn(A.tr)}; EMA 9/21: ${A.e9.at(-1)>A.e21.at(-1)?'bullish alignment':'bearish alignment'}; heuristic setup score ${A.conf}%.`);
+    if(pl&&!pl.err&&pl.dir)lines.push(`Last analyzed plan: ${pl.dir>0?'BUY':'SELL'}, entry $${fmt(pl.p)}, stop $${fmt(pl.sl)}, target 1 $${fmt(pl.t1)}, reward/risk ${rr.toFixed(2)}.`);
+    else lines.push('No qualified trade plan is available. WAIT is a valid outcome; do not force a trade.');
+  }
+  lines.push('This is the built-in rule-based helper, not a connected cloud LLM. Signals are estimates, not financial advice.');
+  out.textContent=lines.join('\n');
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click',e=>{
+  const m=e.target.closest('[data-kc]');
+  if(m){const mp=$('mnp');if(mp)mp.classList.remove('open');const mb=$('mn');if(mb)mb.setAttribute('aria-expanded','false');open(m.dataset.kc);e.stopPropagation();return}
+  if(e.target.closest('[data-l]'))setTimeout(()=>{menuLabel();if(view)render()},80);
+},true);
+root.addEventListener('click',e=>{
+  const x=e.target.closest('[data-k]');if(!x)return;const k=x.dataset.k;
+  if(k==='close')shut();
+  else if(k==='studio-home'){open('studio')}
+  else if(k==='studio-prac'){open('prac')}
+  else if(k==='studio-auto'){open('auto')}
+  else if(k==='studio-ai'){open('ai')}
+  else if(k==='studio-jr'){open('jr')}
+  else if(k.slice(0,3)==='ai-')aiClick(k,x);
+  else if(k.slice(0,5)==='auto-')autoClick(k,x);
+  else if(k==='buy')trade(1);else if(k==='sell')trade(-1);
+  else if(k==='cls')closePos(x.dataset.id);
+  else if(k==='reset'){if(armed==='reset'){savePrac(newP());armed='';render()}else{armed='reset';$('kp-rs').textContent=t('p_reset2')}}
+  else if(k==='bot'){const p=prac(),b=p.bot||{};
+    if(b.on){b.on=false;p.bot=b;savePrac(p);render()}
+    else{const a=parseFloat($('kb-a').value),cf=parseFloat($('kb-c').value);
+      if(!(a>0)){$('kb-m').textContent=t('p_e1');return}
+      p.bot={on:true,s:$('kb-s').value,amt:a,conf:isFinite(cf)?Math.min(95,Math.max(0,cf)):60,done:null,losses:0,paused:false,log:b.log||[]};
+      savePrac(p);render();botTick()}}
+  else if(k==='jadd')jadd();
+  else if(k==='jdel'){saveJr(jr().filter(r=>String(r.id)!==x.dataset.id));render()}
+  else if(k==='csv')doExport('csv');else if(k==='pdf')doExport('pdf');
+  else if(k==='tab'){tab=x.dataset.id;aerr='';render()}
+  else if(k==='up')signup();else if(k==='in')login();
+  else if(k==='out'){ls.set('kc_sess','null');armed='';render()}
+  else if(k==='del'){if(armed==='del'){const id=sess();ls.set('kc_accts',JSON.stringify(accts().filter(a=>a.id!==id)));['_prac','_jr'].forEach(s=>ls.del('kc_'+id+s));ls.set('kc_sess','null');armed='';render()}else{armed='del';render()}}
+});
+root.addEventListener('change',e=>{if(e.target.id==='kp-s')liveP()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&view)shut()});
+try{if(typeof setLang==='function'){const _sl=window.setLang;window.setLang=function(){const r=_sl.apply(this,arguments);try{menuLabel();rtl();if(view)render()}catch(e){}return r}}}catch(e){}
+menuLabel();
+})();
+
+</script>
+
+
+
+
+
+<!-- Supabase authentication and shared cloud sync -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1"></script>
+<script src="./backend/supabase-client.js"></script>
+<script src="./backend/supabase-app-bridge.js"></script>
+<script src="./backend/profile-manager.js"></script>
+<script src="./backend/bottom-navigation.js"></script>
+
+<script>
+(function(){
+  const byId=id=>document.getElementById(id),root=byId('kc-market-screener'),DOLLAR=String.fromCharCode(36);
+  if(!root)return;
+  const search=byId('ks-search'),filter=byId('ks-filter'),sort=byId('ks-sort'),rows=byId('ks-rows');
+  const labels={
+    en:{title:'Market Screener · Top 100 Spot',note:'Read-only market data. Values come from the connected public exchange feed; unavailable fields are shown as —.',search:'Search coin',searchPh:'BTC, ETH...',filter:'Filter',all:'All coins',gainers:'Gainers',losers:'Losers',sort:'Sort by',volume:'24h volume',change:'24h change',price:'Price',symbol:'Symbol',coin:'Coin',status:'Market data is informational only; this screen does not place orders.',none:'No matching coins.',offline:'Live feed unavailable; showing only the latest values received.',count:n=>n+' coins shown'},
+    hi:{title:'मार्केट स्क्रीनर · टॉप 100 स्पॉट',note:'केवल मार्केट डेटा। जानकारी सार्वजनिक एक्सचेंज फ़ीड से आती है; अनुपलब्ध डेटा — के रूप में दिखेगा।',search:'कॉइन खोजें',searchPh:'BTC, ETH...',filter:'फ़िल्टर',all:'सभी कॉइन',gainers:'बढ़त वाले',losers:'गिरावट वाले',sort:'क्रम',volume:'24 घंटे वॉल्यूम',change:'24 घंटे बदलाव',price:'कीमत',symbol:'नाम',coin:'कॉइन',status:'यह जानकारी केवल देखने के लिए है; यहाँ कोई ऑर्डर नहीं लगाया जाता।',none:'कोई मिलता-जुलता कॉइन नहीं मिला।',offline:'लाइव फ़ीड उपलब्ध नहीं; केवल हाल में मिला डेटा दिखाया जा रहा है।',count:n=>n+' कॉइन दिख रहे हैं'}
+  };
+  const isHi=()=>document.documentElement.lang==='hi';
+  const compact=v=>{if(!Number.isFinite(v)||v<=0)return '—';if(v>=1e9)return DOLLAR+(v/1e9).toFixed(2)+'B';if(v>=1e6)return DOLLAR+(v/1e6).toFixed(2)+'M';if(v>=1e3)return DOLLAR+(v/1e3).toFixed(2)+'K';return DOLLAR+v.toFixed(2)};
+  const cell=(tr,value,cls)=>{const td=document.createElement('td');td.textContent=value;if(cls)td.className=cls;tr.appendChild(td)};
+  function localize(){
+    const t=labels[isHi()?'hi':'en'];
+    byId('ks-title').textContent=t.title;byId('ks-note').textContent=t.note;
+    byId('ks-search-label').childNodes[0].textContent=t.search;search.placeholder=t.searchPh;
+    byId('ks-filter-label').childNodes[0].textContent=t.filter;byId('ks-sort-label').childNodes[0].textContent=t.sort;
+    filter.options[0].text=t.all;filter.options[1].text=t.gainers;filter.options[2].text=t.losers;
+    sort.options[0].text=t.volume;sort.options[1].text=t.change;sort.options[2].text=t.price;sort.options[3].text=t.symbol;
+    byId('ks-h-symbol').textContent=t.coin;byId('ks-h-price').textContent=t.price;byId('ks-h-change').textContent=t.change;byId('ks-h-volume').textContent=t.volume;
+    byId('ks-status').textContent=t.status;
+  }
+  function render(){
+    if(typeof COINS==='undefined'||typeof LTK==='undefined')return;
+    const t=labels[isHi()?'hi':'en'],q=search.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,20);
+    let data=Object.keys(COINS).filter(s=>/^[A-Z0-9]{2,16}$/.test(s)).map(s=>{
+      const v=LTK[s]||{};
+      return {s,p:Number(v.p)||0,ch:Number.isFinite(Number(v.ch))?Number(v.ch):null,vol:Number.isFinite(Number(v.v))?Number(v.v):null};
+    });
+    data=data.filter(x=>(!q||x.s.includes(q))&&(filter.value==='all'||(filter.value==='gainers'?x.ch!==null&&x.ch>0:x.ch!==null&&x.ch<0)));
+    const key=sort.value;
+    data.sort((a,b)=>key==='symbol'?a.s.localeCompare(b.s):key==='price'?(b.p-a.p||a.s.localeCompare(b.s)):key==='change'?((b.ch??-Infinity)-(a.ch??-Infinity)||a.s.localeCompare(b.s)):((b.vol??-1)-(a.vol??-1)||a.s.localeCompare(b.s)));
+    rows.replaceChildren();
+    if(!data.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=4;td.className='mut';td.textContent=t.none;tr.appendChild(td);rows.appendChild(tr)}
+    data.forEach(x=>{const tr=document.createElement('tr');if(x.s===sym)tr.dataset.active='1';cell(tr,x.s);cell(tr,x.p>0?DOLLAR+fmt(x.p):'—');cell(tr,x.ch===null?'—':(x.ch>0?'+':'')+x.ch.toFixed(2)+'%',x.ch===null?'mut':x.ch>0?'up':x.ch<0?'dn':'nu');cell(tr,compact(x.vol));rows.appendChild(tr)});
+    const ready=data.filter(x=>x.p>0).length;
+    byId('ks-status').textContent=(live?t.count(data.length):t.offline+' '+t.count(data.length))+' · '+ready+' prices available';
+  }
+  search.addEventListener('input',render);filter.addEventListener('change',render);sort.addEventListener('change',render);
+  localize();render();
+  new MutationObserver(()=>{localize();render()}).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+  setInterval(render,8000);
+})();
+</script>
+
+
+<section id="kc-community-section" aria-label="K-CYPHER Community" hidden>
+<div class="kc-module-head"><strong>KOHINOOR CYPHER · COMMUNITY</strong><div class="kc-module-actions"><button class="dm" id="dmToggle" type="button" aria-controls="dmView" aria-expanded="false" hidden>Private messages</button></div></div>
+<main class="layout" id="app" hidden>
+<aside class="panel rooms"><div class="eyebrow">DISCUSSION ROOMS</div><div class="room-list" id="rooms"></div><div class="rules"><b>COMMUNITY RULES</b><br>Learn and discuss respectfully. Posts are educational, not investment advice. No guaranteed-profit claims. Never share passwords, private keys or recovery phrases.</div></aside>
+<section class="panel feed">
+<div class="feed-head"><h2 id="roomTitle">Market Talk</h2><p id="roomDesc">General crypto market education and news discussion.</p></div>
+<form class="compose" id="postForm"><label for="postBody" class="hint">Start a discussion in this room</label><textarea id="postBody" maxlength="2000" placeholder="Share a market observation, question or learning…" required></textarea><div class="media-tools"><label class="hint" for="postImage">Attach chart / screenshot (PNG, JPG, WEBP, GIF · max 5 MB)</label><input id="postImage" type="file" accept="image/png,image/jpeg,image/webp,image/gif" aria-label="Attach a crypto chart or screenshot"></div><img id="imagePreview" class="preview" alt="Selected image preview" hidden><div class="compose-foot"><span class="hint">Up to 2,000 characters</span><button class="gold-btn" id="postBtn" type="submit">Publish post</button></div></form>
+<div id="feed"><div class="empty">Loading community discussions…</div></div>
+</section>
+</main>
+<section class="dm-shell" id="dmView" hidden aria-label="Private messages"><iframe id="dmFrame" title="K-CYPHER private messages" loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe></section>
+<div class="notice" id="notice">Checking your K-CYPHER account…</div><div class="toast" id="toast" role="status" aria-live="polite"></div>
+</section>
+<script id="kc-community-inline-script">
+(function(){
+"use strict";
+const cloud=window.KCypherCloud,db=cloud&&cloud.client,$=id=>document.getElementById(id);
+let me=null,rooms=[],active=null,channel=null,toastTimer=null,feedRequest=0;
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const initials=s=>String(s||"K").trim().slice(0,1).toUpperCase();
+function say(s){$("notice").textContent=s}
+function toast(s){const el=$("toast");el.textContent=s;el.style.display="block";clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.style.display="none",2800)}
+function displayName(u){const m=u.user_metadata||{};return String(m.full_name||m.name||(u.email||"K-CYPHER member").split("@")[0]).slice(0,40)}
+function when(v){return new Date(v).toLocaleString([], {month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"})}
+async function start(){
+ // Render the Community interface immediately; authentication gates posting/data, not navigation.
+ $("app").hidden=false;
+ $("notice").hidden=false;
+ say("Connecting to your K-CYPHER account…");
+ if(!cloud||!db){say("Community screen loaded, but the cloud connection is unavailable. Please refresh or check your connection.");return}
+ try{me=await cloud.currentUser()}catch(e){say("Community screen loaded. Please sign in on the K-CYPHER market page to view rooms and post. ");const a=document.createElement("a");a.href="./index.html";a.textContent="Open sign in";a.style.color="var(--gold)";$("notice").appendChild(a);return}
+ // Profile labels are optional; never let a profile-sync failure block Community navigation.
+ try{const {error:profileError}=await db.from("chat_profiles").upsert({user_id:me.id,display_name:displayName(me)},{onConflict:"user_id"});if(profileError)console.warn("Community profile sync:",profileError.message)}catch(profileError){console.warn("Community profile sync:",profileError)}
+ $("app").hidden=false;$("notice").hidden=true;$("dmToggle").hidden=false;
+ $("dmToggle").addEventListener("click",()=>{const opening=$("dmView").hidden;if(opening&&!$("dmFrame").src)$("dmFrame").src="./chat.html?embedded=1";$("dmView").hidden=!opening;$("app").hidden=opening;$("dmToggle").textContent=opening?"‹ Discussions":"Private messages";$("dmToggle").setAttribute("aria-expanded",String(opening));});
+ $("postForm").addEventListener("submit",publishPost);
+ const imageInput=$("postImage");imageInput.addEventListener("change",()=>{const f=imageInput.files&&imageInput.files[0],preview=$("imagePreview");if(window._kcPreviewUrl)URL.revokeObjectURL(window._kcPreviewUrl);window._kcPreviewUrl=null;preview.hidden=true;preview.removeAttribute("src");if(!f)return;if(!["image/jpeg","image/png","image/webp","image/gif"].includes(f.type)||f.size>5*1024*1024){imageInput.value="";toast("Choose a PNG, JPG, WEBP or GIF image up to 5 MB.");return}window._kcPreviewUrl=URL.createObjectURL(f);preview.src=window._kcPreviewUrl;preview.hidden=false;});
+ await loadRooms();
+ channel=db.channel("kcypher-community-feed")
+ .on("postgres_changes",{event:"INSERT",schema:"public",table:"community_posts"},payload=>{if(active&&payload.new.room_id===active.id)loadFeed()})
+ .on("postgres_changes",{event:"INSERT",schema:"public",table:"community_comments"},()=>loadFeed())
+ .subscribe();
+}
+async function loadRooms(){
+ const {data,error}=await db.from("community_rooms").select("id,slug,name,description").order("name");
+ if(error)throw error;rooms=data||[];
+ if(!rooms.length){$("feed").innerHTML='<div class="empty">No discussion rooms are available yet.</div>';return}
+ active=rooms.find(r=>r.slug==="market-talk")||rooms[0];renderRooms();await chooseRoom(active.id);
+}
+function renderRooms(){
+ $("rooms").innerHTML=rooms.map(r=>'<button class="room '+(active&&active.id===r.id?"active":"")+'" type="button" data-room="'+r.id+'"><span class="coin">'+esc(r.slug==="bitcoin"?"₿":r.slug==="ethereum"?"Ξ":r.slug==="altcoins"?"ALT":"KC")+'</span><b>'+esc(r.name)+'</b></button>').join("");
+ $("rooms").querySelectorAll("[data-room]").forEach(b=>b.addEventListener("click",()=>chooseRoom(b.dataset.room)));
+}
+async function chooseRoom(id){active=rooms.find(r=>r.id===id);if(!active)return;renderRooms();$("roomTitle").textContent=active.name;$("roomDesc").textContent=active.description;await loadFeed()}
+async function loadFeed(){
+ if(!active)return;
+ const request=++feedRequest,room=active;
+ const {data:posts,error}=await db.from("community_posts").select("id,room_id,author_id,body,image_path,created_at").eq("room_id",room.id).order("created_at",{ascending:false}).limit(40);
+ if(request!==feedRequest)return;
+ if(error){$("feed").innerHTML='<div class="empty">'+esc(error.message)+'</div>';return}
+ const ids=(posts||[]).map(p=>p.id);
+ let comments=[];
+ if(ids.length){const q=await db.from("community_comments").select("id,post_id,author_id,body,created_at").in("post_id",ids).order("created_at",{ascending:true}).limit(400);if(request!==feedRequest)return;if(q.error){$("feed").innerHTML='<div class="empty">'+esc(q.error.message)+'</div>';return}comments=q.data||[]}
+ const authorIds=[...new Set([...(posts||[]).map(p=>p.author_id),...comments.map(c=>c.author_id)])];
+ let names={};if(authorIds.length){const p=await db.from("chat_profiles").select("user_id,display_name").in("user_id",authorIds);if(request!==feedRequest)return;if(!p.error)(p.data||[]).forEach(x=>names[x.user_id]=x.display_name)}
+ if(!(posts||[]).length){$("feed").innerHTML='<div class="empty">No discussions here yet. Start the first conversation!</div>';return}
+ const signedMap={};const imagePaths=[...new Set((posts||[]).map(p=>p.image_path).filter(Boolean))];if(imagePaths.length){const signed=await db.storage.from("community-media").createSignedUrls(imagePaths,3600);if(!signed.error)(signed.data||[]).forEach(x=>{signedMap[x.path]=x.signedUrl})}
+ $("feed").innerHTML=posts.map(p=>{
+  const list=comments.filter(c=>c.post_id===p.id);
+  return '<article class="post"><div class="post-top"><span class="avatar">'+esc(initials(names[p.author_id]||"Member"))+'</span><span class="by"><strong>'+esc(names[p.author_id]||"K-CYPHER member")+'</strong><small>'+esc(when(p.created_at))+'</small></span><span class="room-tag">'+esc(room.name)+'</span></div><div class="body">'+esc(p.body)+'</div>'+(p.image_path&&signedMap[p.image_path]?'<a href="'+esc(signedMap[p.image_path])+'" target="_blank" rel="noopener"><img class="post-image" src="'+esc(signedMap[p.image_path])+'" alt="Chart or screenshot shared in this discussion" loading="lazy"></a>':'')+'<div class="post-actions"><button class="report-btn" type="button" data-report-kind="post" data-report-id="'+esc(p.id)+'">Report post</button></div><div class="comments">'+(list.length?list.map(c=>'<div class="comment"><b>'+esc(names[c.author_id]||"Member")+'</b><small>'+esc(when(c.created_at))+'</small><div>'+esc(c.body)+'</div><button class="report-btn comment-report" type="button" data-report-kind="comment" data-report-id="'+esc(c.id)+'">Report</button></div>').join(""):'<div class="hint">No replies yet.</div>')+'<form class="reply" data-reply="'+p.id+'"><input name="comment" maxlength="1000" aria-label="Write a reply" placeholder="Write a reply…" required><button type="submit">Reply</button></form></div></article>';
+ }).join("");
+ $("feed").querySelectorAll("[data-reply]").forEach(f=>f.addEventListener("submit",reply));
+ $("feed").querySelectorAll("[data-report-kind]").forEach(b=>b.addEventListener("click",()=>reportContent(b.dataset.reportKind,b.dataset.reportId)));
+}
+async function publishPost(e){
+ e.preventDefault();const body=$("postBody").value.trim(),file=$("postImage").files&&$("postImage").files[0];if((!body&&!file)||!active)return;
+ if(file&&(!["image/jpeg","image/png","image/webp","image/gif"].includes(file.type)||file.size>5*1024*1024)){toast("Choose a supported image up to 5 MB.");return}
+ $("postBtn").disabled=true;let imagePath=null;
+ try{
+  if(file){const ext={"image/jpeg":"jpg","image/png":"png","image/webp":"webp","image/gif":"gif"}[file.type];imagePath=me.id+"/"+crypto.randomUUID()+"."+ext;const up=await db.storage.from("community-media").upload(imagePath,file,{cacheControl:"3600",upsert:false,contentType:file.type});if(up.error)throw up.error}
+  const {error}=await db.from("community_posts").insert({room_id:active.id,author_id:me.id,body,image_path:imagePath});
+  if(error)throw error;
+  $("postBody").value="";$("postImage").value="";const preview=$("imagePreview");preview.hidden=true;preview.removeAttribute("src");if(window._kcPreviewUrl){URL.revokeObjectURL(window._kcPreviewUrl);window._kcPreviewUrl=null}toast("Your discussion is published.");await loadFeed();
+ }catch(error){if(imagePath)await db.storage.from("community-media").remove([imagePath]);toast("Post not published: "+(error.message||"Please try again."))}
+ finally{$("postBtn").disabled=false}
+}
+async function reportContent(kind,id){
+ const raw=window.prompt("Report reason: spam, scam, abuse, misinformation or other","spam");if(raw===null)return;const reason=raw.trim().toLowerCase();if(!["spam","scam","abuse","misinformation","other"].includes(reason)){toast("Please enter one listed report reason.");return}
+ const details=window.prompt("Optional details (max 500 characters)","")||"";const row={reporter_id:me.id,reason,details:details.slice(0,500)};row[kind==="post"?"post_id":"comment_id"]=id;
+ const {error}=await db.from("community_reports").insert(row);if(error){toast(error.code==="23505"?"You already reported this item.":"Report not submitted: "+error.message);return}toast("Report submitted for moderator review.");
+}
+async function reply(e){
+ e.preventDefault();const form=e.currentTarget,input=form.elements.comment,body=input.value.trim();if(!body)return;
+ const btn=form.querySelector("button");btn.disabled=true;
+ const {error}=await db.from("community_comments").insert({post_id:form.dataset.reply,author_id:me.id,body});
+ btn.disabled=false;if(error){toast("Reply not sent: "+error.message);return}
+ input.value="";toast("Reply added.");await loadFeed();
+}
+start().catch(e=>{say("Community setup issue: "+(e.message||"Please try again."));console.error(e)});
+})();
+
+</script>
+<script id="kc-community-shell-script">
+(()=>{const section=document.getElementById("kc-community-section"),open=document.getElementById("kc-community-open"),dashboard=document.querySelector(".w"),header=dashboard&&dashboard.querySelector("header");if(!section||!open||!dashboard||!header)return;if(section.parentElement!==dashboard)header.insertAdjacentElement("afterend",section);const setView=community=>{for(const child of dashboard.children){if(child===header||child===section||child.id==="mnp")continue;child.hidden=community;}section.hidden=!community;open.setAttribute("aria-expanded",String(community));window.scrollTo({top:0,behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});};open.setAttribute("aria-controls","kc-community-section");open.setAttribute("aria-expanded","false");open.addEventListener("click",()=>setView(true));if(location.hash==="#community")setView(true);window.addEventListener("hashchange",()=>{if(location.hash==="#community")setView(true)});})();
+</script>
+<script>
+(()=> {
+  const status=document.getElementById('kc-apk-status');
+  const link=document.getElementById('kc-apk-link');
+  if(!status||!link)return;
+  const releasesUrl='https://github.com/kohinoorprime/KOHINOOR-CYPHER-ANDROID-/releases';
+  fetch('https://api.github.com/repos/kohinoorprime/KOHINOOR-CYPHER-ANDROID-/releases/latest',{
+    headers:{'Accept':'application/vnd.github+json'}
+  }).then(response=>{
+    if(!response.ok)throw new Error('No published release');
+    return response.json();
+  }).then(release=>{
+    const asset=(release.assets||[]).find(item=>item.name==='app-release.apk'&&typeof item.browser_download_url==='string');
+    if(!asset||!asset.browser_download_url.startsWith('https://github.com/'))throw new Error('APK asset not published');
+    link.href=asset.browser_download_url;
+    link.textContent='Download Android APK';
+    status.textContent='Latest official release: '+(release.name||release.tag_name)+'.';
+  }).catch(()=>{
+    link.href=releasesUrl;
+    link.textContent='View Android releases';
+    status.textContent='A signed APK release is not published yet. The official download link will appear here after the first release.';
+  });
+})();
+</script>
+
+<!-- K-MIND unified workspace: additive dashboard overlay -->
+<style id="kc-kmind-workspace-style">
+#kc-kmind-overlay{position:fixed;inset:0;z-index:10050;background:rgba(5,7,10,.86);display:none;align-items:center;justify-content:center;padding:clamp(8px,2vw,24px)}
+#kc-kmind-overlay.is-open{display:flex}
+#kc-kmind-shell{width:min(1180px,100%);height:min(900px,96dvh);background:#0b0b0a;border:1px solid #8c6d2b;border-radius:18px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 24px 90px #000b}
+#kc-kmind-bar{display:flex;align-items:center;gap:10px;padding:10px 12px;background:#14130f;border-bottom:1px solid #39301e;color:#f5f0e4}
+#kc-kmind-brand{font-weight:800;letter-spacing:.1em;color:#f0d58d;margin-right:auto}
+.kc-kmind-tab,.kc-kmind-close{min-height:42px;border:1px solid #514225;border-radius:10px;background:#211e17;color:#f0d58d;padding:8px 13px;font-weight:700;cursor:pointer}
+.kc-kmind-tab[aria-selected="true"]{background:linear-gradient(145deg,#e8c875,#a77b24);color:#151108;border-color:#e8c875}
+.kc-kmind-close{font-size:20px;line-height:1;padding:7px 13px}
+#kc-kmind-frame{border:0;width:100%;flex:1;min-height:0;background:#0b0b0a}
+#kc-kmind-launch{width:100%;text-align:left;cursor:pointer}
+@media(max-width:560px){#kc-kmind-overlay{padding:0}#kc-kmind-shell{height:100dvh;border-radius:0;border-left:0;border-right:0}#kc-kmind-bar{gap:6px;padding:8px}#kc-kmind-brand{font-size:12px}.kc-kmind-tab{padding:7px 9px;font-size:12px}.kc-kmind-close{padding:6px 10px}}
+</style>
+<div id="kc-kmind-overlay" aria-hidden="true">
+  <section id="kc-kmind-shell" role="dialog" aria-modal="true" aria-label="K-MIND unified workspace">
+    <div id="kc-kmind-bar">
+      <div id="kc-kmind-brand">✦ K-MIND WORKSPACE</div>
+      <button class="kc-kmind-tab" type="button" data-kc-kmind-tab="chat" aria-selected="true">✧ AI Chat</button>
+      <button class="kc-kmind-tab" type="button" data-kc-kmind-tab="learn" aria-selected="false">🧠 Learning</button>
+      <button class="kc-kmind-close" type="button" aria-label="Close K-MIND">×</button>
+    </div>
+    <iframe id="kc-kmind-frame" title="K-MIND AI Chat" src="about:blank" loading="lazy" allow="microphone; clipboard-read; clipboard-write"></iframe>
+  </section>
+</div>
+<script id="kc-kmind-unified-workspace">
+(()=> {
+  const overlay=document.getElementById('kc-kmind-overlay');
+  const frame=document.getElementById('kc-kmind-frame');
+  const closeBtn=overlay?.querySelector('.kc-kmind-close');
+  const tabButtons=[...overlay.querySelectorAll('[data-kc-kmind-tab]')];
+  if(!overlay||!frame||!closeBtn)return;
+  let active='chat',lastFocus=null;
+  const urls={chat:'./k-mind-chat.html',learn:'./k-mind.html'};
+  function setTab(tab){
+    if(!urls[tab])return;
+    active=tab;
+    tabButtons.forEach(b=>b.setAttribute('aria-selected',String(b.dataset.kcKmindTab===tab)));
+    frame.title=tab==='chat'?'K-MIND AI Chat':'K-MIND Learning Workspace';
+    if(frame.dataset.view!==tab){frame.dataset.view=tab;frame.src=urls[tab];}
+  }
+  function open(tab='chat'){
+    lastFocus=document.activeElement;
+    overlay.classList.add('is-open');
+    overlay.setAttribute('aria-hidden','false');
+    document.body.style.overflow='hidden';
+    setTab(tab);
+    closeBtn.focus();
+  }
+  function close(){
+    overlay.classList.remove('is-open');
+    overlay.setAttribute('aria-hidden','true');
+    document.body.style.overflow='';
+    if(lastFocus&&typeof lastFocus.focus==='function')lastFocus.focus();
+  }
+  closeBtn.addEventListener('click',close);
+  tabButtons.forEach(b=>b.addEventListener('click',()=>setTab(b.dataset.kcKmindTab)));
+  overlay.addEventListener('click',e=>{if(e.target===overlay)close();});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&overlay.classList.contains('is-open'))close();});
+  document.addEventListener('click',e=>{
+    const link=e.target.closest('a[href="./k-mind-chat.html"],a[href="./k-mind.html"]');
+    if(!link)return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    open(link.getAttribute('href').includes('chat')?'chat':'learn');
+  },true);
+  const menu=document.getElementById('mnp');
+  const heading=[...(menu?.querySelectorAll('.ml')||[])].find(el=>el.textContent.trim()==='K-MIND WORKSPACE');
+  if(heading&&!menu.querySelector('#kc-kmind-launch')){
+    const launch=document.createElement('button');
+    launch.type='button';launch.id='kc-kmind-launch';launch.className='mi';
+    launch.style.cssText='--c1:#CA8A04';
+    launch.innerHTML='<i class="ic" aria-hidden="true">✦</i><span class="kt">Open K-MIND Workspace</span>';
+    launch.addEventListener('click',()=>{open('chat');const m=document.getElementById('mnp');if(m)m.classList.remove('open');const mb=document.getElementById('mn');if(mb)mb.setAttribute('aria-expanded','false');});
+    heading.insertAdjacentElement('afterend',launch);
+  }
+  frame.addEventListener('load',()=>{
+    try{
+      frame.contentDocument.addEventListener('click',e=>{
+        const a=e.target.closest('a[href="./index.html"],a[href="index.html"]');
+        if(a){e.preventDefault();close();}
+      },true);
+    }catch(_){}
+  });
+})();
+</script>
+
+
+<!-- K-CYPHER Automation: integrated feature inside the main dashboard (not a separate page) -->
+<style id="kc-automation-style">
+#kc-automation-panel{position:fixed;inset:0;z-index:10060;display:none;overflow:auto;background:#080808;color:#f4f0e7;padding:clamp(12px,3vw,30px)}
+#kc-automation-panel.is-open{display:block}
+#kc-automation-panel .kc-auto-shell{max-width:1120px;margin:0 auto}
+#kc-automation-panel .kc-auto-head{display:flex;align-items:center;justify-content:space-between;gap:14px;border-bottom:1px solid #49391e;padding-bottom:16px}
+#kc-automation-panel .kc-auto-title{font-size:clamp(24px,4vw,36px);font-weight:850;color:#e0bb68;margin:18px 0 6px}
+#kc-automation-panel .kc-auto-copy{color:#c5bdad;max-width:760px}
+#kc-automation-panel .kc-auto-close{min-height:44px;padding:8px 14px;border:1px solid #6a5122;border-radius:10px;background:#1b1811;color:#f0d58d;font-weight:700}
+#kc-automation-panel .kc-auto-notice{margin:18px 0;padding:13px 15px;border:1px solid #6a5122;border-radius:12px;background:#17130b;color:#ead9b5}
+#kc-automation-panel .kc-auto-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:12px;margin-top:16px}
+#kc-automation-panel .kc-auto-card{background:#141414;border:1px solid #3a3020;border-radius:14px;padding:16px;min-height:160px}
+#kc-automation-panel .kc-auto-num{font-size:11px;letter-spacing:.14em;color:#d6ad55;font-weight:800}
+#kc-automation-panel .kc-auto-card h3{font-size:17px;margin:8px 0}
+#kc-automation-panel .kc-auto-card p{font-size:13px;color:#b9b2a4;margin:0}
+#kc-automation-panel .kc-auto-state{display:inline-block;margin-top:12px;border:1px solid #6a5122;border-radius:999px;padding:3px 9px;color:#e6bd65;font-size:10px;font-weight:800}
+@media(max-width:560px){#kc-automation-panel{padding:12px}#kc-automation-panel .kc-auto-head{align-items:flex-start}}
+</style>
+<section id="kc-automation-panel" aria-hidden="true" aria-labelledby="kc-automation-title">
+ <div class="kc-auto-shell">
+  <header class="kc-auto-head"><div><div style="font-size:12px;letter-spacing:.16em;color:#d6ad55;font-weight:800">KOHINOOR CYPHER · MAIN SYSTEM</div><div class="kc-auto-title" id="kc-automation-title">Automation &amp; AI Control Center</div></div><button class="kc-auto-close" id="kc-automation-close" type="button">← Back to Dashboard</button></header>
+  <p class="kc-auto-copy">Automation is a built-in K-CYPHER feature. It shares the main dashboard, account and navigation; it is not a separate application.</p>
+  <div class="kc-auto-notice" role="status"><strong>Integration status:</strong> These eight areas are shown here as planned modules. Live connections will only be marked active after their services and permissions are verified.</div>
+  <div class="kc-auto-title" style="font-size:22px;margin-top:34px">K-CYPHER AI Intelligence</div>
+  <p class="kc-auto-copy">Eight AI capabilities planned inside the same dashboard. These are roadmap modules, not live AI services yet.</p>
+  <div class="kc-auto-grid" aria-label="Eight AI intelligence modules">
+   <article class="kc-auto-card"><div class="kc-auto-num">AI 01 · MARKET</div><h3>AI Market Brain</h3><p>Market trend and sentiment summaries using verified public data.</p><span class="kc-auto-state">PLANNED</span></article>
+   <article class="kc-auto-card"><div class="kc-auto-num">AI 02 · INDICATORS</div><h3>Smart Signal Engine</h3><p>Combined EMA 9/21, RSI, MACD and VWAP educational analysis.</p><span class="kc-auto-state">PLANNED</span></article>
+   <article class="kc-auto-card"><div class="kc-auto-num">AI 03 · SAFETY</div><h3>Risk Intelligence</h3><p>Explain volatility, uncertainty and common risk factors; no trade instructions.</p><span class="kc-auto-state">PLANNED</span></article>
+   <article class="kc-auto-card"><div class="kc-auto-num">AI 04 · RESEARCH</div><h3>Strategy Backtesting</h3><p>Test historical strategy rules with transparent assumptions and limitations.</p><span class="kc-auto-state">PLANNED</span></article>
+   <article class="kc-auto-card"><div class="kc-auto-num">AI 05 · ON-CHAIN</div><h3>Whale &amp; Volume Intelligence</h3><p>Summarize public large-transfer and volume data where reliable feeds exist.</p><span class="kc-auto-state">PLANNED</span></article>
+   <article class="kc-auto-card"><div class="kc-auto-num">AI 06 · NEWS</div><h3>News &amp; Sentiment AI</h3><p>Summarize sourced crypto news and distinguish facts from market commentary.</p><span class="kc-auto-state">PLANNED</span></article>
+   <article class="kc-auto-card"><div class="kc-auto-num">AI 07 · LEARNING</div><h3>AI Trading Coach</h3><p>Review virtual-practice history and explain learning opportunities.</p><span class="kc-auto-state">PLANNED</span></article>
+   <article class="kc-auto-card"><div class="kc-auto-num">AI 08 · DISCOVERY</div><h3>Smart Coin Scanner</h3><p>Scan the Top 100 list for observable trend, volume and momentum metrics.</p><span class="kc-auto-state">PLANNED</span></article>
+  </div>
+  <div class="kc-auto-title" style="font-size:22px;margin-top:34px">Automation Modules</div>
+  <div class="kc-auto-grid" aria-label="Eight automation modules">
+   <article class="kc-auto-card"><div class="kc-auto-num">01 · DEVELOPMENT</div><h3>GitHub Automation</h3><p>Repository checks, CI results, pull-request summaries and build status.</p><span class="kc-auto-state">INTEGRATION PENDING</span></article>
+   <article class="kc-auto-card"><div class="kc-auto-num">02 · WEB</div><h3>Web Automation</h3><p>Website availability, deployment health and scheduled site checks.</p><span class="kc-auto-state">INTEGRATION PENDING</span></article>
+   <article class="kc-auto-card"><div class="kc-auto-num">03 · ANDROID</div><h3>Android Automation</h3><p>APK build status, Android validation and release-readiness checks.</p><span class="kc-auto-state">INTEGRATION PENDING</span></article>
+   <article class="kc-auto-card"><div class="kc-auto-num">04 · MARKETS</div><h3>Trading Automation</h3><p>Educational EMA 9/21, RSI, MACD and VWAP scans and alerts. No order execution.</p><span class="kc-auto-state">INTEGRATION PENDING</span></article>
+   <article class="kc-auto-card"><div class="kc-auto-num">05 · LEARNING</div><h3>K-MIND Automation</h3><p>Knowledge indexing, learning refresh and reviewable learning tasks.</p><span class="kc-auto-state">INTEGRATION PENDING</span></article>
+   <article class="kc-auto-card"><div class="kc-auto-num">06 · COMMUNITY</div><h3>Community Automation</h3><p>Spam and abuse detection with human review before moderation actions.</p><span class="kc-auto-state">INTEGRATION PENDING</span></article>
+   <article class="kc-auto-card"><div class="kc-auto-num">07 · PROTECTION</div><h3>Security Automation</h3><p>Health checks, secret-safe logs, backup verification and alerts.</p><span class="kc-auto-state">INTEGRATION PENDING</span></article>
+   <article class="kc-auto-card"><div class="kc-auto-num">08 · CONTROL</div><h3>System Control</h3><p>Run history, audit trail, permissions and pause/resume controls.</p><span class="kc-auto-state">INTEGRATION PENDING</span></article>
+  </div>
+ </div>
+</section>
+<script id="kc-automation-controller">
+(()=>{const panel=document.getElementById('kc-automation-panel'),open=document.getElementById('kc-automation-open'),close=document.getElementById('kc-automation-close'),menu=document.getElementById('mnp'),menuButton=document.getElementById('mn');if(!panel||!open||!close)return;let lastFocus=null;function show(){lastFocus=document.activeElement;panel.classList.add('is-open');panel.setAttribute('aria-hidden','false');document.body.style.overflow='hidden';if(menu)menu.classList.remove('open');if(menuButton)menuButton.setAttribute('aria-expanded','false');close.focus();}function hide(){panel.classList.remove('is-open');panel.setAttribute('aria-hidden','true');document.body.style.overflow='';if(lastFocus&&typeof lastFocus.focus==='function')lastFocus.focus();}open.addEventListener('click',show);close.addEventListener('click',hide);document.addEventListener('keydown',e=>{if(e.key==='Escape'&&panel.classList.contains('is-open'))hide();});})();
+</script>
+
+<script src="./k-prime-shell.js" defer></script>
+</body>
+</html>+fmt(v):'—',pctSafe=v=>Number.isFinite(v)?v.toFixed(2):'—';
+  const risk=result.risk;
+  const ageSeconds=Math.max(0,Math.round(age/1000));
+  const source=(PROVS[PV]&&PROVS[PV].n)||'Exchange fallback';
+  host.innerHTML='<div class="sig '+color+'" style="font-size:30px">'+result.signal+'</div>'+
+    '<div class="kv"><span>Setup score · heuristic</span><b>'+result.confidence+'%</b></div>'+
+    '<div class="bar"><i style="width:'+result.confidence+'%"></i></div>'+
+    '<div class="kv"><span>EMA 9 / 21</span><b>'+fmtSafe(ind.ema9)+' / '+fmtSafe(ind.ema21)+'</b></div>'+
+    '<div class="kv"><span>RSI 14</span><b>'+pctSafe(ind.rsi14)+'</b></div>'+
+    '<div class="kv"><span>MACD / Signal</span><b>'+pctSafe(ind.macd)+' / '+pctSafe(ind.macdSignal)+'</b></div>'+
+    '<div class="kv"><span>VWAP · candle window</span><b>'+fmtSafe(ind.vwap)+'</b></div>'+
+    '<div class="kv"><span>Entry reference</span><b>'+fmtSafe(risk?risk.entry:c[c.length-1].c)+'</b></div>'+
+    '<div class="kv"><span>Stop Loss</span><b class="dn">'+fmtSafe(risk&&risk.stopLoss)+'</b></div>'+
+    '<div class="kv"><span>Target 1 / 2</span><b class="up">'+fmtSafe(risk&&risk.target1)+' / '+fmtSafe(risk&&risk.target2)+'</b></div>'+
+    '<div class="mut" style="margin-top:8px">Source: '+source+' · '+sym+'/USDT · '+tf.toUpperCase()+' · candle cache '+ageSeconds+'s old · '+result.candleCount+' candles</div>'+
+    '<ul class="mut" style="padding-left:18px;margin:8px 0">'+result.reasons.slice(0,5).map(x=>'<li>'+x.replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]))+'</li>').join('')+'</ul>'+
+    '<div class="mut">'+result.disclaimer+'</div>';
+}
+function render(c){renderKPrimeLive(c);const A=analyse(c),p=A.p,ch=(p/open0[sym+tf]-1)*100;
 $('ct').textContent=sym+'/USDT · '+tf.toUpperCase();
 $('price').innerHTML=`<div class="px ${ch>=0?'up':'dn'}">$${fmt(p)} <small style="font-size:14px">${ch>=0?'+':''}${ch.toFixed(2)}%</small></div>${hsp(c)}`;
 draw(c,A);
