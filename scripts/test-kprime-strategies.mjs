@@ -65,8 +65,7 @@ const rangeCloses = Array.from({ length: 80 }, () => 100);
 for (let i = 65; i < 80; i += 1) rangeCloses[i] = 100 - (i - 64) * 0.07;
 const rangeCandles = rangeCloses.map((close, i) => {
   const open = i ? rangeCloses[i - 1] : close;
-  return { open, high: Math.max(open, close) + 1.5,
-    low: Math.min(open, close) - 1.5, close, volume: 100 };
+  return { open, high: 101.5, low: 98.5, close, volume: 100 };
 });
 const rangeFade = evaluate({ candles: rangeCandles, regime: { regime: 'RANGE / SIDEWAYS' } });
 assert.equal(rangeFade.strategies[4].status, 'WATCH LONG');
