@@ -114,6 +114,7 @@
     overlay.setAttribute("aria-hidden","true");
     document.body.style.overflow="";
     frame.src="about:blank";
+    home.hidden=false;frame.hidden=true;
     launch.focus();
   }
   overlay.querySelector("#kp-prime-open-market").addEventListener("click",()=>selectTab("market"));
