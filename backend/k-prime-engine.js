@@ -106,7 +106,9 @@
     const closes = candles.map(c => c.close);
     const fast = ema(closes, 9);
     const slow = ema(closes, 21);
-    const macdLine = ema(closes, 12).map((value, i) => value - ema(closes, 26)[i]);
+    const macdFast = ema(closes, 12);
+    const macdSlow = ema(closes, 26);
+    const macdLine = macdFast.map((value, i) => value - macdSlow[i]);
     const macdSignal = ema(macdLine, 9);
     const histogram = macdLine[count - 1] - macdSignal[count - 1];
     const currentRsi = rsi(closes, 14);
@@ -200,12 +202,13 @@
         macdSignal: macdSignal[count - 1],
         macdHistogram: histogram,
         vwap: currentVwap,
+        vwapMethod: "cumulative across supplied candle window (not session-reset)",
         atr14: currentAtr,
         volumeRatio,
         momentumPct: momentum
       },
       risk,
-      disclaimer: "Heuristic market analysis only; confidence is not a calibrated probability and no order is placed."
+      disclaimer: "Heuristic market analysis only; confidence is not a calibrated probability. VWAP uses the supplied candle window, not a session reset. No order is placed."
     };
   }
 
