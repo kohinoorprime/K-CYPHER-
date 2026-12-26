@@ -55,4 +55,29 @@ const rangeContext = evaluate({ candles: up, regime: { regime: 'RANGE / SIDEWAYS
 assert.equal(rangeContext.strategies[0].status, 'BLOCKED');
 assert.equal(rangeContext.strategies[4].name, 'Range Reversion');
 
+const breakoutCandles = Array.from({ length: 79 }, () =>
+  ({ open: 100, high: 101, low: 99, close: 100, volume: 100 }));
+breakoutCandles.push({ open: 100, high: 102.5, low: 100, close: 102, volume: 250 });
+const breakout = evaluate({ candles: breakoutCandles, regime: { regime: 'TRANSITION / MIXED' } });
+assert.equal(breakout.strategies[1].status, 'WATCH LONG');
+
+const rangeCloses = Array.from({ length: 80 }, () => 100);
+for (let i = 65; i < 80; i += 1) rangeCloses[i] = 100 - (i - 64) * 0.07;
+const rangeCandles = rangeCloses.map((close, i) => {
+  const open = i ? rangeCloses[i - 1] : close;
+  return { open, high: Math.max(open, close) + 1.5,
+    low: Math.min(open, close) - 1.5, close, volume: 100 };
+});
+const rangeFade = evaluate({ candles: rangeCandles, regime: { regime: 'RANGE / SIDEWAYS' } });
+assert.equal(rangeFade.strategies[4].status, 'WATCH LONG');
+
+const breakoutOutsideRange = evaluate({
+  candles: breakoutCandles,
+  regime: { regime: 'TRANSITION / MIXED' }
+});
+assert.notEqual(breakoutOutsideRange.strategies[4].status, 'WATCH SHORT');
+
+assert.equal(trendUp.strategies[2].status, 'WATCH LONG');
+assert.equal(trendUp.strategies[3].status, 'WATCH LONG');
+
 process.stdout.write('K-PRIME multi-strategy engine tests passed.\\n');
