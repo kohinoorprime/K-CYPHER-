@@ -7,7 +7,7 @@ const css='#kc-kprime{position:fixed;inset:0;z-index:10080;display:none;overflow
 function feed(){try{return typeof window.KPrimeFeed==='function'?window.KPrimeFeed():null}catch(_){return null}}
 function screenerRows(){
  const rows=[...document.querySelectorAll('#kc-market-screener tbody tr')];
- return rows.map(tr=>{const c=[...tr.querySelectorAll('td')].map(x=>x.textContent.trim());if(c.length<4)return null;const p=Number(c[1].replace(/[$,]/g,'')),ch=parseFloat(c[2].replace('%','')),raw=c[3].replace(/[$,]/g,''),m=raw.match(/^([0-9.]+)\\s*([KMB])?/i),factor=m&&m[2]?({K:1e3,M:1e6,B:1e9}[m[2].toUpperCase()]||1):1,v=m?Number(m[1])*factor:null;return{symbol:c[0],price:Number.isFinite(p)?p:null,change:Number.isFinite(ch)?ch:null,volume:Number.isFinite(v)?v:null,volumeLabel:c[3]}}).filter(Boolean);
+ return rows.map(tr=>{const c=[...tr.querySelectorAll('td')].map(x=>x.textContent.trim());if(c.length<4)return null;const p=Number(c[1].replace(/[$,]/g,'')),ch=parseFloat(c[2].replace('%','')),raw=c[3].replace(/[$,]/g,''),m=raw.match(/^([0-9.]+)\s*([KMB])?/i),factor=m&&m[2]?({K:1e3,M:1e6,B:1e9}[m[2].toUpperCase()]||1):1,v=m?Number(m[1])*factor:null;return{symbol:c[0],price:Number.isFinite(p)?p:null,change:Number.isFinite(ch)?ch:null,volume:Number.isFinite(v)?v:null,volumeLabel:c[3]}}).filter(Boolean);
 }
 function vwap(c){let pv=0,vol=0;for(const x of c||[]){const v=Number(x.volume)||0,typ=(Number(x.high)+Number(x.low)+Number(x.close))/3;if(v>0&&Number.isFinite(typ)){pv+=typ*v;vol+=v}}return vol?pv/vol:null}
 function calculate(f,screen){
