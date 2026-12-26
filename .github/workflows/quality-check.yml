@@ -45,6 +45,8 @@ jobs:
       - name: Check Supabase and profile JavaScript syntax
         run: |
           node --check backend/supabase-client.js
+          node --check backend/firebase-push.js
+          node --check firebase-messaging-sw.js
           node --check backend/supabase-app-bridge.js
           node --check backend/profile-manager.js
           node --check backend/bottom-navigation.js
