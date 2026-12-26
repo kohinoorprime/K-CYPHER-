@@ -40,7 +40,7 @@
       symbol,
       interval,
       days = 90,
-      maxPages = 10,
+      maxPages = 30,
       pageLimit = 1000,
       pauseMs = 120,
       now = Date.now(),
