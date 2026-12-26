@@ -17,7 +17,7 @@ function calculate(f,screen){
  if(a){parts.push({name:'EMA 9 / 21',value:a.ema9>a.ema21?'Above / bullish':a.ema9<a.ema21?'Below / bearish':'Flat',score:a.ema9>a.ema21?1:a.ema9<a.ema21?-1:0});
  const r=Number(a.rsi);parts.push({name:'RSI (14)',value:Number.isFinite(r)?r.toFixed(1):'Unavailable',score:r>55&&r<70?1:r<45&&r>30?-1:0});
  const h=Number(a.macdHistogram);parts.push({name:'MACD histogram',value:Number.isFinite(h)?(h>0?'Positive':'Negative'):'Unavailable',score:Number.isFinite(h)?(h>0?1:-1):0});
- parts.push({name:'VWAP position',value:vw==null?'Unavailable':price>vw?'Above VWAP':'Below VWAP',score:vw==null||!Number.isFinite(price)?0:price>vw?1:price<vw?-1:0});
+ parts.push({name:'VWAP position',value:vw==null||!Number.isFinite(price)?'Unavailable':price>vw?'Above VWAP':price<vw?'Below VWAP':'At VWAP',score:vw==null||!Number.isFinite(price)?0:price>vw?1:price<vw?-1:0});
  const selected=mt.filter(x=>['5m','15m','1h','4h'].includes(x.name)&&x.trend!=null),votes=selected.reduce((s,x)=>s+Math.sign(x.trend),0);
  if(selected.length)parts.push({name:'Multi-timeframe',value:selected.filter(x=>x.trend>0).length+' up / '+selected.filter(x=>x.trend<0).length+' down',score:votes>1?1:votes< -1?-1:0});
  }
