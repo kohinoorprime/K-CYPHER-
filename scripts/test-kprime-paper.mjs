@@ -48,7 +48,7 @@ assert.equal(metrics.totalTrades,3);
 assert.equal(metrics.wins,1);
 assert.equal(metrics.losses,1);
 assert.equal(metrics.breakeven,1);
-assert.equal(metrics.winRatePct,100/3);
+assert.ok(Math.abs(metrics.winRatePct-(100/3))<1e-9);
 assert.equal(metrics.pending,1);
 assert.ok(metrics.maxDrawdownR>=0);
 assert.equal(createRecord({...signal,stopLoss:101},{now:0}),null);
