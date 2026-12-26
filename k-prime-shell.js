@@ -67,7 +67,7 @@
     tabs.forEach(tab=>tab.setAttribute("aria-current",tab.dataset.kpFeature===feature?"page":"false"));
     if(feature==="market"){
       viewTitle.textContent="K-PRIME Market Dashboard";
-      frame.src="./index.html#market";
+      close();
       return;
     }
     if(feature==="analysis"){
@@ -103,7 +103,6 @@
     overlay.setAttribute("aria-hidden","false");
     document.body.style.overflow="hidden";
     const m=document.getElementById("mnp");if(m)m.classList.remove("open");
-    if(active==="market")frame.src="./index.html#market";
   }
   function close(){
     overlay.classList.remove("open");
