@@ -11,7 +11,7 @@
   const style = document.createElement("style");
   style.id = "kc-mobile-menu-fix";
   style.textContent = [
-    "#mn{position:relative!important;z-index:10002!important;min-width:44px!important;min-height:44px!important;touch-action:manipulation!important;pointer-events:auto!important}",
+    "#mn{z-index:10002!important;min-width:44px!important;min-height:44px!important;touch-action:manipulation!important;pointer-events:auto!important}",
     "#mnp{z-index:10001!important;max-width:min( min(92vw,360px), calc(100vw - 24px) )!important;max-height:calc(100dvh - 84px)!important;overflow-y:auto!important;overscroll-behavior:contain!important;-webkit-overflow-scrolling:touch!important}",
     "#mnp.open{display:block!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important}",
     "#mnp button.mi,#mnp a.mi{min-height:44px!important;touch-action:manipulation!important}"
