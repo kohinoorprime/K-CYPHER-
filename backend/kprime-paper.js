@@ -95,7 +95,10 @@
         const gap=r.direction===1?c.open<r.stopLoss:c.open>r.stopLoss;
         return closeTrade(r,c,gap?c.open:r.stopLoss,'stop');
       }
-      if (targetHit) return closeTrade(r,c,r.takeProfit,'target');
+      if (targetHit) {
+        const favorableTargetGap=r.direction===1?c.open>r.takeProfit:c.open<r.takeProfit;
+        return closeTrade(r,c,favorableTargetGap?c.open:r.takeProfit,'target');
+      }
       if (r.barsHeld>=r.maxHoldBars) return closeTrade(r,c,c.close,'time');
     }
     return r;
