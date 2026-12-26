@@ -4,33 +4,31 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { simulateTrade, summarizeTrades } = require('../backend/kprime-backtest.js');
 
-const candles = [
-  { high: 101, low: 99, close: 100 },
-  { high: 111, low: 99, close: 108 },
-  { high: 102, low: 98, close: 100 }
-];
-
-const sameBarStop = simulateTrade({
-  candles,
-  entryIndex: 0,
+const sameBarTarget = simulateTrade({
+  candles: [
+    { open: 99, high: 101, low: 98, close: 100 },
+    { open: 100, high: 111, low: 99, close: 108 },
+    { open: 108, high: 109, low: 98, close: 100 }
+  ],
+  entryIndex: 1,
   direction: 1,
   entryPrice: 100,
   stopLoss: 95,
   takeProfit: 110,
-  maxHoldBars: 2,
+  maxHoldBars: 1,
   feeBpsPerSide: 0,
   slippageBpsPerSide: 0
 });
-assert.equal(sameBarStop.exitReason, 'target', 'the first test candle should hit target');
+assert.equal(sameBarTarget.exitReason, 'target', 'entry candle must be checked for target hits');
+assert.equal(sameBarTarget.exitIndex, 1);
 
-const stopFirstCandles = [
-  { high: 100, low: 100, close: 100 },
-  { high: 111, low: 94, close: 105 },
-  { high: 100, low: 99, close: 100 }
-];
 const ambiguousBar = simulateTrade({
-  candles: stopFirstCandles,
-  entryIndex: 0,
+  candles: [
+    { open: 99, high: 101, low: 98, close: 100 },
+    { open: 100, high: 111, low: 94, close: 105 },
+    { open: 105, high: 106, low: 99, close: 100 }
+  ],
+  entryIndex: 1,
   direction: 1,
   entryPrice: 100,
   stopLoss: 95,
@@ -44,11 +42,11 @@ assert.equal(ambiguousBar.outcome, 'loss');
 
 const timedOut = simulateTrade({
   candles: [
-    { high: 100, low: 100, close: 100 },
-    { high: 101, low: 99, close: 100.2 },
-    { high: 102, low: 99, close: 101 }
+    { open: 99, high: 101, low: 98, close: 100 },
+    { open: 100, high: 101, low: 99, close: 100.2 },
+    { open: 100.2, high: 102, low: 99, close: 101 }
   ],
-  entryIndex: 0,
+  entryIndex: 1,
   direction: 1,
   entryPrice: 100,
   stopLoss: 95,
@@ -64,10 +62,10 @@ assert.equal(timedOut.outcome, 'win');
 
 const costedTarget = simulateTrade({
   candles: [
-    { high: 100, low: 100, close: 100 },
-    { high: 110, low: 99, close: 109 }
+    { open: 99, high: 101, low: 98, close: 100 },
+    { open: 100, high: 110, low: 99, close: 109 }
   ],
-  entryIndex: 0,
+  entryIndex: 1,
   direction: 1,
   entryPrice: 100,
   stopLoss: 95,
@@ -82,10 +80,10 @@ assert.ok(costedTarget.slippageCostR > 0);
 
 const shortTarget = simulateTrade({
   candles: [
-    { high: 100, low: 100, close: 100 },
-    { high: 101, low: 89, close: 91 }
+    { open: 99, high: 101, low: 98, close: 100 },
+    { open: 100, high: 101, low: 89, close: 91 }
   ],
-  entryIndex: 0,
+  entryIndex: 1,
   direction: -1,
   entryPrice: 100,
   stopLoss: 105,
@@ -96,6 +94,42 @@ const shortTarget = simulateTrade({
 });
 assert.equal(shortTarget.exitReason, 'target');
 assert.ok(shortTarget.netR < shortTarget.grossR);
+
+const gapStop = simulateTrade({
+  candles: [
+    { open: 99, high: 101, low: 98, close: 100 },
+    { open: 100, high: 102, low: 99, close: 101 },
+    { open: 92, high: 96, low: 90, close: 94 }
+  ],
+  entryIndex: 1,
+  direction: 1,
+  entryPrice: 100,
+  stopLoss: 95,
+  takeProfit: 110,
+  maxHoldBars: 2,
+  feeBpsPerSide: 0,
+  slippageBpsPerSide: 0
+});
+assert.equal(gapStop.exitReason, 'stop');
+assert.equal(gapStop.exitPrice, 92, 'gap-through stop must use the worse candle open');
+
+const gapTarget = simulateTrade({
+  candles: [
+    { open: 99, high: 101, low: 98, close: 100 },
+    { open: 100, high: 102, low: 99, close: 101 },
+    { open: 112, high: 114, low: 111, close: 113 }
+  ],
+  entryIndex: 1,
+  direction: 1,
+  entryPrice: 100,
+  stopLoss: 95,
+  takeProfit: 110,
+  maxHoldBars: 2,
+  feeBpsPerSide: 0,
+  slippageBpsPerSide: 0
+});
+assert.equal(gapTarget.exitReason, 'target');
+assert.equal(gapTarget.exitPrice, 112, 'favorable target gap should fill at the candle open');
 
 const metrics = summarizeTrades([
   { outcome: 'win', exitReason: 'target', netR: 2, grossR: 2.2, feeCostR: 0.1, slippageCostR: 0.1 },
@@ -114,9 +148,21 @@ assert.equal(metrics.expectancyR, 0.5);
 assert.equal(metrics.maxDrawdownR, 1);
 assert.equal(metrics.totalNetR, 2);
 
-assert.equal(simulateTrade({ candles, entryIndex: 1, direction: 1, entryPrice: 100, stopLoss: 95, takeProfit: 110, maxHoldBars: 2 }), null,
-  'incomplete future horizon must not be counted');
-assert.equal(simulateTrade({ candles, entryIndex: 0, direction: 1, entryPrice: 100, stopLoss: 105, takeProfit: 110 }), null,
-  'invalid long stop must be rejected');
+assert.equal(simulateTrade({
+  candles: [
+    { open: 99, high: 101, low: 98, close: 100 },
+    { open: 100, high: 101, low: 99, close: 100 }
+  ],
+  entryIndex: 1, direction: 1, entryPrice: 100,
+  stopLoss: 95, takeProfit: 110, maxHoldBars: 2
+}), null, 'incomplete future horizon must not be counted');
+assert.equal(simulateTrade({
+  candles: [
+    { open: 99, high: 101, low: 98, close: 100 },
+    { open: 100, high: 101, low: 99, close: 100 }
+  ],
+  entryIndex: 1, direction: 1, entryPrice: 100,
+  stopLoss: 105, takeProfit: 110
+}), null, 'invalid long stop must be rejected');
 
-process.stdout.write('K-PRIME backtest unit tests passed.\n');
+process.stdout.write('K-PRIME backtest unit tests passed.\\n');
