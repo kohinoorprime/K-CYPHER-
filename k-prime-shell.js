@@ -5,7 +5,6 @@
   const targets=[
     menu.querySelector('[data-kc="studio"]'),
     menu.querySelector('a[href="./intelligence.html"]'),
-    menu.querySelector("#kc-community-open"),
     menu.querySelector('a[href="./k-mind-chat.html"]'),
     menu.querySelector('a[href="./k-mind.html"]'),
     menu.querySelector("#kc-automation-open")
@@ -46,9 +45,7 @@
       <p class="kp-prime-sub">One K-PRIME workspace. All connected capabilities use the same identity and navigation; market data and account services remain on their existing live sources.</p>
       <nav id="kp-prime-nav" aria-label="K-PRIME workspace">
         <button class="kp-prime-tab" type="button" data-kp-feature="market" aria-current="page">Market</button>
-        <button class="kp-prime-tab" type="button" data-kp-feature="analysis">Intelligence</button>
-        <button class="kp-prime-tab" type="button" data-kp-feature="studio">Signals</button>
-        <button class="kp-prime-tab" type="button" data-kp-feature="community">Community</button>
+        <button class="kp-prime-tab" type="button" data-kp-feature="signals">Signals</button>
         <button class="kp-prime-tab" type="button" data-kp-feature="ai">K-MIND</button>
         <button class="kp-prime-tab" type="button" data-kp-feature="automation">System</button>
       </nav>
@@ -70,26 +67,14 @@
       close();
       return;
     }
-    if(feature==="analysis"){
-      viewTitle.textContent="K-PRIME Intelligence";
+    if(feature==="signals"){
+      viewTitle.textContent="K-PRIME · Unified Signals";
       frame.src="./intelligence.html";
       return;
     }
     if(feature==="ai"){
       viewTitle.textContent="K-MIND · K-PRIME Intelligence";
       frame.src="./k-mind-chat.html";
-      return;
-    }
-    if(feature==="studio"){
-      close();
-      const target=document.querySelector('#mnp [data-kc="studio"]');
-      if(target)target.click();
-      return;
-    }
-    if(feature==="community"){
-      close();
-      const target=document.querySelector("#kc-community-open");
-      if(target)target.click();
       return;
     }
     if(feature==="automation"){
