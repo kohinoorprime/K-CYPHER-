@@ -38,7 +38,7 @@ const report = summarizeBenchmark([
 assert.equal(report.successfulRuns, 2);
 assert.equal(report.failedRuns, 1);
 assert.equal(report.combinedOutOfSample.totalTrades, 3);
-assert.equal(report.combinedOutOfSample.winRatePct, 100 / 3);
+assert.ok(Math.abs(report.combinedOutOfSample.winRatePct - 100 / 3) < 1e-9);
 assert.equal(report.combinedOutOfSample.totalNetR, 1);
 assert.equal(report.byInterval['15m'].totalTrades, 3);
 assert.equal(report.bySymbol.BTC.totalTrades, 2);
