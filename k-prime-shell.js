@@ -5,6 +5,7 @@
   const targets=[
     menu.querySelector('[data-kc="studio"]'),
     menu.querySelector('a[href="./intelligence.html"]'),
+    menu.querySelector("#kc-community-open"),
     menu.querySelector('a[href="./k-mind-chat.html"]'),
     menu.querySelector('a[href="./k-mind.html"]'),
     menu.querySelector("#kc-automation-open")
