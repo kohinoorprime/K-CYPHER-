@@ -559,7 +559,7 @@ async function tickers(){
       try{const rows=LTKP[i].p(await jget(LTKP[i].u,5000)),m={};
         if(i===0||i===1){
           const ranked=rows.filter(([pair,p,ch,v])=>pair.endsWith('USDT')&&/^[A-Z0-9]{2,16}USDT$/.test(pair)&&p>0&&Number.isFinite(v)&&v>0).sort((a,b)=>b[3]-a[3]).slice(0,100);
-          if(ranked.length>=50){COINS=Object.fromEntries(ranked.map(([pair,p])=>[pair.replace(/USDT$/,''),p]));ranked.forEach(([pair,p,ch])=>{const s=pair.replace(/USDT$/,'');m[s]={p,ch:isFinite(ch)?ch:0,v:Number.isFinite(+v)?+v:0}});ui()}
+          if(ranked.length>=50){COINS=Object.fromEntries(ranked.map(([pair,p])=>[pair.replace(/USDT$/,''),p]));ranked.forEach(([pair,p,ch,v])=>{const s=pair.replace(/USDT$/,'');m[s]={p,ch:isFinite(ch)?ch:0,v:Number.isFinite(v)?v:0}});ui()}
         }
         if(!Object.keys(m).length)rows.forEach(([s,p,ch,v])=>{if(COINS[s]!==undefined&&p>0)m[s]={p,ch:isFinite(ch)?ch:0,v:Number.isFinite(+v)?+v:0}});
         if(Object.keys(m).length>=Math.min(5,Object.keys(COINS).length)){
