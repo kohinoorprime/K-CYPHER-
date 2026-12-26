@@ -18,6 +18,10 @@ jobs:
           node-version: 22
       - name: Check inline JavaScript syntax
         run: node scripts/check-html.mjs
+      - name: Run K-PRIME backtest regression tests
+        run: |
+          node --check backend/kprime-backtest.js
+          node scripts/test-kprime-backtest.mjs
       - name: Test Automation Hub foundation
         run: node scripts/test-automation-hub.mjs
       - name: Run K-MIND bilingual retrieval tests
