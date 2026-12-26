@@ -16,7 +16,8 @@ const pageMock = async urlText => {
   const url = new URL(urlText);
   const start = Number(url.searchParams.get('startTime'));
   const limit = Number(url.searchParams.get('limit'));
-  const startIndex = Math.floor((start - base) / minute);
+  const pageStart = Math.max(start, base);
+  const startIndex = Math.floor((pageStart - base) / minute);
   const rows = [];
   for (let i = startIndex; i < startIndex + limit && i < 5; i += 1) {
     rows.push(row(base + i * minute));
