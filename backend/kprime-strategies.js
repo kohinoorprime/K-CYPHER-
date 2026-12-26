@@ -196,8 +196,8 @@
 
     const width = rangeHigh - rangeLow;
     const position = width > 0 ? (c.close - rangeLow) / width : 0.5;
-    const rangeLong = position <= 0.18 && rs[last] <= 40;
-    const rangeShort = position >= 0.82 && rs[last] >= 60;
+    const rangeLong = position >= 0 && position <= 0.18 && rs[last] <= 40;
+    const rangeShort = position >= 0.82 && position <= 1 && rs[last] >= 60;
     const rangeDirection = rangeLong ? 'LONG' : rangeShort ? 'SHORT' : 'NEUTRAL';
 
     const strategies = [
