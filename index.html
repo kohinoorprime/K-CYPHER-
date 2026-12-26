@@ -498,6 +498,7 @@ textarea:focus,input:focus{outline:2px solid var(--gold);outline-offset:1px}
 </div>
 
 <script src="./backend/kprime-backtest.js"></script>
+<script src="./backend/kprime-history.js"></script>
 <script>
 let COINS={BTC:67000,ETH:3400,SOL:150,BNB:590,XRP:0.62,ADA:0.45,DOGE:0.16,AVAX:36,LINK:15,DOT:7.2,LTC:82,TRX:0.12};
 const TFS=['1m','5m','15m','1h','4h','1d'];
@@ -1811,33 +1812,61 @@ setInterval(aiTick,60000);
 
 /* backtest */
 async function backtest(s){
-  const c=await candles(s,tf);if(!c||c.length<80)return null;
-  const engine=window.KPrimeBacktest;if(!engine)return null;
+  const engine=window.KPrimeBacktest,history=window.KPrimeHistory;
+  if(!engine||!history)return null;
   const cfg=prac().ai||{},minS=cfg.min==null?65:cfg.min;
   const feeBpsPerSide=Number.isFinite(Number(cfg.feeBps))?Number(cfg.feeBps):10;
   const slippageBpsPerSide=Number.isFinite(Number(cfg.slipBps))?Number(cfg.slipBps):5;
-  const maxHoldBars=24,trades=[];
-  let nextAvailable=45;
-  // Require a complete forward window; do not silently drop unresolved signals.
-  // Trades are sequential so their holding periods cannot overlap.
-  for(let i=45;i<=c.length-maxHoldBars-1;i++){
-    if(i<nextAvailable)continue;
-    const sub=c.slice(0,i+1),a=analyse(sub),dir=a.sg==='BUY'?1:a.sg==='SELL'?-1:0;
-    if(!dir||a.conf<minS)continue;
-    if((dir>0&&a.I.rs>70)||(dir<0&&a.I.rs<30))continue;
-    const lv=sltp(a,sub,dir);if(lv.rr<1.2)continue;
-    const trade=engine.simulateTrade({
-      candles:c,entryIndex:i,direction:dir,entryPrice:a.p,
-      stopLoss:lv.sl,takeProfit:lv.t1,maxHoldBars,
-      feeBpsPerSide,slippageBpsPerSide
-    });
-    if(!trade)continue;
-    trades.push(trade);
-    nextAvailable=trade.exitIndex+1;
-  }
-  return Object.assign(engine.summarizeTrades(trades),{
-    feeBpsPerSide,slippageBpsPerSide,maxHoldBars
+  const requestedDays=[30,90,180].includes(Number(cfg.historyDays))?Number(cfg.historyDays):90;
+  const maxHoldBars=24;
+  const loaded=await history.fetchHistoricalCandles({
+    symbol:s,interval:tf,days:requestedDays,maxPages:18,pageLimit:1000,pauseMs:150
   });
+  if(!loaded||!loaded.ok||loaded.candles.length<100)return{
+    error:loaded&&loaded.error?loaded.error:'insufficient_history',
+    history:loaded||null,maxHoldBars
+  };
+  const c=loaded.candles.map(x=>({
+    ...x,o:x.open,h:x.high,l:x.low,c:x.close,v:x.volume,t:x.time
+  }));
+  const runWindow=(series,startIndex,endExclusive)=>{
+    const trades=[];let nextAvailable=startIndex;
+    for(let i=startIndex;i<=endExclusive-maxHoldBars-1;i++){
+      if(i<nextAvailable)continue;
+      const sub=series.slice(0,i+1),a=analyse(sub),dir=a.sg==='BUY'?1:a.sg==='SELL'?-1:0;
+      if(!dir||a.conf<minS)continue;
+      if((dir>0&&a.I.rs>70)||(dir<0&&a.I.rs<30))continue;
+      const lv=sltp(a,sub,dir);if(lv.rr<1.2)continue;
+      const trade=engine.simulateTrade({
+        candles:series,entryIndex:i,direction:dir,entryPrice:a.p,
+        stopLoss:lv.sl,takeProfit:lv.t1,maxHoldBars,
+        feeBpsPerSide,slippageBpsPerSide
+      });
+      if(!trade)continue;
+      trades.push(trade);nextAvailable=trade.exitIndex+1;
+    }
+    return engine.summarizeTrades(trades);
+  };
+  // Chronological 70/30 split. Training trades are bounded before the split;
+  // out-of-sample trades are only opened after the split with prior candles
+  // retained solely as indicator warm-up context.
+  const split=Math.max(60,Math.floor(c.length*0.7));
+  if(split>=c.length-maxHoldBars-1)return{
+    error:'insufficient_out_of_sample_window',history:loaded,maxHoldBars
+  };
+  const inSample=runWindow(c.slice(0,split),45,split);
+  const outOfSample=runWindow(c,split,c.length);
+  const combined=engine.summarizeTrades([...(inSample.trades||[]),...(outOfSample.trades||[])]);
+  return{
+    inSample,outOfSample,combined,
+    history:{
+      requestedDays,coveredDays:loaded.coveredDays,candleCount:loaded.candleCount,
+      pageCount:loaded.pageCount,truncated:loaded.truncated,
+      firstTime:loaded.startTime,lastTime:loaded.endTime,provider:loaded.provider
+    },
+    splitPct:70,feeBpsPerSide,slippageBpsPerSide,maxHoldBars,
+    outOfSampleSampleAdequate:outOfSample.totalTrades>=30
+  };
 }
 
 /* UI */
@@ -1845,7 +1874,7 @@ const pctS=v=>v==null?'-':v.toFixed(1)+'%';
 function vAI(){
   const b=prac().ai||{};
   return '<div class="kc-k"><div class="kc-badge '+(isLive()?'kc-bl':'kc-bd2')+'" id="ca-mode"></div><div class="kc-note" style="padding:6px 0 0">'+t('ai_disc')+'</div></div>'
-  +'<div class="kc-k"><div class="kc-h">C-H2 \u00b7 '+t('ai_setup')+'</div><label for="ca-s">'+t('p_coin')+'</label><select id="ca-s"><option value="ALL"'+(b.s==='ALL'?' selected':'')+'>'+t('ai_all')+'</option>'+opts(b.s&&b.s!=='ALL'?b.s:curSym())+'</select><div class="kc-pair"><div><label for="ca-r">'+t('ai_risk')+'</label><input id="ca-r" type="number" inputmode="decimal" min="0.1" max="5" step="any" value="'+(b.risk||1)+'"></div><div><label for="ca-m">'+t('ai_min')+'</label><input id="ca-m" type="number" inputmode="decimal" min="40" max="95" value="'+(b.min==null?65:b.min)+'"></div></div><div class="kc-pair"><div><label for="ca-fee">Fee per side (bps)</label><input id="ca-fee" type="number" inputmode="decimal" min="0" max="100" step="0.5" value="'+(b.feeBps==null?10:b.feeBps)+'"></div><div><label for="ca-slip">Slippage per side (bps)</label><input id="ca-slip" type="number" inputmode="decimal" min="0" max="200" step="0.5" value="'+(b.slipBps==null?5:b.slipBps)+'"></div></div><div class="kc-note">Backtest assumptions only: defaults are 10 bps fee and 5 bps slippage per side. Change them to match the exchange, pair and order type. Actual fills can differ.</div><button class="kc-b kc-w" data-k="ai-an" id="ca-anb">'+t('ai_an')+'</button><div id="ca-plan"></div></div>'
+  +'<div class="kc-k"><div class="kc-h">C-H2 \u00b7 '+t('ai_setup')+'</div><label for="ca-s">'+t('p_coin')+'</label><select id="ca-s"><option value="ALL"'+(b.s==='ALL'?' selected':'')+'>'+t('ai_all')+'</option>'+opts(b.s&&b.s!=='ALL'?b.s:curSym())+'</select><div class="kc-pair"><div><label for="ca-r">'+t('ai_risk')+'</label><input id="ca-r" type="number" inputmode="decimal" min="0.1" max="5" step="any" value="'+(b.risk||1)+'"></div><div><label for="ca-m">'+t('ai_min')+'</label><input id="ca-m" type="number" inputmode="decimal" min="40" max="95" value="'+(b.min==null?65:b.min)+'"></div></div><div class="kc-pair"><div><label for="ca-fee">Fee per side (bps)</label><input id="ca-fee" type="number" inputmode="decimal" min="0" max="100" step="0.5" value="'+(b.feeBps==null?10:b.feeBps)+'"></div><div><label for="ca-slip">Slippage per side (bps)</label><input id="ca-slip" type="number" inputmode="decimal" min="0" max="200" step="0.5" value="'+(b.slipBps==null?5:b.slipBps)+'"></div></div><div class="kc-note">Backtest assumptions only: defaults are 10 bps fee and 5 bps slippage per side. Change them to match the exchange, pair and order type. Actual fills can differ.</div><div class="kc-pair"><div><label for="ca-days">Historical data window</label><select id="ca-days"><option value="30"'+(Number(b.historyDays||90)===30?' selected':'')+'>30 days</option><option value="90"'+(Number(b.historyDays||90)===90?' selected':'')+'>90 days</option><option value="180"'+(Number(b.historyDays||90)===180?' selected':'')+'>180 days</option></select></div><div class="kc-note" style="margin:0">Walk-forward validation: first 70% trains, final 30% stays unseen for out-of-sample testing.</div></div><button class="kc-b kc-w" data-k="ai-an" id="ca-anb">'+t('ai_an')+'</button><div id="ca-plan"></div></div>'
   +'<div class="kc-k"><div class="kc-h">'+t('ai_auto')+'</div><div id="ca-st" style="font-weight:700"></div><button class="kc-b kc-w" data-k="ai-auto" id="ca-ab"></button><div class="kc-h" style="margin-top:12px">'+t('ai_log')+'</div><div id="ca-log"></div><div class="kc-note">'+t('ai_autonote')+'</div></div>'
   +'<div class="kc-k"><div class="kc-h">'+t('ai_acc')+'</div><div id="ca-acc"></div><div class="kc-two"><button class="kc-b kc-o kc-sm" data-k="ai-bt">'+t('ai_bt')+'</button><button class="kc-b kc-o kc-sm" data-k="ai-clr">'+t('ai_clear')+'</button></div><div class="kc-m" id="ca-bt" style="margin-top:8px"></div><div class="kc-note">'+t('ai_btnote')+'</div><div class="kc-note">'+t('ai_accnote')+'</div><div class="kc-h" style="margin-top:12px">'+t('ai_log')+'</div><div id="ca-sig"></div></div>'
   +'<div class="kc-k"><div class="kc-h">'+t('ai_ask')+'</div><textarea id="ca-q" maxlength="300" placeholder="'+esc(t('ai_ph'))+'"></textarea><button class="kc-b kc-w" data-k="ai-ask">'+t('ai_send')+'</button><div class="kc-m" id="ca-ans" style="margin-top:10px;white-space:pre-wrap;opacity:1"></div></div>';
@@ -1892,8 +1921,10 @@ function readCfg(){
   b.s=$('ca-s').value;
   b.risk=r>0&&r<=5?r:1;
   b.min=m>=40&&m<=95?m:65;
+  const days=parseInt($('ca-days').value,10);
   b.feeBps=Number.isFinite(fee)&&fee>=0&&fee<=100?fee:10;
   b.slipBps=Number.isFinite(slip)&&slip>=0&&slip<=200?slip:5;
+  b.historyDays=[30,90,180].includes(days)?days:90;
   p.ai=b;savePrac(p);return b;
 }
 async function aiClick(k,x){
@@ -1916,11 +1947,17 @@ async function aiClick(k,x){
   else if(k==='ai-bt'){
     const b=readCfg(),s=b.s==='ALL'?curSym():b.s,el=$('ca-bt');el.textContent=t('ai_busy');
     const r=await backtest(s);
-    if(r&&r.totalTrades){
-      const pf=r.profitFactor===Infinity?'∞':r.profitFactor==null?'—':r.profitFactor.toFixed(2);
-      btRes=`${s} ${tf}: ${r.totalTrades} closed | W ${r.wins} / L ${r.losses} / BE ${r.breakeven} | net WR ${pctS(r.winRatePct)} | PF ${pf} | expectancy ${r.expectancyR.toFixed(2)}R | max DD ${r.maxDrawdownR.toFixed(2)}R | net ${r.totalNetR>=0?'+':''}${r.totalNetR.toFixed(2)}R | time exits ${r.timeExits} | fees ${r.feeCostR.toFixed(2)}R + slippage ${r.slippageCostR.toFixed(2)}R | assumptions ${r.feeBpsPerSide}/${r.slippageBpsPerSide} bps per side`;
+    if(r&&r.history){
+      const metric=(label,m)=>label+': '+m.totalTrades+' trades, WR '+pctS(m.winRatePct)+', PF '+(m.profitFactor===Infinity?'∞':m.profitFactor==null?'—':m.profitFactor.toFixed(2))+', Exp '+(m.expectancyR==null?'—':m.expectancyR.toFixed(2)+'R')+', DD '+m.maxDrawdownR.toFixed(2)+'R';
+      const h=r.history;
+      const dates=h.firstTime&&h.lastTime?new Date(h.firstTime).toISOString().slice(0,10)+' to '+new Date(h.lastTime).toISOString().slice(0,10):'dates unavailable';
+      if(r.inSample&&r.outOfSample){
+        btRes=s+' '+tf+' | '+h.candleCount+' candles / '+h.coveredDays.toFixed(1)+' days ('+dates+')'+(h.truncated?' [history capped]':'')+' | '+metric('TRAIN 70%',r.inSample)+' | '+metric('UNSEEN 30%',r.outOfSample)+' | combined net '+(r.combined.totalNetR>=0?'+':'')+r.combined.totalNetR.toFixed(2)+'R | fees '+r.combined.feeCostR.toFixed(2)+'R + slippage '+r.combined.slippageCostR.toFixed(2)+'R | '+r.feeBpsPerSide+'/'+r.slippageBpsPerSide+' bps per side'+(r.outOfSampleSampleAdequate?'':' | OOS sample small: fewer than 30 trades');
+      }else{
+        btRes='Backtest needs more history: '+(r.error||'no complete train/test split')+' | loaded '+h.candleCount+' candles, '+h.coveredDays.toFixed(1)+' days.';
+      }
     }else{
-      btRes=r?(s+' '+tf+': no qualifying trades with a complete '+r.maxHoldBars+'-bar forward window') : t('ai_noplan');
+      btRes=r?'Historical data unavailable / insufficient: '+(r.error||'unknown') : t('ai_noplan');
     }
     if(view==='ai'&&$('ca-bt'))$('ca-bt').textContent=btRes;
   }
