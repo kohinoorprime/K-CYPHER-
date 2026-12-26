@@ -29,6 +29,10 @@
     #kp-prime-view{display:block;min-height:70vh;border:1px solid #544321;border-radius:14px;background:#fff;overflow:hidden}
     #kp-prime-view-head{display:flex;align-items:center;gap:12px;padding:10px 14px;background:#15130f;border-bottom:1px solid #544321}
     #kp-prime-view-title{color:#e8c875;font-weight:800}
+    #kp-prime-home{min-height:calc(100dvh - 240px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:28px;text-align:center;background:#0d0c09;color:#f4efdf}
+    #kp-prime-home[hidden],#kp-prime-frame[hidden]{display:none!important}
+    #kp-prime-home p{max-width:620px;color:#c7bda7;line-height:1.6;margin:0}
+    #kp-prime-open-market{min-height:44px;border:1px solid #e8c875;border-radius:10px;background:linear-gradient(145deg,#e8c875,#a77b24);color:#151108;padding:10px 18px;font-weight:900;cursor:pointer}
     #kp-prime-frame{display:block;width:100%;height:calc(100dvh - 190px);min-height:480px;border:0;background:#fff}
     @media(max-width:560px){#kp-prime-overlay{padding:10px}#kp-prime-nav{margin:0 -2px}#kp-prime-view{min-height:70vh}#kp-prime-frame{height:calc(100dvh - 190px);min-height:420px}}
   `;
@@ -53,11 +57,13 @@
       </nav>
       <section id="kp-prime-view" aria-label="K-PRIME workspace view">
         <div id="kp-prime-view-head"><strong id="kp-prime-view-title">K-PRIME Market Dashboard</strong></div>
-        <iframe id="kp-prime-frame" title="K-PRIME workspace" loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+        <div id="kp-prime-home"><strong>One workspace. One intelligence system.</strong><p>Your live Market Dashboard stays on its existing page. Open it directly, or choose K-MIND to use the embedded intelligence workspace.</p><button type="button" id="kp-prime-open-market">Open Market Dashboard</button></div>
+        <iframe id="kp-prime-frame" title="K-PRIME workspace" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" hidden></iframe>
       </section>
     </div>`;
   document.body.appendChild(overlay);
   const frame=overlay.querySelector("#kp-prime-frame");
+  const home=overlay.querySelector("#kp-prime-home");
   const viewTitle=overlay.querySelector("#kp-prime-view-title");
   const tabs=[...overlay.querySelectorAll("[data-kp-feature]")];
   let active="market";
@@ -66,16 +72,19 @@
     tabs.forEach(tab=>tab.setAttribute("aria-current",tab.dataset.kpFeature===feature?"page":"false"));
     if(feature==="market"){
       viewTitle.textContent="K-PRIME Market Dashboard";
+      home.hidden=false;frame.hidden=true;
       close();
       return;
     }
     if(feature==="signals"){
+      home.hidden=false;frame.hidden=true;
       close();
       const target=document.querySelector("#trend-engine");
       if(target)target.scrollIntoView({behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"});
       return;
     }
     if(feature==="community"){
+      home.hidden=false;frame.hidden=true;
       close();
       const target=document.querySelector("#kc-community-open");
       if(target)target.click();
@@ -83,10 +92,12 @@
     }
     if(feature==="ai"){
       viewTitle.textContent="K-MIND · K-PRIME Intelligence";
+      home.hidden=true;frame.hidden=false;
       frame.src="./k-mind-chat.html";
       return;
     }
     if(feature==="automation"){
+      home.hidden=false;frame.hidden=true;
       close();
       const target=document.querySelector("#kc-automation-open");
       if(target)target.click();
@@ -103,8 +114,10 @@
     overlay.setAttribute("aria-hidden","true");
     document.body.style.overflow="";
     frame.src="about:blank";
+    home.hidden=false;frame.hidden=true;
     launch.focus();
   }
+  overlay.querySelector("#kp-prime-open-market").addEventListener("click",()=>selectTab("market"));
   launch.addEventListener("click",open);
   overlay.querySelector("#kp-prime-close").addEventListener("click",close);
   tabs.forEach(tab=>tab.addEventListener("click",()=>selectTab(tab.dataset.kpFeature)));
