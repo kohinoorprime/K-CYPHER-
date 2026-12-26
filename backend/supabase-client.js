@@ -148,3 +148,14 @@
     restoreWatchlistAndAlertsToDevice
   });
 })(window);
+
+// Load the optional Firebase Web Push module after Supabase auth is ready.
+(function () {
+  const source = document.currentScript && document.currentScript.src;
+  if (!source || document.getElementById("kc-firebase-push-module")) return;
+  const script = document.createElement("script");
+  script.id = "kc-firebase-push-module";
+  script.type = "module";
+  script.src = new URL("./firebase-push.js", source).href;
+  document.head.appendChild(script);
+})();
