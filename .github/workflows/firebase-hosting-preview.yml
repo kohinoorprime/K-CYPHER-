@@ -1,0 +1,25 @@
+name: Firebase Hosting Preview
+
+on:
+  push:
+    branches:
+      - feature/firebase-hosting-prep
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Deploy temporary Firebase Hosting preview
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_K_CYPHERPRIMEX }}
+          projectId: k-cypherprimex
+          channelId: kcypher-hosting-preview
+          expires: 7d
