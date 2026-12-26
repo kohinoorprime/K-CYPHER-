@@ -499,6 +499,7 @@ textarea:focus,input:focus{outline:2px solid var(--gold);outline-offset:1px}
 
 <script src="./backend/kprime-backtest.js"></script>
 <script src="./backend/kprime-history.js"></script>
+<script src="./backend/kprime-benchmark.js"></script>
 <script>
 let COINS={BTC:67000,ETH:3400,SOL:150,BNB:590,XRP:0.62,ADA:0.45,DOGE:0.16,AVAX:36,LINK:15,DOT:7.2,LTC:82,TRX:0.12};
 const TFS=['1m','5m','15m','1h','4h','1d'];
@@ -1811,7 +1812,7 @@ async function aiTick(){
 setInterval(aiTick,60000);
 
 /* backtest */
-async function backtest(s){
+async function backtest(s, interval=tf){
   const engine=window.KPrimeBacktest,history=window.KPrimeHistory;
   if(!engine||!history)return null;
   const cfg=prac().ai||{},minS=cfg.min==null?65:cfg.min;
@@ -1820,7 +1821,7 @@ async function backtest(s){
   const requestedDays=[30,90,180].includes(Number(cfg.historyDays))?Number(cfg.historyDays):90;
   const maxHoldBars=24;
   const loaded=await history.fetchHistoricalCandles({
-    symbol:s,interval:tf,days:requestedDays,maxPages:18,pageLimit:1000,pauseMs:150
+    symbol:s,interval,days:requestedDays,maxPages:30,pageLimit:1000,pauseMs:150
   });
   if(!loaded||!loaded.ok||loaded.candles.length<100)return{
     error:loaded&&loaded.error?loaded.error:'insufficient_history',
@@ -1869,6 +1870,58 @@ async function backtest(s){
   };
 }
 
+async function benchmarkUniverse(onProgress){
+  const bench=window.KPrimeBenchmark,engine=window.KPrimeBacktest;
+  if(!bench||!engine)return{error:'benchmark_engine_unavailable',rows:[]};
+  const assets=bench.rankLiquidAssets(COINS,LTK,5);
+  if(assets.length<5)return{error:'live_volume_data_unavailable',rows:[],assets};
+  const intervals=['15m','1h'],rows=[],total=assets.length*intervals.length;
+  let completed=0;
+  for(const asset of assets){
+    for(const interval of intervals){
+      completed+=1;
+      if(typeof onProgress==='function')onProgress('Testing '+asset.symbol+' / '+interval+' ('+completed+'/'+total+')');
+      let result=null;
+      try{result=await backtest(asset.symbol,interval)}catch(error){
+        rows.push({symbol:asset.symbol,interval,error:String(error&&error.message||error)});
+        continue;
+      }
+      if(result&&result.outOfSample){
+        rows.push({symbol:asset.symbol,interval,history:result.history,inSample:result.inSample,
+          outOfSample:result.outOfSample,outOfSampleSampleAdequate:result.outOfSampleSampleAdequate});
+      }else{
+        rows.push({symbol:asset.symbol,interval,error:result&&result.error?result.error:'insufficient_history',
+          history:result&&result.history?result.history:null});
+      }
+    }
+  }
+  const summary=bench.summarizeBenchmark(rows,engine.summarizeTrades);
+  return{assets,intervals,rows,summary,requestedDays:(prac().ai||{}).historyDays||90};
+}
+function renderBenchmarkResult(result){
+  const root=$('ca-bench-report');if(!root)return;
+  if(!result||result.error){root.textContent='Benchmark unavailable: '+(result&&result.error||'unknown');return}
+  const fmtMetric=m=>{
+    if(!m)return'No result';
+    const pf=m.profitFactor===Infinity?'∞':m.profitFactor==null?'—':m.profitFactor.toFixed(2);
+    return m.totalTrades+' trades · WR '+pctS(m.winRatePct)+' · PF '+pf+
+      ' · Exp '+(m.expectancyR==null?'—':m.expectancyR.toFixed(2)+'R')+
+      ' · DD '+m.maxDrawdownR.toFixed(2)+'R · Net '+(m.totalNetR>=0?'+':'')+m.totalNetR.toFixed(2)+'R';
+  };
+  const lines=result.rows.map(row=>{
+    const label=row.symbol+' / '+row.interval;
+    if(!row.outOfSample)return label+' — unavailable ('+(row.error||'no data')+')';
+    return label+' — '+fmtMetric(row.outOfSample)+
+      (row.outOfSampleSampleAdequate?'':' · small sample (<30 OOS trades)')+
+      (row.history&&row.history.truncated?' · history capped':'');
+  });
+  const s=result.summary&&result.summary.combinedOutOfSample;
+  root.textContent='Top 5 live quote-volume assets · '+result.requestedDays+'d request · 15m + 1h\n'+
+    'Successful runs: '+(result.summary?result.summary.successfulRuns:0)+
+    ' · Unavailable runs: '+(result.summary?result.summary.failedRuns:0)+'\n'+
+    'AGGREGATE OUT-OF-SAMPLE: '+fmtMetric(s)+'\n'+lines.join('\n');
+}
+
 /* UI */
 const pctS=v=>v==null?'-':v.toFixed(1)+'%';
 function vAI(){
@@ -1876,7 +1929,7 @@ function vAI(){
   return '<div class="kc-k"><div class="kc-badge '+(isLive()?'kc-bl':'kc-bd2')+'" id="ca-mode"></div><div class="kc-note" style="padding:6px 0 0">'+t('ai_disc')+'</div></div>'
   +'<div class="kc-k"><div class="kc-h">C-H2 \u00b7 '+t('ai_setup')+'</div><label for="ca-s">'+t('p_coin')+'</label><select id="ca-s"><option value="ALL"'+(b.s==='ALL'?' selected':'')+'>'+t('ai_all')+'</option>'+opts(b.s&&b.s!=='ALL'?b.s:curSym())+'</select><div class="kc-pair"><div><label for="ca-r">'+t('ai_risk')+'</label><input id="ca-r" type="number" inputmode="decimal" min="0.1" max="5" step="any" value="'+(b.risk||1)+'"></div><div><label for="ca-m">'+t('ai_min')+'</label><input id="ca-m" type="number" inputmode="decimal" min="40" max="95" value="'+(b.min==null?65:b.min)+'"></div></div><div class="kc-pair"><div><label for="ca-fee">Fee per side (bps)</label><input id="ca-fee" type="number" inputmode="decimal" min="0" max="100" step="0.5" value="'+(b.feeBps==null?10:b.feeBps)+'"></div><div><label for="ca-slip">Slippage per side (bps)</label><input id="ca-slip" type="number" inputmode="decimal" min="0" max="200" step="0.5" value="'+(b.slipBps==null?5:b.slipBps)+'"></div></div><div class="kc-note">Backtest assumptions only: defaults are 10 bps fee and 5 bps slippage per side. Change them to match the exchange, pair and order type. Actual fills can differ.</div><div class="kc-pair"><div><label for="ca-days">Historical data window</label><select id="ca-days"><option value="30"'+(Number(b.historyDays||90)===30?' selected':'')+'>30 days</option><option value="90"'+(Number(b.historyDays||90)===90?' selected':'')+'>90 days</option><option value="180"'+(Number(b.historyDays||90)===180?' selected':'')+'>180 days</option></select></div><div class="kc-note" style="margin:0">Chronological hold-out: first 70% is in-sample evaluation; final 30% remains out-of-sample. Test-window data is not used to tune parameters.</div></div><button class="kc-b kc-w" data-k="ai-an" id="ca-anb">'+t('ai_an')+'</button><div id="ca-plan"></div></div>'
   +'<div class="kc-k"><div class="kc-h">'+t('ai_auto')+'</div><div id="ca-st" style="font-weight:700"></div><button class="kc-b kc-w" data-k="ai-auto" id="ca-ab"></button><div class="kc-h" style="margin-top:12px">'+t('ai_log')+'</div><div id="ca-log"></div><div class="kc-note">'+t('ai_autonote')+'</div></div>'
-  +'<div class="kc-k"><div class="kc-h">'+t('ai_acc')+'</div><div id="ca-acc"></div><div class="kc-two"><button class="kc-b kc-o kc-sm" data-k="ai-bt">'+t('ai_bt')+'</button><button class="kc-b kc-o kc-sm" data-k="ai-clr">'+t('ai_clear')+'</button></div><div class="kc-m" id="ca-bt" style="margin-top:8px"></div><div class="kc-note">'+t('ai_btnote')+'</div><div class="kc-note">'+t('ai_accnote')+'</div><div class="kc-h" style="margin-top:12px">'+t('ai_log')+'</div><div id="ca-sig"></div></div>'
+  +'<div class="kc-k"><div class="kc-h">'+t('ai_acc')+'</div><div id="ca-acc"></div><div class="kc-two"><button class="kc-b kc-o kc-sm" data-k="ai-bt">'+t('ai_bt')+'</button><button class="kc-b kc-o kc-sm" data-k="ai-clr">'+t('ai_clear')+'</button></div><div class="kc-m" id="ca-bt" style="margin-top:8px"></div><div class="kc-two"><button class="kc-b kc-o kc-sm" data-k="ai-bench" id="ca-bench-btn">Run Top 5 Multi-Coin Test</button></div><div class="kc-m" id="ca-bench-progress" style="margin-top:8px">Runs 15m and 1h out-of-sample checks on the five highest live quote-volume assets.</div><pre id="ca-bench-report" style="white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.6 Inter,system-ui,sans-serif;margin-top:8px"></pre><div class="kc-note">'+t('ai_btnote')+'</div><div class="kc-note">'+t('ai_accnote')+'</div><div class="kc-h" style="margin-top:12px">'+t('ai_log')+'</div><div id="ca-sig"></div></div>'
   +'<div class="kc-k"><div class="kc-h">'+t('ai_ask')+'</div><textarea id="ca-q" maxlength="300" placeholder="'+esc(t('ai_ph'))+'"></textarea><button class="kc-b kc-w" data-k="ai-ask">'+t('ai_send')+'</button><div class="kc-m" id="ca-ans" style="margin-top:10px;white-space:pre-wrap;opacity:1"></div></div>';
 }
 function aiInit(){
@@ -1960,6 +2013,20 @@ async function aiClick(k,x){
       btRes=r?'Historical data unavailable / insufficient: '+(r.error||'unknown') : t('ai_noplan');
     }
     if(view==='ai'&&$('ca-bt'))$('ca-bt').textContent=btRes;
+  }
+  else if(k==='ai-bench'){
+    readCfg();
+    const btn=$('ca-bench-btn'),progress=$('ca-bench-progress'),report=$('ca-bench-report');
+    if(btn)btn.disabled=true;
+    if(report)report.textContent='';
+    try{
+      const result=await benchmarkUniverse(message=>{if(progress)progress.textContent=message});
+      renderBenchmarkResult(result);
+      if(progress)progress.textContent=result&&result.error?'Benchmark could not complete.':
+        'Benchmark complete. Review sample sizes and unseen results before drawing conclusions.';
+    }catch(error){
+      if(progress)progress.textContent='Benchmark failed: '+String(error&&error.message||error);
+    }finally{if(btn)btn.disabled=false}
   }
   else if(k==='ai-clr'){saveSigs([]);btRes='';accUI()}
   else if(k==='ai-ask')askAI();
