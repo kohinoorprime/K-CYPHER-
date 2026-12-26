@@ -1,6 +1,6 @@
 /* K-CYPHER Firebase Web Push client.
- * Requires an authenticated Supabase session and an explicit user click.
- * Device-token sync to Supabase is intentionally pending DB approval.
+ * Requires an authenticated Supabase session and explicit notification permission.
+ * FCM device tokens are stored against the signed-in Supabase user.
  */
 import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
 import { getMessaging, getToken, isSupported, onMessage } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-messaging.js";
@@ -18,6 +18,23 @@ const vapidKey = "BII20TnuO22U-qR9xfoNE6sVF_nZ3tYnTOBsywq6BACVWCXfcJhwPwwXR8Yuu8
 const cloud = window.KCypherCloud;
 
 let messagingPromise;
+let nativeFcmToken = "";
+
+async function saveDeviceToken(token, platform) {
+  const { data, error: sessionError } = await cloud.client.auth.getSession();
+  if (sessionError) throw sessionError;
+  if (!data.session || !data.session.user) return false;
+  const now = new Date().toISOString();
+  const { error } = await cloud.client.from("device_tokens").upsert({
+    user_id: data.session.user.id,
+    token,
+    platform,
+    updated_at: now,
+    last_seen_at: now
+  }, { onConflict: "token" });
+  if (error) throw error;
+  return true;
+}
 
 async function getMessagingClient() {
   if (!messagingPromise) {
@@ -53,13 +70,26 @@ async function enablePush() {
   const token = await getToken(messaging, { vapidKey, serviceWorkerRegistration: registration });
   if (!token) throw new Error("Firebase did not return a Web Push token.");
 
-  localStorage.setItem("kc_fcm_web_token", token);
+  await saveDeviceToken(token, "web");
   localStorage.setItem("kc_fcm_web_enabled_at", new Date().toISOString());
   window.dispatchEvent(new CustomEvent("kcypher:push-enabled", { detail: { platform: "web" } }));
-  return "Push is enabled on this browser. Secure account/device sync is the next step.";
+  return "Push notifications enabled and this browser is linked to your K-CYPHER account.";
 }
 
-window.KCypherPush = Object.freeze({ enable: enablePush });
+async function syncNativeToken(token) {
+  if (typeof token !== "string" || token.length < 20) return false;
+  nativeFcmToken = token;
+  return saveDeviceToken(token, "android");
+}
+
+window.KCypherPush = Object.freeze({ enable: enablePush, syncNativeToken });
+
+cloud && cloud.client && cloud.client.auth.onAuthStateChange((_event, session) => {
+  if (session && session.user && nativeFcmToken) {
+    Promise.resolve().then(() => saveDeviceToken(nativeFcmToken, "android"))
+      .catch((error) => console.warn("K-CYPHER Android push token sync failed:", error));
+  }
+});
 
 function mountPushControl() {
   const menu = document.getElementById("mnp");
