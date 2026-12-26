@@ -28,6 +28,8 @@ jobs:
           node scripts/test-kprime-benchmark.mjs
           node --check backend/kprime-regime.js
           node scripts/test-kprime-regime.mjs
+          node --check backend/kprime-strategies.js
+          node scripts/test-kprime-strategies.mjs
           node --check backend/kprime-paper.js
           node scripts/test-kprime-paper.mjs
       - name: Test Automation Hub foundation
