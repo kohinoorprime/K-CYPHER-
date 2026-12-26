@@ -69,8 +69,14 @@ try {
   if (await page.locator('a[href="./intelligence.html"]').count() !== 1) throw new Error("Home navigation link is missing or duplicated");
   await page.waitForFunction(() => document.querySelector("#mode")?.textContent === "LIVE", { timeout: 10000 });
   await page.waitForFunction(() => document.querySelectorAll("#kprime-scan-table tr").length > 1, { timeout: 12000 });
+  await page.waitForFunction(() => document.querySelectorAll("#coins .chip").length === 100, { timeout: 10000 });
+  await page.waitForFunction(() => document.querySelectorAll("#mtf tr").length === 7, { timeout: 12000 });
   if (await page.locator("#kprime-scan-table tr").count() < 2) throw new Error("K-PRIME Top 100 scanner did not render a live signal row");
-  console.log("PASS K-PRIME live Top 100 scanner renders unified engine signals");
+  if (await page.locator("#coins .chip").count() !== 100) throw new Error("Live Top 100 coin cards did not render 100 ranked symbols");
+  if (await page.locator("#mtf tr").count() !== 7) throw new Error("K-PRIME unified six-timeframe table did not render");
+  console.log("PASS live Top 100 ranking renders 100 symbols");
+  console.log("PASS K-PRIME Top 100 scanner renders unified engine signals");
+  console.log("PASS K-PRIME unified six-timeframe table renders");
 
   await page.goto(base + "/intelligence.html", { waitUntil: "domcontentloaded" });
   await page.getByRole("heading", { name: "Crypto Intelligence Dashboard" }).waitFor();
