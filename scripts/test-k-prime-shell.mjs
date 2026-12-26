@@ -5,17 +5,19 @@ const shell=fs.readFileSync("k-prime-shell.js","utf8");
 const bridge=fs.readFileSync("backend/supabase-app-bridge.js","utf8");
 const realtimeSql=fs.readFileSync("database/user-data-realtime.sql","utf8");
 assert.ok(html.includes('<script src="./k-prime-shell.js" defer></script>'));
-for (const token of ["kp-prime-launch","kp-prime-overlay","data-kp-feature","market","analysis","studio","community","ai","automation","kp-prime-frame","K-PRIME"]) {
+for (const token of ["kp-prime-launch","kp-prime-overlay","data-kp-feature","market","signals","ai","automation","kp-prime-frame","K-PRIME"]) {
   assert.ok(shell.includes(token), `K-PRIME workspace missing ${token}`);
 }
-for (const legacy of ['[data-kc="studio"]','./intelligence.html','#kc-community-open','./k-mind-chat.html','#kc-automation-open']) {
+for (const legacy of ['./intelligence.html','./k-mind-chat.html','#kc-automation-open']) {
   assert.ok(shell.includes(legacy), `K-PRIME must preserve integration ${legacy}`);
 }
 assert.ok(shell.includes("kp-prime-managed"));
 assert.ok(shell.includes("One K-PRIME workspace"));
-assert.ok(shell.includes('data-kp-feature="analysis"'));
+assert.ok(shell.includes('data-kp-feature="signals"'));
 assert.ok(shell.includes('data-kp-feature="ai"'));
 assert.ok(shell.includes('frame.src="./intelligence.html"'));
+assert.ok(!shell.includes('data-kp-feature="community"'));
+assert.ok(!shell.includes('data-kp-feature="studio"'));
 assert.ok(shell.includes('frame.src="./k-mind-chat.html"'));
 assert.ok(!shell.includes('frame.src="./index.html'));
 assert.ok(html.includes("Live exchange data · one combined analysis view · virtual practice balance only; no order execution."));
