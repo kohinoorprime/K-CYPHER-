@@ -175,11 +175,13 @@
     const breakoutDown = c.close < rangeLow && p.close >= rangeLow;
     const breakoutDirection = breakoutUp ? 'LONG' : breakoutDown ? 'SHORT' : 'NEUTRAL';
 
-    const retestLong = trendUp && p.low <= e21[prev] + av[prev] * 0.25 &&
-      c.close > e9[last] && c.close > p.close;
-    const retestShort = trendDown && p.high >= e21[prev] - av[prev] * 0.25 &&
-      c.close < e9[last] && c.close < p.close;
-    const retestDirection = retestLong ? 'LONG' : retestShort ? 'SHORT' : 'NEUTRAL';
+    const retestUpZone = p.low <= e21[prev] + av[prev] * 0.25;
+    const retestDownZone = p.high >= e21[prev] - av[prev] * 0.25;
+    const retestUpRecovery = c.close > e9[last] && c.close > p.close;
+    const retestDownRecovery = c.close < e9[last] && c.close < p.close;
+    const retestLong = trendUp && retestUpZone && retestUpRecovery;
+    const retestShort = trendDown && retestDownZone && retestDownRecovery;
+    const retestDirection = trendUp ? 'LONG' : trendDown ? 'SHORT' : 'NEUTRAL';
 
     const recentCloses = closes.slice(last - 5, last);
     const fallingIntoTrend = recentCloses.filter((v, i) => i > 0 &&
@@ -213,12 +215,12 @@
         { label: 'Close near candle extreme', pass: breakoutUp ? closeLocation >= 0.7 : breakoutDown ? closeLocation <= 0.3 : false }
       ], !regimeName || regimeName !== 'HIGH VOLATILITY', 'Regime blocks breakout review'),
       make('Trend Retest', retestDirection, [
-        { label: 'Established EMA trend', pass: retestLong || retestShort },
-        { label: 'Previous candle retested EMA 21 zone', pass: retestLong || retestShort },
-        { label: 'Current close reclaimed trend direction', pass: retestLong || retestShort }
-      ], retestLong ? longTrendAllowed : retestShort ? shortTrendAllowed : true,
-        retestLong && !longTrendAllowed ? 'Regime is not trending up' :
-        retestShort && !shortTrendAllowed ? 'Regime is not trending down' : null),
+        { label: 'Established EMA trend', pass: trendUp || trendDown },
+        { label: 'Previous candle retested EMA 21 zone', pass: trendUp ? retestUpZone : trendDown ? retestDownZone : false },
+        { label: 'Current close reclaimed trend direction', pass: trendUp ? retestUpRecovery : trendDown ? retestDownRecovery : false }
+      ], trendUp ? longTrendAllowed : trendDown ? shortTrendAllowed : true,
+        trendUp && !longTrendAllowed ? 'Regime is not trending up' :
+        trendDown && !shortTrendAllowed ? 'Regime is not trending down' : null),
       make('Momentum Pullback', momentumDirection, [
         { label: 'Established EMA trend', pass: momentumLong || momentumShort },
         { label: 'Recent counter-trend pullback', pass: momentumLong ? fallingIntoTrend : momentumShort ? risingIntoTrend : false },
