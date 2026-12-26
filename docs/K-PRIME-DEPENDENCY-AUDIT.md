@@ -41,6 +41,30 @@ These are candidate files or code regions only. They have not been deleted.
 | `database/community-schema.sql`, `database/community-table-privileges-hardening.sql`, `database/community-report-indexes.sql` | Existing Supabase tables, policies, grants, realtime publication | These are migration/reference files, not disposable UI assets. Dropping tables or revoking grants can break profile images, reporting or existing data |
 | `k-prime-shell.js` feature routing | Main menu selectors, embedded panels and standalone K-MIND / intelligence pages | Replacing routes without mapping every target can leave dead menu items or inaccessible retained features |
 
+## Live Supabase dependency snapshot (read-only inspection)
+
+Project `kohinoor-cypher` (`ojiuppelwaaqtrdhryly`) responded as `ACTIVE_HEALTHY`. The live schema confirms:
+
+| Table | Rows at inspection | Relevance |
+|---|---:|---|
+| `user_data` | 2 | Keep; includes `prac`, `journal`, `profile`, `watchlist`, `alerts`, `settings` |
+| `chat_profiles` | 2 | Keep; profile manager reads/writes display name and avatar reference |
+| `chat_messages` | 0 | Private chat only; no message rows currently |
+| `community_rooms` | 4 | Community feature |
+| `community_posts` | 4 | Community feature; contains stored post image paths |
+| `community_comments` | 0 | Community feature |
+| `community_reports` | 0 | Content moderation / reports |
+| `kmind_lessons` | 6 | Keep; K-MIND user learning data |
+| `kmind_test_attempts` | 0 | Keep; K-MIND learning benchmark records |
+
+All listed public tables had RLS enabled during inspection. The `chat_profiles` policies permit signed-in profile directory reads and own-profile create/update. The `user_data` policies are owner-scoped. Community content policies are separate from the K-MIND and user-data policies.
+
+Private Storage buckets currently contain:
+- `community-media`: 2 objects (1 avatar-path object and 1 other object). This bucket must not be deleted because the profile manager stores avatars here; the other object is likely community media and needs path-level review before any cleanup.
+- `kmind-private`: 4 objects. Keep for K-MIND learning attachments.
+
+These are live row/object counts at inspection time, not estimates. No data was modified.
+
 ## Important data preservation issue
 
 The cloud bridge currently stores `prac` and `journal` in the same `user_data` row as profile, watchlist, alerts and settings. Removing Practice Trading / Trade Journal UI does not require dropping these JSONB fields. Preserve existing rows and stop writing unused fields only after a backwards-compatible migration plan. Do not delete existing user data.
