@@ -35,23 +35,28 @@
       return null;
     }
 
-    const exitLimit = entryIndex + maxHoldBars;
+    // entryIndex identifies the candle whose OPEN is the paper/backtest entry.
+    // The entry candle itself is included in the holding period and exit checks.
+    const exitLimit = entryIndex + maxHoldBars - 1;
     if (exitLimit >= candles.length) return null;
 
     let exitIndex = -1;
     let exitPrice = NaN;
     let exitReason = '';
 
-    for (let index = entryIndex + 1; index <= exitLimit; index += 1) {
+    for (let index = entryIndex; index <= exitLimit; index += 1) {
       const candle = candles[index];
-      if (!candle || !finitePositive(candle.high) ||
+      if (!candle || !finitePositive(candle.open) || !finitePositive(candle.high) ||
           !finitePositive(candle.low) || !finitePositive(candle.close) ||
-          candle.high < candle.low) {
+          candle.high < candle.low || candle.high < candle.open ||
+          candle.high < candle.close || candle.low > candle.open ||
+          candle.low > candle.close) {
         return null;
       }
 
       // Conservative OHLC rule: when stop and target are both touched in one
-      // candle, assume the stop was filled first.
+      // candle, assume the stop was filled first. Gap-through stops use the
+      // worse candle open; favorable target gaps use the candle open.
       const stopHit = direction === 1
         ? candle.low <= stopLoss
         : candle.high >= stopLoss;
@@ -60,14 +65,20 @@
         : candle.low <= takeProfit;
 
       if (stopHit) {
+        const gapThroughStop = direction === 1
+          ? candle.open < stopLoss
+          : candle.open > stopLoss;
         exitIndex = index;
-        exitPrice = stopLoss;
+        exitPrice = gapThroughStop ? candle.open : stopLoss;
         exitReason = 'stop';
         break;
       }
       if (targetHit) {
+        const favorableTargetGap = direction === 1
+          ? candle.open > takeProfit
+          : candle.open < takeProfit;
         exitIndex = index;
-        exitPrice = takeProfit;
+        exitPrice = favorableTargetGap ? candle.open : takeProfit;
         exitReason = 'target';
         break;
       }
