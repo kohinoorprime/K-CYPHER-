@@ -500,6 +500,7 @@ textarea:focus,input:focus{outline:2px solid var(--gold);outline-offset:1px}
 <script src="./backend/kprime-backtest.js"></script>
 <script src="./backend/kprime-history.js"></script>
 <script src="./backend/kprime-benchmark.js"></script>
+<script src="./backend/kprime-paper.js"></script>
 <script>
 let COINS={BTC:67000,ETH:3400,SOL:150,BNB:590,XRP:0.62,ADA:0.45,DOGE:0.16,AVAX:36,LINK:15,DOT:7.2,LTC:82,TRX:0.12};
 const TFS=['1m','5m','15m','1h','4h','1d'];
@@ -1755,11 +1756,118 @@ async function plan(s){
 function sizeFor(pl,riskPct,p){
   const eq=equityOf(p),frac=Math.abs(pl.p-pl.sl)/pl.p;if(!(frac>0))return 0;
   let amt=Math.min(eq*riskPct/100/frac,p.bal*0.25);amt=Math.floor(amt*100)/100;return amt>=10?amt:0}
+const PAPER_KEY=()=> 'kc_'+U()+'_paper';
+const paperRows=()=>J(PAPER_KEY(),[]);
+const savePaperRows=rows=>ls.set(PAPER_KEY(),JSON.stringify(rows.slice(0,300)));
+let paperBusy=false,paperUpdatedAt=0,paperFailures=0,paperCapped=false,paperGroupCursor=0;
+
+function queuePaperSignal(pl,signalId){
+  const engine=window.KPrimePaper;
+  if(!engine||!pl||!pl.ok)return;
+  const now=Date.now(),cfg=prac().ai||{};
+  const record=engine.createRecord({
+    signalId:String(signalId),symbol:pl.s,interval:pl.tf,direction:pl.dir,
+    signalPrice:pl.p,stopLoss:pl.sl,takeProfit:pl.t1,score:pl.score,
+    feedMode:pl.live?'live':'offline'
+  },{
+    now,feeBpsPerSide:cfg.feeBps==null?10:cfg.feeBps,
+    slippageBpsPerSide:cfg.slipBps==null?5:cfg.slipBps,maxHoldBars:24
+  });
+  if(!record)return;
+  const rows=paperRows();
+  if(rows.some(r=>r.id===record.id || (r.symbol===record.symbol&&r.interval===record.interval&&
+      r.direction===record.direction&&now-r.createdAt<30*60000&&r.status!=='skipped')))return;
+  rows.unshift(record);savePaperRows(rows);
+  renderPaperUI();
+  refreshPaperTracker();
+}
+
+async function refreshPaperTracker(){
+  const engine=window.KPrimePaper,history=window.KPrimeHistory;
+  if(!engine||!history||paperBusy)return;
+  const rows=paperRows();
+  const active=rows.filter(r=>r&&['pending','open'].includes(r.status));
+  if(!active.length){renderPaperUI();return;}
+  const groups=new Map();
+  active.forEach(r=>{
+    const key=r.symbol+'|'+r.interval;
+    if(!groups.has(key))groups.set(key,{symbol:r.symbol,interval:r.interval,maxHoldBars:r.maxHoldBars||24});
+  });
+  const all=[...groups.values()];
+  const batch=all.length<=12?all:Array.from({length:12},(_,i)=>all[(paperGroupCursor+i)%all.length]);
+  if(all.length>12)paperGroupCursor=(paperGroupCursor+batch.length)%all.length;
+  paperBusy=true;
+  let failures=0,capped=false,updated=rows;
+  try{
+    const results=await Promise.all(batch.map(async group=>{
+      const step=engine.INTERVAL_MS[group.interval];
+      const days=Math.min(35,Math.max(2,Math.ceil(((group.maxHoldBars||24)+3)*step/86400000)+1));
+      try{
+        const loaded=await history.fetchHistoricalCandles({
+          symbol:group.symbol,interval:group.interval,days,maxPages:30,pageLimit:1000,pauseMs:100
+        });
+        return{group,loaded};
+      }catch(error){return{group,error};}
+    }));
+    for(const result of results){
+      if(!result.loaded||!result.loaded.ok){failures++;continue;}
+      capped=capped||!!result.loaded.truncated;
+      updated=engine.advanceRecords(updated,result.loaded.candles,{
+        now:Date.now(),symbol:result.group.symbol,interval:result.group.interval
+      });
+    }
+    savePaperRows(updated);
+    paperUpdatedAt=Date.now();paperFailures=failures;paperCapped=capped;
+  }catch(error){paperFailures+=1;}
+  finally{paperBusy=false;renderPaperUI();}
+}
+
+function renderPaperUI(){
+  const root=$('ca-paper'),engine=window.KPrimePaper;
+  if(!root||!engine)return;
+  const rows=paperRows(),m=engine.summarize(rows);
+  const pf=m.profitFactor===Infinity?'∞':m.profitFactor==null?'—':m.profitFactor.toFixed(2);
+  const rfmt=v=>v==null?'—':(v>=0?'+':'')+v.toFixed(2)+'R';
+  const stats='<div class="kc-st" style="margin:8px 0">'+
+    '<div><small>Closed trades</small><b>'+m.totalTrades+'</b></div>'+
+    '<div><small>Net win rate</small><b>'+pctS(m.winRatePct)+'</b></div>'+
+    '<div><small>Profit factor</small><b>'+pf+'</b></div>'+
+    '<div><small>Expectancy</small><b>'+rfmt(m.expectancyR)+'</b></div>'+
+    '<div><small>Max drawdown</small><b>'+m.maxDrawdownR.toFixed(2)+'R</b></div>'+
+    '<div><small>Queued / open</small><b>'+(m.pending+m.open)+'</b></div>'+
+    '<div><small>Net result</small><b>'+rfmt(m.totalNetR)+'</b></div>'+
+    '<div><small>Fees / slippage</small><b>'+m.feeCostR.toFixed(2)+'R / '+m.slippageCostR.toFixed(2)+'R</b></div>'+
+    '</div>';
+  const list=rows.slice(0,8).map(r=>{
+    const status=r.status==='pending'?'QUEUED':r.status==='open'?'OPEN':
+      r.status==='closed'?(r.outcome||'closed').toUpperCase():'SKIPPED';
+    const cls=r.outcome==='win'?'kc-up':r.outcome==='loss'?'kc-dn':'';
+    const entry=r.entryPrice==null?'Awaiting next candle open':'Entry $'+fp(r.entryPrice);
+    const detail=r.status==='closed'
+      ?rfmt(r.netR)+' net · '+r.exitReason+' exit · '+dstr(r.exitAt)
+      :r.status==='skipped'?(r.skipReason||'not entered'):('Signal $'+fp(r.signalPrice)+' · '+entry);
+    return '<div class="kc-row"><div><b>'+esc(r.symbol)+'</b> '+(r.direction>0?'BUY':'SELL')+
+      '<span class="kc-tag">'+esc(r.interval)+'</span><div class="kc-m">'+entry+
+      ' · SL $'+fp(r.stopLoss)+' · TP $'+fp(r.takeProfit)+' · '+dstr(r.createdAt)+
+      '</div><div class="kc-m">'+esc(detail)+'</div></div><b class="'+cls+'">'+status+
+      (r.status==='closed'?' '+rfmt(r.netR):'')+'</b></div>';
+  }).join('');
+  const feed=paperFailures
+    ?'<div class="kc-note kc-dn">Historical candle feed unavailable for '+paperFailures+' market group(s). Those records were not advanced.</div>'
+    :'<div class="kc-note">Historical candle check: '+(paperUpdatedAt?dstr(paperUpdatedAt):'waiting for first refresh')+
+      (paperCapped?' · Requested history was capped.':' · No live order execution.')+'</div>';
+  const sample=m.totalTrades<30
+    ?'<div class="kc-note">Provisional sample: '+m.totalTrades+'/30 closed trades. Breakeven trades remain in the win-rate denominator.</div>':'';
+  root.innerHTML=stats+feed+sample+(list||'<div class="kc-note">No paper signals recorded yet. A valid C-H2 signal will be queued automatically.</div>');
+}
+
 function logSignal(pl){
   const a=sigs(),now=Date.now();
   if(a.some(g=>g.s===pl.s&&g.dir===pl.dir&&g.tf===pl.tf&&g.status==='open'&&now-g.t<30*60000))return;
-  a.unshift({id:now+Math.random(),t:now,s:pl.s,tf:pl.tf,dir:pl.dir,entry:pl.p,sl:pl.sl,t1:pl.t1,score:pl.score,r:+pl.rr.toFixed(2),mode:pl.live?'live':'demo',status:'open'});
+  const signalId=now+Math.random();
+  a.unshift({id:signalId,t:now,s:pl.s,tf:pl.tf,dir:pl.dir,entry:pl.p,sl:pl.sl,t1:pl.t1,score:pl.score,r:+pl.rr.toFixed(2),mode:pl.live?'live':'demo',status:'open'});
   saveSigs(a);
+  queuePaperSignal(pl,signalId);
 }
 async function evalSignals(){
   const a=sigs(),upd={};
@@ -1779,6 +1887,7 @@ async function evalSignals(){
   if(Object.keys(upd).length){const f=sigs();f.forEach(g=>{if(upd[g.id]&&g.status==='open')Object.assign(g,upd[g.id])});saveSigs(f);if(view==='ai')accUI()}
 }
 setInterval(evalSignals,30000);
+setInterval(refreshPaperTracker,60000);
 function stat(mode){
   const a=sigs().filter(g=>g.mode===mode),w=a.filter(g=>g.status==='win'),l=a.filter(g=>g.status==='loss'),o=a.filter(g=>g.status==='open');
   const n=w.length+l.length,R=w.reduce((s,g)=>s+g.r,0)-l.length;
@@ -1930,11 +2039,12 @@ function vAI(){
   +'<div class="kc-k"><div class="kc-h">C-H2 \u00b7 '+t('ai_setup')+'</div><label for="ca-s">'+t('p_coin')+'</label><select id="ca-s"><option value="ALL"'+(b.s==='ALL'?' selected':'')+'>'+t('ai_all')+'</option>'+opts(b.s&&b.s!=='ALL'?b.s:curSym())+'</select><div class="kc-pair"><div><label for="ca-r">'+t('ai_risk')+'</label><input id="ca-r" type="number" inputmode="decimal" min="0.1" max="5" step="any" value="'+(b.risk||1)+'"></div><div><label for="ca-m">'+t('ai_min')+'</label><input id="ca-m" type="number" inputmode="decimal" min="40" max="95" value="'+(b.min==null?65:b.min)+'"></div></div><div class="kc-pair"><div><label for="ca-fee">Fee per side (bps)</label><input id="ca-fee" type="number" inputmode="decimal" min="0" max="100" step="0.5" value="'+(b.feeBps==null?10:b.feeBps)+'"></div><div><label for="ca-slip">Slippage per side (bps)</label><input id="ca-slip" type="number" inputmode="decimal" min="0" max="200" step="0.5" value="'+(b.slipBps==null?5:b.slipBps)+'"></div></div><div class="kc-note">Backtest assumptions only: defaults are 10 bps fee and 5 bps slippage per side. Change them to match the exchange, pair and order type. Actual fills can differ.</div><div class="kc-pair"><div><label for="ca-days">Historical data window</label><select id="ca-days"><option value="30"'+(Number(b.historyDays||90)===30?' selected':'')+'>30 days</option><option value="90"'+(Number(b.historyDays||90)===90?' selected':'')+'>90 days</option><option value="180"'+(Number(b.historyDays||90)===180?' selected':'')+'>180 days</option></select></div><div class="kc-note" style="margin:0">Chronological hold-out: first 70% is in-sample evaluation; final 30% remains out-of-sample. Test-window data is not used to tune parameters.</div></div><button class="kc-b kc-w" data-k="ai-an" id="ca-anb">'+t('ai_an')+'</button><div id="ca-plan"></div></div>'
   +'<div class="kc-k"><div class="kc-h">'+t('ai_auto')+'</div><div id="ca-st" style="font-weight:700"></div><button class="kc-b kc-w" data-k="ai-auto" id="ca-ab"></button><div class="kc-h" style="margin-top:12px">'+t('ai_log')+'</div><div id="ca-log"></div><div class="kc-note">'+t('ai_autonote')+'</div></div>'
   +'<div class="kc-k"><div class="kc-h">'+t('ai_acc')+'</div><div id="ca-acc"></div><div class="kc-two"><button class="kc-b kc-o kc-sm" data-k="ai-bt">'+t('ai_bt')+'</button><button class="kc-b kc-o kc-sm" data-k="ai-clr">'+t('ai_clear')+'</button></div><div class="kc-m" id="ca-bt" style="margin-top:8px"></div><div class="kc-two"><button class="kc-b kc-o kc-sm" data-k="ai-bench" id="ca-bench-btn">Run Top 5 Multi-Coin Test</button></div><div class="kc-m" id="ca-bench-progress" style="margin-top:8px">Runs 15m and 1h out-of-sample checks on the five highest live quote-volume assets.</div><pre id="ca-bench-report" style="white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.6 Inter,system-ui,sans-serif;margin-top:8px"></pre><div class="kc-note">'+t('ai_btnote')+'</div><div class="kc-note">'+t('ai_accnote')+'</div><div class="kc-h" style="margin-top:12px">'+t('ai_log')+'</div><div id="ca-sig"></div></div>'
+  +'<div class="kc-k"><div class="kc-h">PAPER TRADING TRACKER · FORWARD VALIDATION</div><div id="ca-paper"></div><div class="kc-note">Paper only. Entries use the next candle open; closed-candle data, fees and slippage are included. No exchange orders are sent.</div></div>'
   +'<div class="kc-k"><div class="kc-h">'+t('ai_ask')+'</div><textarea id="ca-q" maxlength="300" placeholder="'+esc(t('ai_ph'))+'"></textarea><button class="kc-b kc-w" data-k="ai-ask">'+t('ai_send')+'</button><div class="kc-m" id="ca-ans" style="margin-top:10px;white-space:pre-wrap;opacity:1"></div></div>';
 }
 function aiInit(){
   const m=$('ca-mode');if(!m)return;m.textContent=isLive()?t('ai_live'):t('ai_demo');
-  $('ca-plan').innerHTML=planHTML(lastPl);aiUI();
+  $('ca-plan').innerHTML=planHTML(lastPl);aiUI();refreshPaperTracker();
 }
 function aiUI(){
   if(!$('ca-st'))return;
@@ -1954,6 +2064,7 @@ function accUI(){
   el.innerHTML=box('LIVE',stat('live'))+box('DEMO (simulated)',stat('demo'));
   $('ca-sig').innerHTML=sigs().slice(0,8).map(g=>'<div class="kc-row"><div><b>'+esc(g.s)+'</b> '+(g.dir>0?'BUY':'SELL')+'<span class="kc-tag">'+g.tf+'</span><span class="kc-tag">'+(g.mode==='live'?'LIVE':'DEMO')+'</span><div class="kc-m">$'+fp(g.entry)+' \u00b7 SL $'+fp(g.sl)+' \u00b7 T $'+fp(g.t1)+' \u00b7 '+dstr(g.t)+'</div></div><b class="'+(g.status==='win'?'kc-up':g.status==='loss'?'kc-dn':'')+'">'+t(g.status==='win'?'st_win':g.status==='loss'?'st_loss':g.status==='open'?'st_open':'st_exp')+'</b></div>').join('')||'<div class="kc-note">\u2014</div>';
   $('ca-bt').textContent=btRes;
+  renderPaperUI();
 }
 function planHTML(pl){
   if(!pl)return '';
