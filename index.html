@@ -497,6 +497,7 @@ textarea:focus,input:focus{outline:2px solid var(--gold);outline-offset:1px}
 </div><div style="border:1px solid var(--line);border-left:4px solid var(--cy);border-radius:14px;background:var(--card);padding:14px;line-height:1.6;font-size:14px"><b style="color:var(--tx);letter-spacing:.12em;font-size:12px">DISCLAIMER</b><p style="margin:6px 0 0">KOHINOOR CYPHER is for education and information only. It is not financial, investment or trading advice. All signals (Buy/Sell, Scalping, Master Analysis, candlestick patterns, targets and stop loss) are algorithmic estimates and can be wrong. Backtest results are based on past data and do not guarantee future profit.</p><p style="margin:6px 0 0">Crypto and scalping carry a very high risk and you can lose your entire capital. Only invest money you can afford to lose, and do your own research and risk management before every trade. This app and its makers are not responsible for any loss.</p><p style="margin:6px 0 0">The app requests live prices and candles from Binance, with Bybit, OKX, KuCoin and Gate as fallbacks, and embeds TradingView charts. Data may be unavailable, delayed or blocked by the browser. When feeds fail, the app should show OFFLINE and pause automated practice logic. Only practice-trading funds are virtual.</p></div><div style="margin-top:10px">Signals are algorithmic estimates for education, not financial advice. Live data availability depends on third-party exchanges and your connection. If live data cannot be reached, the app shows OFFLINE; do not rely on cached values for a trade.</div></footer>
 </div>
 
+<script src="./backend/kprime-backtest.js"></script>
 <script>
 let COINS={BTC:67000,ETH:3400,SOL:150,BNB:590,XRP:0.62,ADA:0.45,DOGE:0.16,AVAX:36,LINK:15,DOT:7.2,LTC:82,TRX:0.12};
 const TFS=['1m','5m','15m','1h','4h','1d'];
@@ -1811,20 +1812,32 @@ setInterval(aiTick,60000);
 /* backtest */
 async function backtest(s){
   const c=await candles(s,tf);if(!c||c.length<80)return null;
-  const cfg=prac().ai||{},minS=cfg.min==null?65:cfg.min;let w=0,l=0,x=0,R=0;
-  for(let i=45;i<c.length-2;i++){
+  const engine=window.KPrimeBacktest;if(!engine)return null;
+  const cfg=prac().ai||{},minS=cfg.min==null?65:cfg.min;
+  const feeBpsPerSide=Number.isFinite(Number(cfg.feeBps))?Number(cfg.feeBps):10;
+  const slippageBpsPerSide=Number.isFinite(Number(cfg.slipBps))?Number(cfg.slipBps):5;
+  const maxHoldBars=24,trades=[];
+  let nextAvailable=45;
+  // Require a complete forward window; do not silently drop unresolved signals.
+  // Trades are sequential so their holding periods cannot overlap.
+  for(let i=45;i<=c.length-maxHoldBars-1;i++){
+    if(i<nextAvailable)continue;
     const sub=c.slice(0,i+1),a=analyse(sub),dir=a.sg==='BUY'?1:a.sg==='SELL'?-1:0;
     if(!dir||a.conf<minS)continue;
     if((dir>0&&a.I.rs>70)||(dir<0&&a.I.rs<30))continue;
     const lv=sltp(a,sub,dir);if(lv.rr<1.2)continue;
-    let res=0;
-    for(let j=i+1;j<Math.min(c.length,i+25);j++){const q=c[j];
-      if(dir>0?q.l<=lv.sl:q.h>=lv.sl){res=-1;break}
-      if(dir>0?q.h>=lv.t1:q.l<=lv.t1){res=1;break}}
-    if(res===1){w++;R+=lv.rr}else if(res===-1){l++;R-=1}else x++;
-    i+=3;
+    const trade=engine.simulateTrade({
+      candles:c,entryIndex:i,direction:dir,entryPrice:a.p,
+      stopLoss:lv.sl,takeProfit:lv.t1,maxHoldBars,
+      feeBpsPerSide,slippageBpsPerSide
+    });
+    if(!trade)continue;
+    trades.push(trade);
+    nextAvailable=trade.exitIndex+1;
   }
-  return{w,l,x,R,n:w+l};
+  return Object.assign(engine.summarizeTrades(trades),{
+    feeBpsPerSide,slippageBpsPerSide,maxHoldBars
+  });
 }
 
 /* UI */
@@ -1832,7 +1845,7 @@ const pctS=v=>v==null?'-':v.toFixed(1)+'%';
 function vAI(){
   const b=prac().ai||{};
   return '<div class="kc-k"><div class="kc-badge '+(isLive()?'kc-bl':'kc-bd2')+'" id="ca-mode"></div><div class="kc-note" style="padding:6px 0 0">'+t('ai_disc')+'</div></div>'
-  +'<div class="kc-k"><div class="kc-h">C-H2 \u00b7 '+t('ai_setup')+'</div><label for="ca-s">'+t('p_coin')+'</label><select id="ca-s"><option value="ALL"'+(b.s==='ALL'?' selected':'')+'>'+t('ai_all')+'</option>'+opts(b.s&&b.s!=='ALL'?b.s:curSym())+'</select><div class="kc-pair"><div><label for="ca-r">'+t('ai_risk')+'</label><input id="ca-r" type="number" inputmode="decimal" min="0.1" max="5" step="any" value="'+(b.risk||1)+'"></div><div><label for="ca-m">'+t('ai_min')+'</label><input id="ca-m" type="number" inputmode="decimal" min="40" max="95" value="'+(b.min==null?65:b.min)+'"></div></div><button class="kc-b kc-w" data-k="ai-an" id="ca-anb">'+t('ai_an')+'</button><div id="ca-plan"></div></div>'
+  +'<div class="kc-k"><div class="kc-h">C-H2 \u00b7 '+t('ai_setup')+'</div><label for="ca-s">'+t('p_coin')+'</label><select id="ca-s"><option value="ALL"'+(b.s==='ALL'?' selected':'')+'>'+t('ai_all')+'</option>'+opts(b.s&&b.s!=='ALL'?b.s:curSym())+'</select><div class="kc-pair"><div><label for="ca-r">'+t('ai_risk')+'</label><input id="ca-r" type="number" inputmode="decimal" min="0.1" max="5" step="any" value="'+(b.risk||1)+'"></div><div><label for="ca-m">'+t('ai_min')+'</label><input id="ca-m" type="number" inputmode="decimal" min="40" max="95" value="'+(b.min==null?65:b.min)+'"></div></div><div class="kc-pair"><div><label for="ca-fee">Fee per side (bps)</label><input id="ca-fee" type="number" inputmode="decimal" min="0" max="100" step="0.5" value="'+(b.feeBps==null?10:b.feeBps)+'"></div><div><label for="ca-slip">Slippage per side (bps)</label><input id="ca-slip" type="number" inputmode="decimal" min="0" max="200" step="0.5" value="'+(b.slipBps==null?5:b.slipBps)+'"></div></div><div class="kc-note">Backtest assumptions only: defaults are 10 bps fee and 5 bps slippage per side. Change them to match the exchange, pair and order type. Actual fills can differ.</div><button class="kc-b kc-w" data-k="ai-an" id="ca-anb">'+t('ai_an')+'</button><div id="ca-plan"></div></div>'
   +'<div class="kc-k"><div class="kc-h">'+t('ai_auto')+'</div><div id="ca-st" style="font-weight:700"></div><button class="kc-b kc-w" data-k="ai-auto" id="ca-ab"></button><div class="kc-h" style="margin-top:12px">'+t('ai_log')+'</div><div id="ca-log"></div><div class="kc-note">'+t('ai_autonote')+'</div></div>'
   +'<div class="kc-k"><div class="kc-h">'+t('ai_acc')+'</div><div id="ca-acc"></div><div class="kc-two"><button class="kc-b kc-o kc-sm" data-k="ai-bt">'+t('ai_bt')+'</button><button class="kc-b kc-o kc-sm" data-k="ai-clr">'+t('ai_clear')+'</button></div><div class="kc-m" id="ca-bt" style="margin-top:8px"></div><div class="kc-note">'+t('ai_btnote')+'</div><div class="kc-note">'+t('ai_accnote')+'</div><div class="kc-h" style="margin-top:12px">'+t('ai_log')+'</div><div id="ca-sig"></div></div>'
   +'<div class="kc-k"><div class="kc-h">'+t('ai_ask')+'</div><textarea id="ca-q" maxlength="300" placeholder="'+esc(t('ai_ph'))+'"></textarea><button class="kc-b kc-w" data-k="ai-ask">'+t('ai_send')+'</button><div class="kc-m" id="ca-ans" style="margin-top:10px;white-space:pre-wrap;opacity:1"></div></div>';
@@ -1875,7 +1888,13 @@ function planHTML(pl){
 }
 function readCfg(){
   const p=prac(),b=p.ai||{},r=parseFloat($('ca-r').value),m=parseFloat($('ca-m').value);
-  b.s=$('ca-s').value;b.risk=r>0&&r<=5?r:1;b.min=m>=40&&m<=95?m:65;p.ai=b;savePrac(p);return b;
+  const fee=parseFloat($('ca-fee').value),slip=parseFloat($('ca-slip').value);
+  b.s=$('ca-s').value;
+  b.risk=r>0&&r<=5?r:1;
+  b.min=m>=40&&m<=95?m:65;
+  b.feeBps=Number.isFinite(fee)&&fee>=0&&fee<=100?fee:10;
+  b.slipBps=Number.isFinite(slip)&&slip>=0&&slip<=200?slip:5;
+  p.ai=b;savePrac(p);return b;
 }
 async function aiClick(k,x){
   if(k==='ai-an'){
@@ -1897,7 +1916,12 @@ async function aiClick(k,x){
   else if(k==='ai-bt'){
     const b=readCfg(),s=b.s==='ALL'?curSym():b.s,el=$('ca-bt');el.textContent=t('ai_busy');
     const r=await backtest(s);
-    btRes=r?(s+' '+tf+': '+r.n+' '+t('ai_signals').toLowerCase()+', '+t('ai_wins').toLowerCase()+' '+r.w+', '+t('ai_losses').toLowerCase()+' '+r.l+', '+t('ai_wr').toLowerCase()+' '+(r.n?pctS(r.w/r.n*100):'-')+(r.n?', '+(r.R/r.n>=0?'+':'')+(r.R/r.n).toFixed(2)+' R':'')+(isLive()?'':' (DEMO)')):t('ai_noplan');
+    if(r&&r.totalTrades){
+      const pf=r.profitFactor===Infinity?'∞':r.profitFactor==null?'—':r.profitFactor.toFixed(2);
+      btRes=`${s} ${tf}: ${r.totalTrades} closed | W ${r.wins} / L ${r.losses} / BE ${r.breakeven} | net WR ${pctS(r.winRatePct)} | PF ${pf} | expectancy ${r.expectancyR.toFixed(2)}R | max DD ${r.maxDrawdownR.toFixed(2)}R | net ${r.totalNetR>=0?'+':''}${r.totalNetR.toFixed(2)}R | time exits ${r.timeExits} | fees ${r.feeCostR.toFixed(2)}R + slippage ${r.slippageCostR.toFixed(2)}R | assumptions ${r.feeBpsPerSide}/${r.slippageBpsPerSide} bps per side`;
+    }else{
+      btRes=r?(s+' '+tf+': no qualifying trades with a complete '+r.maxHoldBars+'-bar forward window') : t('ai_noplan');
+    }
     if(view==='ai'&&$('ca-bt'))$('ca-bt').textContent=btRes;
   }
   else if(k==='ai-clr'){saveSigs([]);btRes='';accUI()}
