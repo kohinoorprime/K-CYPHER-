@@ -30,9 +30,10 @@ assert.ok(withCosts.netR<withCosts.grossR);
 assert.ok(withCosts.feeCostR>0);
 assert.ok(withCosts.slippageCostR>0);
 const shortSignal={signalId:'sig-short',symbol:'BTC',interval:'1m',direction:-1,signalPrice:100,stopLoss:105,takeProfit:90};
-const short=processRecord(createRecord(shortSignal,{now:125000,feeBpsPerSide:0,slippageBpsPerSide:0}),[
- {time:180000,open:106,high:108,low:101,close:103}
-],{now:240000});
+const short=processRecord(createRecord(shortSignal,{now:125000,feeBpsPerSide:0,slippageBpsPerSide:0,maxHoldBars:4}),[
+ {time:180000,open:100,high:101,low:99,close:100},
+ {time:240000,open:106,high:108,low:101,close:103}
+],{now:360000});
 assert.equal(short.exitReason,'stop');
 assert.equal(short.exitPrice,106,'gap-through stop should use the worse candle open');
 const missing=processRecord(pending,[{time:240000,open:102,high:103,low:101,close:102}],{now:300000});
