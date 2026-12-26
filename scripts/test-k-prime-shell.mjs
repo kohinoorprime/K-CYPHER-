@@ -17,6 +17,7 @@ assert.ok(shell.includes('id="kp-prime-home"'), "workspace home panel must not b
 assert.ok(shell.includes('id="kp-prime-open-market"'), "workspace must provide a market dashboard action");
 assert.ok(shell.includes('id="kp-prime-frame" title="K-PRIME workspace" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" hidden'), "K-MIND iframe must stay hidden until selected");
 assert.ok(shell.includes('home.hidden=true;frame.hidden=false'), "K-MIND selection must reveal its frame");
+assert.ok(shell.includes('home.hidden=false;frame.hidden=true'), "closing K-PRIME must reset the home panel");
 assert.ok(shell.includes('data-kp-feature="signals"'));
 assert.ok(shell.includes('data-kp-feature="ai"'));
 assert.ok(shell.includes('data-kp-feature="community"'));
