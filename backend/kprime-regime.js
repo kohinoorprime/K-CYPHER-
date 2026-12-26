@@ -85,7 +85,7 @@
     const alignedDown = currentClose < ema20[last] &&
       ema20[last] < ema50[last] && slope <= -0.08;
     const trending = (alignedUp || alignedDown) && efficiency >= 0.28 && spread >= 0.3;
-    const highVolatility = volatilityRatio != null && volatilityRatio >= 1.65;
+    const highVolatility = volatilityRatio != null && volatilityRatio >= 1.5;
 
     let regime = 'TRANSITION / MIXED';
     let direction = alignedUp ? 'UP' : alignedDown ? 'DOWN' : 'NEUTRAL';
