@@ -22,6 +22,8 @@ jobs:
         run: |
           node --check backend/kprime-backtest.js
           node scripts/test-kprime-backtest.mjs
+          node --check backend/kprime-history.js
+          node scripts/test-kprime-history.mjs
       - name: Test Automation Hub foundation
         run: node scripts/test-automation-hub.mjs
       - name: Run K-MIND bilingual retrieval tests
