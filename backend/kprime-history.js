@@ -84,14 +84,16 @@
             controller = new AbortController();
             timeout = setTimeout(() => controller.abort(), timeoutMs);
           }
-          const url = new URL('/api/v3/klines', host);
-          url.searchParams.set('symbol', cleanSymbol + 'USDT');
-          url.searchParams.set('interval', interval);
-          url.searchParams.set('startTime', String(cursor));
-          url.searchParams.set('endTime', String(endTime));
-          url.searchParams.set('limit', String(pageLimit));
-
-          const response = await fetchImpl(url.toString(), controller ? { signal: controller.signal } : {});
+          const baseUrl = String(host).replace(/\\/+$/, '');
+          const query = [
+            ['symbol', cleanSymbol + 'USDT'],
+            ['interval', interval],
+            ['startTime', String(cursor)],
+            ['endTime', String(endTime)],
+            ['limit', String(pageLimit)]
+          ].map(([key, value]) => encodeURIComponent(key) + '=' + encodeURIComponent(value)).join('&');
+          const url = baseUrl + '/api/v3/klines?' + query;
+          const response = await fetchImpl(url, controller ? { signal: controller.signal } : {});
           if (!response || response.ok === false) {
             throw new Error('http_' + (response ? response.status : 'no_response'));
           }
