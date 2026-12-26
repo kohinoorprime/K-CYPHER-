@@ -39,6 +39,13 @@ assert.equal(short.exitPrice,106,'gap-through stop should use the worse candle o
 const missing=processRecord(pending,[{time:240000,open:102,high:103,low:101,close:102}],{now:300000});
 assert.equal(missing.status,'skipped');
 assert.equal(missing.skipReason,'entry_candle_missing');
+const favorableGap=createRecord({...signal,signalId:'gap-target'},{now:125000,feeBpsPerSide:0,slippageBpsPerSide:0,maxHoldBars:3});
+const favorableGapResult=processRecord(favorableGap,[
+ {time:180000,open:100,high:102,low:99,close:101},
+ {time:240000,open:112,high:114,low:111,close:113}
+],{now:300000});
+assert.equal(favorableGapResult.exitReason,'target');
+assert.equal(favorableGapResult.exitPrice,112,'favorable target gap should fill at the candle open');
 const metrics=summarize([
  target,sameBar,
  {...timeExit,netR:0,outcome:'breakeven',exitAt:360000,grossR:.1,feeCostR:.1,slippageCostR:0},
