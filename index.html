@@ -807,29 +807,61 @@ const sv=`<svg width="${w}" height="92" viewBox="0 0 ${w} 92">`+cs.map((z,i)=>{c
 return `<div style="border:1px solid ${col};border-radius:12px;padding:10px;margin-bottom:10px;"><div style="display:flex;gap:14px;align-items:center">${sv}<div><div style="font-size:18px;font-weight:800;color:${col}">${nm}</div><div class="tag ${cls(x[1])}" style="display:inline-block;margin-top:4px">${dt}</div></div></div><div style="margin-top:8px;font-size:15px;line-height:1.5">${PM[nm]||''}</div></div>`}).join('')}
 function hsp(c){const v=c.slice(-60).map(x=>x.c),mx=Math.max(...v),mn=Math.min(...v),r=(mx-mn)||1,P=v.map((x,i)=>(i/(v.length-1)*300).toFixed(1)+','+(52-(x-mn)/r*46).toFixed(1)).join(' ');return `<svg width="100%" height="56" viewBox="0 0 300 56" preserveAspectRatio="none" role="img" aria-label="Price trend" style="display:block;margin-top:8px"><defs><linearGradient id="hg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E5C06A" stop-opacity=".45"/><stop offset="1" stop-color="#E5C06A" stop-opacity="0"/></linearGradient></defs><polyline points="${P} 300,56 0,56" fill="url(#hg)"/><polyline points="${P}" fill="none" stroke="#E5C06A" stroke-width="2.2" stroke-linejoin="round"/></svg>`}
 function spk(c){const v=c.slice(-30).map(x=>x.c),mx=Math.max(...v),mn=Math.min(...v),r=(mx-mn)||1;return `<svg width="56" height="16" viewBox="0 0 56 16" aria-hidden="true"><polyline fill="none" stroke="currentColor" stroke-width="1.6" points="${v.map((x,i)=>(i/(v.length-1)*56).toFixed(1)+','+(14-(x-mn)/r*12).toFixed(1)).join(' ')}"/></svg>`}
+
 function renderKPrimeLive(c){
   const host=$('kprime-live-signal');
   if(!host)return;
   const engine=window.KPrimeEngine;
   const key=sym+tf,stamp=cacheAt[key]||0,age=stamp?Date.now()-stamp:Infinity;
   const fresh=!!(live&&Date.now()-lastOk<=30000&&age<=45000);
+  const showHold=(title,detail)=>{
+    host.innerHTML='<div class="sig nu" style="font-size:24px">'+title+'</div><div class="mut">'+detail+'</div>';
+  };
   if(!engine||typeof engine.analyze!=='function'){
-    host.innerHTML='<div class="mut dn">K-PRIME engine unavailable. No signal shown.</div>';return;
+    showHold('HOLD · ENGINE UNAVAILABLE','K-PRIME analysis is unavailable. No signal shown.');return;
   }
-  if(!Array.isArray(c)||c.length<engine.MIN_CANDLES||!fresh){
+  if(!Array.isArray(c)||c.length<engine.MIN_CANDLES){
+    showHold('HOLD · NEED MORE CANDLES','More exchange candles are required before analysis.');return;
+  }
+  if(!fresh){
     const ageText=Number.isFinite(age)?Math.max(0,Math.round(age/1000))+'s old':'not available';
-    host.innerHTML='<div class="sig nu" style="font-size:24px">HOLD · DATA '+(fresh?'INSUFFICIENT':'STALE / OFFLINE')+'</div><div class="mut">Exchange candle feed is not fresh enough for a live signal. Last candle cache: '+ageText+'. Wait for a fresh exchange response.</div>';
-    return;
+    showHold('HOLD · STALE / OFFLINE','Exchange feed is not fresh. Last candle cache: '+ageText+'. No actionable signal shown.');return;
   }
   let result;
-  try{result=engine.analyze(c.map(x=>({open:x.o,high:x.h,low:x.l,close:x.c,volume:x.v,time:x.time??null})));}
-  catch(error){host.innerHTML='<div class="sig nu" style="font-size:24px">HOLD · DATA ERROR</div><div class="mut">Candle validation failed; no signal shown.</div>';return;}
-  if(!result.ready){host.innerHTML='<div class="sig nu" style="font-size:24px">HOLD · NEED MORE CANDLES</div>';return;}
+  try{
+    result=engine.analyze(c.map(x=>({open:x.o,high:x.h,low:x.l,close:x.c,volume:x.v,time:x.time??null})));
+  }catch(error){
+    showHold('HOLD · DATA ERROR','Candle validation failed. No signal shown.');return;
+  }
+  if(!result.ready||!result.indicators){
+    showHold('HOLD · INSUFFICIENT DATA',result.reason||'K-PRIME needs more valid candles.');return;
+  }
   const color=result.signal==='BUY'?'up':result.signal==='SELL'?'dn':'nu';
-  const ind=result.indicators,fmtSafe=v=>Number.isFinite(v)?'
+  const ind=result.indicators,risk=result.risk;
+  const fmtSafe=v=>Number.isFinite(v)?'$'+fmt(v):'—';
+  const pctSafe=v=>Number.isFinite(v)?v.toFixed(2):'—';
+  const ageSeconds=Math.max(0,Math.round(age/1000));
+  const source=(PROVS[PV]&&PROVS[PV].n)||'Exchange fallback';
+  const escText=v=>String(v).replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+  host.innerHTML='<div class="sig '+color+'" style="font-size:30px">'+result.signal+'</div>'+
+    '<div class="kv"><span>Setup score · heuristic</span><b>'+result.confidence+'%</b></div>'+
+    '<div class="bar"><i style="width:'+result.confidence+'%"></i></div>'+
+    '<div class="kv"><span>EMA 9 / 21</span><b>'+fmtSafe(ind.ema9)+' / '+fmtSafe(ind.ema21)+'</b></div>'+
+    '<div class="kv"><span>RSI 14</span><b>'+pctSafe(ind.rsi14)+'</b></div>'+
+    '<div class="kv"><span>MACD / Signal</span><b>'+pctSafe(ind.macd)+' / '+pctSafe(ind.macdSignal)+'</b></div>'+
+    '<div class="kv"><span>VWAP · candle window</span><b>'+fmtSafe(ind.vwap)+'</b></div>'+
+    '<div class="kv"><span>Entry reference</span><b>'+fmtSafe(risk&&risk.entry)+'</b></div>'+
+    '<div class="kv"><span>Stop Loss</span><b class="dn">'+fmtSafe(risk&&risk.stopLoss)+'</b></div>'+
+    '<div class="kv"><span>Target 1 / 2</span><b class="up">'+fmtSafe(risk&&risk.target1)+' / '+fmtSafe(risk&&risk.target2)+'</b></div>'+
+    '<div class="mut" style="margin-top:8px">Source: '+escText(source)+' · '+escText(sym)+'/USDT · '+escText(tf.toUpperCase())+' · candle cache '+ageSeconds+'s old · '+result.candleCount+' candles</div>'+
+    '<ul class="mut" style="padding-left:18px;margin:8px 0">'+result.reasons.slice(0,5).map(x=>'<li>'+escText(x)+'</li>').join('')+'</ul>'+
+    '<div class="mut">'+escText(result.disclaimer||'Informational analysis only. No order is placed.')+'</div>';
+}
+function render(c){const A=analyse(c),p=A.p,ch=(p/open0[sym+tf]-1)*100;
 $('ct').textContent=sym+'/USDT · '+tf.toUpperCase();
 $('price').innerHTML=`<div class="px ${ch>=0?'up':'dn'}">$${fmt(p)} <small style="font-size:14px">${ch>=0?'+':''}${ch.toFixed(2)}%</small></div>${hsp(c)}`;
 draw(c,A);
+renderKPrimeLive(c);
 const sc=A.sg=='BUY'?'up':A.sg=='SELL'?'dn':'nu',dim=A.sg=='WAIT';
 {const dim0=A.sg=='WAIT',cf=A.conf,CC=276.46,rw=dim0?[]:[['TARGET 2',A.t2,'up'],['TARGET 1',A.t1,'up'],['ENTRY',p,'tx'],['STOP LOSS',A.sl,'dn']].sort((x,y)=>y[1]-x[1]),rc=sc=='up'?'#0A7F4F':sc=='dn'?'#C0213A':'#B07A00';
 $('sig').innerHTML=`<div class="sig ${sc}" style="line-height:1.1">${A.sg}</div><div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:6px"><svg width="104" height="104" viewBox="0 0 104 104" role="img" aria-label="Heuristic setup score ${cf} percent" style="flex:0 0 auto"><circle cx="52" cy="52" r="44" fill="none" stroke="#EFEBDD" stroke-width="9"/><circle cx="52" cy="52" r="44" fill="none" stroke="${rc}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(CC*cf/100).toFixed(1)} ${CC}" transform="rotate(-90 52 52)"/><text x="52" y="54" text-anchor="middle" font-size="22" font-weight="700" fill="#0E1526" font-family="Inter,sans-serif">${cf}%</text><text x="52" y="69" text-anchor="middle" font-size="8" letter-spacing="1.5" fill="#505B70" font-family="Inter,sans-serif">SETUP SCORE</text></svg><div style="flex:1 1 170px;min-width:0">${dim0?'<div class="mut">Signals are mixed. Wait for a clear setup.</div>':rw.map(r=>`<div class="ld"><span class="d ${r[2]}"></span><span class="n">${r[0]}</span><b class="${r[2]=='tx'?'':r[2]}">$${fmt(r[1])}</b>${r[2]=='tx'?'<span class="now">NOW</span>':''}</div>`).join('')}</div></div>`}
