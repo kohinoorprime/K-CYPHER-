@@ -84,7 +84,7 @@
             controller = new AbortController();
             timeout = setTimeout(() => controller.abort(), timeoutMs);
           }
-          const baseUrl = String(host).replace(/\\/+$/, '');
+          const baseUrl = String(host).replace(/\/+$/, '');
           const query = [
             ['symbol', cleanSymbol + 'USDT'],
             ['interval', interval],
