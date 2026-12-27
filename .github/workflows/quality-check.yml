@@ -49,11 +49,14 @@ jobs:
       - name: Type-check and test AdMob SSV Edge Functions
         run: |
           deno check --no-config supabase/functions/_shared/admob-ssv.ts
+          deno check --no-config supabase/functions/_shared/supabase-keys.ts
+          deno check --no-config supabase/functions/_shared/supabase-keys.test.ts
           deno check --no-config supabase/functions/_shared/admob-ssv.test.ts
           deno check --no-config supabase/functions/reward-attempt/index.ts
           deno check --no-config supabase/functions/reward-entitlement/index.ts
           deno check --no-config supabase/functions/admob-ssv/index.ts
           deno test --no-config supabase/functions/_shared/admob-ssv.test.ts
+          deno test --no-config supabase/functions/_shared/supabase-keys.test.ts
       - name: Install Playwright Chromium
         run: |
           npm install --no-save playwright
