@@ -1,3 +1,5 @@
+import { getServerApiHeaders, getServerApiKey } from "../_shared/supabase-keys.ts";
+
 import {
   parseAdMobCallbackUrl,
   verifyAdMobCallback,
@@ -14,8 +16,8 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "GET") return text("Method not allowed", 405);
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
-  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!supabaseUrl || !serviceRoleKey) {
+  const serverApiKey = getServerApiKey();
+  if (!supabaseUrl || !serverApiKey) {
     console.error("AdMob SSV service configuration is incomplete");
     return text("Service unavailable", 503);
   }
@@ -36,11 +38,7 @@ Deno.serve(async (req: Request) => {
       new URL("/rest/v1/rpc/record_admob_reward_claim", supabaseUrl),
       {
         method: "POST",
-        headers: {
-          apikey: serviceRoleKey,
-          Authorization: "Bearer " + serviceRoleKey,
-          "Content-Type": "application/json",
-        },
+        headers: getServerApiHeaders(serverApiKey, { "Content-Type": "application/json" }),
         body: JSON.stringify({
           p_claim_nonce: callback.customData,
           p_user_id: callback.userId,
