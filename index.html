@@ -852,8 +852,9 @@ function renderKPrimeLive(c){
       host.innerHTML='<div class="mut">Checking rewarded access…</div>';
       return;
     }
-    if(window.KCypherRewardUnlock.shouldGate()&&!window.KCypherRewardUnlock.hasAccess(result,sym,tf)){
-      window.KCypherRewardUnlock.renderLocked(host,result,sym,tf);
+    const latestCandleTime=c[c.length-1]&&c[c.length-1].time;
+    if(window.KCypherRewardUnlock.shouldGate()&&!window.KCypherRewardUnlock.hasAccess(result,sym,tf,latestCandleTime)){
+      window.KCypherRewardUnlock.renderLocked(host,result,sym,tf,latestCandleTime);
       return;
     }
   }
