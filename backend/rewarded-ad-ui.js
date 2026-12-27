@@ -127,16 +127,33 @@
   function openModal() {
     const modal = ensureModal();
     modal.classList.add("is-open");
-    modal.querySelector("#kc-reward-skip").focus();
+    const closeButton = modal.querySelector("#kc-reward-skip");
+    closeButton.textContent = state.verificationStarted ? "Close" : "Skip";
+    closeButton.focus();
     setOptionsDisabled(false);
     setStatus(state.activeUntil && Date.parse(state.activeUntil) > Date.now()
       ? "Your timed signal access is already active."
       : "Choose an unlock option. Skip is always available.");
+
+    if (state.activeAttempt && state.activeAttempt.expiresAt &&
+        Date.parse(state.activeAttempt.expiresAt) <= Date.now()) {
+      state.activeAttempt = null;
+      state.activeRequestId = null;
+      state.preRewardSnapshot = null;
+      state.verificationStarted = false;
+      setOptionsDisabled(false);
+      closeButton.textContent = "Skip";
+      setStatus("The previous reward attempt expired without server verification. You can start again.");
+      return;
+    }
+
     if (state.activeAttempt && state.preRewardSnapshot) {
+      setOptionsDisabled(true);
       refreshEntitlements().then(() => {
         if (hasNewEntitlementForAttempt()) {
           finishVerifiedAttempt();
         } else {
+          closeButton.textContent = "Close";
           setStatus("A previous reward is still awaiting server verification. Checking again…");
           pollForVerifiedReward();
         }
@@ -201,10 +218,22 @@
     state.preRewardSnapshot = null;
     if (state.verificationTimer) clearTimeout(state.verificationTimer);
     state.verificationTimer = null;
+    const closeButton = document.getElementById("kc-reward-skip");
+    if (closeButton) closeButton.textContent = "Skip";
   }
 
   async function startReward(rewardType) {
-    if (state.activeAttempt) return;
+    if (state.activeAttempt) {
+      const pendingExpiry = Date.parse(state.activeAttempt.expiresAt || "");
+      if (!Number.isFinite(pendingExpiry) || pendingExpiry > Date.now()) {
+        setStatus("A previous reward attempt is still pending. Check its server verification or close this panel.");
+        return;
+      }
+      state.activeAttempt = null;
+      state.activeRequestId = null;
+      state.preRewardSnapshot = null;
+      state.verificationStarted = false;
+    }
     const bridge = nativeBridge();
     if (!bridge || typeof bridge.showRewardedAd !== "function" ||
         typeof bridge.isRewardedAdAvailable !== "function" ||
@@ -230,6 +259,8 @@
       state.activeAttempt = attempt;
       state.activeRequestId = requestId;
       state.verificationStarted = false;
+      const closeButton = document.getElementById("kc-reward-skip");
+      if (closeButton) closeButton.textContent = "Skip";
       setStatus("Loading a Google test rewarded ad…");
 
       bridge.showRewardedAd(
@@ -279,10 +310,13 @@
         return;
       }
       if (Date.now() - start >= maxWait) {
-        setStatus("Server verification is still pending. No unlock has been granted yet; you can close this panel and check again later.");
-        setOptionsDisabled(false);
+        setStatus("Server verification is still pending. No unlock has been granted yet; close this panel and check again later.");
+        setOptionsDisabled(true);
         state.activeRequestId = null;
-        state.verificationStarted = false;
+        const closeButton = document.getElementById("kc-reward-skip");
+        if (closeButton) closeButton.textContent = "Close";
+        // Keep verificationStarted true so closing the panel never cancels an
+        // ad that completed while Google's signed SSV callback is still pending.
         return;
       }
       state.verificationTimer = setTimeout(poll, 3_000);
@@ -345,10 +379,15 @@
       setStatus("Watch the video to request the selected unlock. The server will verify it.");
     } else if (detail.status === "client_earned") {
       state.verificationStarted = true;
+      const closeButton = document.getElementById("kc-reward-skip");
+      if (closeButton) closeButton.textContent = "Close";
       setStatus("Video completed. Waiting for Google's signed server verification…");
       pollForVerifiedReward();
     } else if (detail.status === "earned_closed") {
-      if (!state.verificationStarted) pollForVerifiedReward();
+      state.verificationStarted = true;
+      const closeButton = document.getElementById("kc-reward-skip");
+      if (closeButton) closeButton.textContent = "Close";
+      if (!state.verificationTimer) pollForVerifiedReward();
     } else if (detail.status === "closed") {
       cancelAttempt().then(() => {
         setOptionsDisabled(false);
