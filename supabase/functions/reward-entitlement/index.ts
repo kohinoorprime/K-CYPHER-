@@ -1,3 +1,5 @@
+import { getPublishableApiKey, getServerApiHeaders, getServerApiKey } from "../_shared/supabase-keys.ts";
+
 const DEFAULT_APP_ORIGIN = "https://kohinoorprime.github.io";
 
 function allowedOrigins(): Set<string> {
@@ -37,9 +39,9 @@ Deno.serve(async (req: Request) => {
   if (!authorization.startsWith("Bearer ")) return json({ error: "Sign-in required" }, 401, cors);
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
-  const publishableKey = Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
-  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!supabaseUrl || !publishableKey || !serviceRoleKey) {
+  const publishableKey = getPublishableApiKey();
+  const serverApiKey = getServerApiKey();
+  if (!supabaseUrl || !publishableKey || !serverApiKey) {
     return json({ error: "Reward service is not configured" }, 503, cors);
   }
 
@@ -65,11 +67,7 @@ Deno.serve(async (req: Request) => {
     const user = await authResponse.json() as { id?: string };
     if (!user.id) return json({ error: "Sign-in required" }, 401, cors);
 
-    const adminHeaders = {
-      apikey: serviceRoleKey,
-      Authorization: "Bearer " + serviceRoleKey,
-      "Content-Type": "application/json",
-    };
+    const adminHeaders = getServerApiHeaders(serverApiKey, { "Content-Type": "application/json" });
 
     if (body.action === "consume_signal") {
       if (
