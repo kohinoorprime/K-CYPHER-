@@ -2,6 +2,8 @@ import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 
 const sql = await readFile(new URL("../database/reward-claims-schema.sql", import.meta.url), "utf8");
+const dashboard = await readFile(new URL("../index.html", import.meta.url), "utf8");
+const rewardUi = await readFile(new URL("../backend/rewarded-ad-ui.js", import.meta.url), "utf8");
 const compact = sql.replace(/--[^\n]*/g, " ").replace(/\s+/g, " ").toLowerCase();
 
 assert.equal((sql.match(/\$\$/g) || []).length, 4, "Both PL/pgSQL blocks must have paired dollar delimiters");
@@ -25,4 +27,13 @@ assert.match(compact, /revoke all privileges on table public\.reward_claims from
 assert.match(compact, /using \(\(select auth\.uid\(\)\) = user_id\)/, "Reward reads must be owner-scoped");
 assert.doesNotMatch(compact, /drop table|drop schema|truncate table|delete from public\./, "Draft must not contain destructive data operations");
 
-console.log("Reward schema safety checks passed.");
+// Verify that provider parsers preserve each exchange's source candle timestamp.
+// Binance, Bybit and OKX are milliseconds; KuCoin and Gate timestamps are seconds.
+assert.equal((dashboard.match(/time:\+x\[0\]/g) || []).length, 3, "Binance, Bybit and OKX candle timestamps must be retained");
+assert.equal((dashboard.match(/time:\+x\[0\]\*1000/g) || []).length, 2, "KuCoin and Gate seconds timestamps must be normalized to milliseconds");
+assert.match(dashboard, /latestCandleTime=c\[c\.length-1\]&&c\[c\.length-1\]\.time/, "The one-signal gate must use the current candle time");
+assert.match(rewardUi, /consumedSignalKeys/, "Consumed one-signal context must be restored from the server");
+assert.match(rewardUi, /state\.verificationStarted = true/, "Completed ads must remain pending until SSV confirmation");
+assert.doesNotMatch(rewardUi, /activeSingleSignalKey/, "One-signal unlocks must not rely on transient in-memory-only state");
+
+console.log("Reward schema and signal-context safety checks passed.");
