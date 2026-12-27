@@ -332,6 +332,7 @@
 
   window.KCypherRewardUnlock = Object.freeze({
     shouldGate: canGateSignals,
+    hasDurationAccess,
     hasAccess,
     renderLocked,
     open: openModal,
