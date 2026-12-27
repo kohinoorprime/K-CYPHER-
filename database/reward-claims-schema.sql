@@ -110,7 +110,8 @@ create or replace function public.record_admob_reward_claim(
   p_transaction_id text,
   p_ad_unit_id text,
   p_reward_item text,
-  p_reward_amount integer
+  p_reward_amount integer,
+  p_timestamp_ms bigint
 )
 returns text
 language plpgsql
@@ -158,6 +159,12 @@ begin
        set status = 'expired'
      where claim_nonce = p_claim_nonce;
     return 'attempt_expired';
+  end if;
+
+  if p_timestamp_ms < floor(extract(epoch from v_attempt.created_at) * 1000)::bigint
+     or p_timestamp_ms > floor(extract(epoch from v_attempt.expires_at) * 1000)::bigint
+     or p_timestamp_ms > floor(extract(epoch from (v_now + interval '5 minutes')) * 1000)::bigint then
+    return 'callback_time_mismatch';
   end if;
 
   if v_attempt.user_id <> p_user_id
@@ -214,9 +221,9 @@ begin
 end;
 $$;
 
-revoke all on function public.record_admob_reward_claim(uuid, uuid, text, text, text, integer)
+revoke all on function public.record_admob_reward_claim(uuid, uuid, text, text, text, integer, bigint)
   from public, anon, authenticated;
-grant execute on function public.record_admob_reward_claim(uuid, uuid, text, text, text, integer)
+grant execute on function public.record_admob_reward_claim(uuid, uuid, text, text, text, integer, bigint)
   to service_role;
 
 
