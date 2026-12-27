@@ -219,6 +219,41 @@ revoke all on function public.record_admob_reward_claim(uuid, uuid, text, text, 
 grant execute on function public.record_admob_reward_claim(uuid, uuid, text, text, text, integer)
   to service_role;
 
+
+-- Atomically consume the oldest verified single-signal entitlement. Only the
+-- authenticated server endpoint may call this RPC using service_role.
+create or replace function public.consume_admob_single_signal(p_user_id uuid)
+returns uuid
+language plpgsql
+security invoker
+set search_path = pg_catalog, public
+as $
+declare
+  v_claim_id uuid;
+begin
+  update public.reward_claims as claim
+     set consumed_at = statement_timestamp()
+   where claim.id = (
+     select candidate.id
+       from public.reward_claims as candidate
+      where candidate.user_id = p_user_id
+        and candidate.reward_type = 'signal_once'
+        and candidate.consumed_at is null
+      order by candidate.granted_at asc, candidate.created_at asc
+      for update skip locked
+      limit 1
+   )
+   returning claim.id into v_claim_id;
+
+  return v_claim_id;
+end;
+$;
+
+revoke all on function public.consume_admob_single_signal(uuid)
+  from public, anon, authenticated;
+grant execute on function public.consume_admob_single_signal(uuid)
+  to service_role;
+
 comment on table public.reward_claim_attempts is
   'Server-created, short-lived AdMob reward attempts. Never exposed to browser roles.';
 comment on table public.reward_claims is
