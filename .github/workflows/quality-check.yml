@@ -28,6 +28,11 @@ jobs:
         run: |
           node --check backend/k-prime-engine.js
           node scripts/test-k-prime-engine.mjs
+          node --check backend/kprime-paper.js
+          node --check backend/kprime-history.js
+          node --check backend/k-prime-paper-adapter.js
+          node scripts/test-k-prime-paper-adapter.mjs
+          node scripts/test-kprime-paper.mjs
       - name: Run K-MIND bilingual retrieval tests
         run: node scripts/test-kmind-retrieval.mjs
       - name: Run K-MIND eight-concept workspace tests
