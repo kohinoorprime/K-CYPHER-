@@ -209,6 +209,20 @@ async function fetchVerifierKeys(forceRefresh = false): Promise<CachedVerifierKe
   return verifierKeyCache;
 }
 
+export async function verifyP256DerSignature(
+  publicKey: CryptoKey,
+  signedPayload: Uint8Array,
+  derSignature: Uint8Array,
+): Promise<boolean> {
+  const rawSignature = derEcdsaToP1363(derSignature);
+  return await crypto.subtle.verify(
+    { name: "ECDSA", hash: "SHA-256" },
+    publicKey,
+    rawSignature,
+    signedPayload,
+  );
+}
+
 export async function verifyAdMobCallback(callback: ParsedAdMobCallback): Promise<boolean> {
   let cached = await fetchVerifierKeys();
   let publicKey = cached.keys.get(callback.keyId);
@@ -218,11 +232,5 @@ export async function verifyAdMobCallback(callback: ParsedAdMobCallback): Promis
   }
   if (!publicKey) return false;
 
-  const rawSignature = derEcdsaToP1363(callback.signature);
-  return await crypto.subtle.verify(
-    { name: "ECDSA", hash: "SHA-256" },
-    publicKey,
-    rawSignature,
-    callback.signedPayload,
-  );
+  return await verifyP256DerSignature(publicKey, callback.signedPayload, callback.signature);
 }
