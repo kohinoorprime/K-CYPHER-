@@ -33,7 +33,7 @@
     const candleId = typeof candleTime === "number"
       ? String(Math.trunc(candleTime))
       : String(candleTime || "").replace(/\D/g, "").slice(0, 20);
-    return [symbol, timeframe, result.signal, candleId || "unknown"].join("|");
+    return [String(symbol).toUpperCase(), String(timeframe).toUpperCase(), result.signal, candleId || "unknown"].join("|");
   }
 
   function hasDurationAccess() {
