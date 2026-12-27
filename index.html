@@ -504,6 +504,9 @@ textarea:focus,input:focus{outline:2px solid var(--gold);outline-offset:1px}
 </div>
 
 <script src="./backend/k-prime-engine.js"></script>
+<script src="./backend/kprime-paper.js"></script>
+<script src="./backend/kprime-history.js"></script>
+<script src="./backend/k-prime-paper-adapter.js"></script>
 <script>
 let COINS={BTC:67000,ETH:3400,SOL:150,BNB:590,XRP:0.62,ADA:0.45,DOGE:0.16,AVAX:36,LINK:15,DOT:7.2,LTC:82,TRX:0.12};
 const TFS=['1m','5m','15m','1h','4h','1d'];
@@ -837,6 +840,12 @@ function renderKPrimeLive(c){
   if(!result.ready||!result.indicators){
     showHold('HOLD · INSUFFICIENT DATA',result.reason||'K-PRIME needs more valid candles.');return;
   }
+  // Record validated BUY/SELL signals for internal paper-performance measurement only.
+  try {
+    if (window.KPrimePaperAdapter) window.KPrimePaperAdapter.queueSignal({
+      symbol:sym, interval:tf, analysis:result, feedMode:'live'
+    });
+  } catch (error) { console.warn('K-PRIME paper adapter unavailable', error); }
   const color=result.signal==='BUY'?'up':result.signal==='SELL'?'dn':'nu';
   const ind=result.indicators,risk=result.risk;
   const fmtSafe=v=>Number.isFinite(v)?'$'+fmt(v):'—';
