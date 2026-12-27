@@ -1,20 +1,54 @@
 -- K-CYPHER Reward Claims Ledger — review-only schema draft.
--- This file is NOT applied to Supabase by this PR.
--- Before production use, create the timestamped file with `supabase migration new reward_claims_ledger`
--- in the repository's Supabase CLI project, then move/review this SQL into that generated migration.
+-- NOT applied to Supabase by this PR.
+-- Generate a timestamped migration using: supabase migration new reward_claims_ledger
+-- Then review/move this SQL into that generated migration before applying.
 --
 -- Trust model:
---   * Google AdMob SSV callback verification happens in a server-only Edge Function.
---   * Only that trusted server path (service_role) may insert reward grants or mark a
---     one-signal grant consumed. Never accept client-side reward callbacks as proof.
---   * Authenticated clients may SELECT only their own grants; they cannot INSERT,
---     UPDATE, DELETE, or TRUNCATE this table.
---   * transaction_id prevents replay of a Google callback; claim_nonce binds the
---     callback to a server-created, one-time ad attempt.
+--   * Authenticated Edge Function creates a short-lived pending attempt and nonce.
+--   * Android sets that server-issued nonce as AdMob SSV custom_data.
+--   * Only the SSV Edge Function, after ECDSA verification, calls the atomic
+--     record_admob_reward_claim RPC with the server role.
+--   * Browser clients cannot write attempts or grants. Users can only SELECT
+--     their own verified reward grants.
+--   * Unique transaction_id and claim_nonce constraints prevent callback replay.
 --
--- No existing tables, rows, RLS policies, auth settings, or storage objects are changed.
+-- No existing tables, rows, policies, auth settings, or Storage objects are changed.
 
 begin;
+
+create table public.reward_claim_attempts (
+  claim_nonce uuid primary key,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  reward_type text not null
+    check (reward_type in ('signal_once', 'duration_30m', 'duration_1h', 'duration_24h')),
+  ad_unit_id text not null
+    check (char_length(ad_unit_id) between 1 and 128),
+  reward_item text not null
+    check (char_length(reward_item) between 1 and 64),
+  reward_amount integer not null
+    check (reward_amount > 0),
+  status text not null default 'pending'
+    check (status in ('pending', 'fulfilled', 'expired')),
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null,
+  fulfilled_at timestamptz,
+  transaction_id text unique,
+  constraint reward_claim_attempt_expiry_check check (expires_at > created_at),
+  constraint reward_claim_attempt_fulfilment_check check (
+    (status = 'fulfilled' and fulfilled_at is not null and transaction_id is not null)
+    or
+    (status <> 'fulfilled' and fulfilled_at is null and transaction_id is null)
+  )
+);
+
+-- One active attempt per account avoids overlapping/replayed ad intents.
+create unique index reward_claim_attempts_one_pending_per_user
+  on public.reward_claim_attempts (user_id)
+  where status = 'pending';
+
+create index reward_claim_attempts_expiry_idx
+  on public.reward_claim_attempts (expires_at)
+  where status = 'pending';
 
 create table public.reward_claims (
   id uuid primary key default gen_random_uuid(),
@@ -48,9 +82,15 @@ create table public.reward_claims (
 create index reward_claims_user_granted_idx
   on public.reward_claims (user_id, granted_at desc);
 
+alter table public.reward_claim_attempts enable row level security;
 alter table public.reward_claims enable row level security;
 
--- No browser role may create or alter reward grants.
+-- Pending attempts are server-private. No browser role can read or mutate them.
+revoke all privileges on table public.reward_claim_attempts from public, anon, authenticated;
+grant all privileges on table public.reward_claim_attempts to service_role;
+
+-- Browser clients can inspect only their own verified grants; they cannot mint,
+-- alter, delete, or truncate reward entitlements.
 revoke all privileges on table public.reward_claims from public, anon, authenticated;
 grant select on table public.reward_claims to authenticated;
 grant all privileges on table public.reward_claims to service_role;
@@ -61,10 +101,130 @@ create policy "Members can read their own reward claims"
   to authenticated
   using ((select auth.uid()) = user_id);
 
+-- Atomic and idempotent redemption. The Edge Function must call this only AFTER
+-- Google signature verification. SECURITY INVOKER means the service_role caller
+-- uses its own granted privileges; no SECURITY DEFINER/RLS bypass is introduced.
+create or replace function public.record_admob_reward_claim(
+  p_claim_nonce uuid,
+  p_user_id uuid,
+  p_transaction_id text,
+  p_ad_unit_id text,
+  p_reward_item text,
+  p_reward_amount integer
+)
+returns text
+language plpgsql
+security invoker
+set search_path = pg_catalog, public
+as $$
+declare
+  v_attempt public.reward_claim_attempts%rowtype;
+  v_existing public.reward_claims%rowtype;
+  v_claim_id uuid;
+  v_now timestamptz := statement_timestamp();
+  v_expires_at timestamptz;
+begin
+  select *
+    into v_attempt
+    from public.reward_claim_attempts
+   where claim_nonce = p_claim_nonce
+   for update;
+
+  if not found then
+    return 'attempt_not_found';
+  end if;
+
+  select *
+    into v_existing
+    from public.reward_claims
+   where transaction_id = p_transaction_id;
+
+  if found then
+    if v_existing.claim_nonce = p_claim_nonce then
+      return 'duplicate';
+    end if;
+    return 'transaction_conflict';
+  end if;
+
+  if v_attempt.status <> 'pending' then
+    if v_attempt.status = 'fulfilled' and v_attempt.transaction_id = p_transaction_id then
+      return 'duplicate';
+    end if;
+    return 'attempt_already_processed';
+  end if;
+
+  if v_attempt.expires_at <= v_now then
+    update public.reward_claim_attempts
+       set status = 'expired'
+     where claim_nonce = p_claim_nonce;
+    return 'attempt_expired';
+  end if;
+
+  if v_attempt.user_id <> p_user_id
+     or v_attempt.ad_unit_id <> p_ad_unit_id
+     or v_attempt.reward_item <> p_reward_item
+     or v_attempt.reward_amount <> p_reward_amount then
+    return 'callback_mismatch';
+  end if;
+
+  v_expires_at := case v_attempt.reward_type
+    when 'signal_once' then null
+    when 'duration_30m' then v_now + interval '30 minutes'
+    when 'duration_1h' then v_now + interval '1 hour'
+    when 'duration_24h' then v_now + interval '24 hours'
+  end;
+
+  insert into public.reward_claims (
+    user_id, claim_nonce, transaction_id, reward_type,
+    ad_unit_id, reward_item, reward_amount, granted_at, expires_at
+  ) values (
+    v_attempt.user_id, v_attempt.claim_nonce, p_transaction_id, v_attempt.reward_type,
+    v_attempt.ad_unit_id, v_attempt.reward_item, v_attempt.reward_amount, v_now, v_expires_at
+  )
+  on conflict do nothing
+  returning id into v_claim_id;
+
+  if v_claim_id is null then
+    select *
+      into v_existing
+      from public.reward_claims
+     where transaction_id = p_transaction_id
+        or claim_nonce = p_claim_nonce
+     limit 1;
+
+    if found and v_existing.claim_nonce = p_claim_nonce
+       and v_existing.transaction_id = p_transaction_id then
+      update public.reward_claim_attempts
+         set status = 'fulfilled',
+             fulfilled_at = coalesce(fulfilled_at, v_now),
+             transaction_id = p_transaction_id
+       where claim_nonce = p_claim_nonce;
+      return 'duplicate';
+    end if;
+    return 'claim_conflict';
+  end if;
+
+  update public.reward_claim_attempts
+     set status = 'fulfilled',
+         fulfilled_at = v_now,
+         transaction_id = p_transaction_id
+   where claim_nonce = p_claim_nonce;
+
+  return 'granted';
+end;
+$$;
+
+revoke all on function public.record_admob_reward_claim(uuid, uuid, text, text, text, integer)
+  from public, anon, authenticated;
+grant execute on function public.record_admob_reward_claim(uuid, uuid, text, text, text, integer)
+  to service_role;
+
+comment on table public.reward_claim_attempts is
+  'Server-created, short-lived AdMob reward attempts. Never exposed to browser roles.';
 comment on table public.reward_claims is
-  'Server-verified AdMob reward grants. Client roles are read-only and restricted by user_id RLS.';
+  'Server-verified AdMob reward grants. Authenticated clients can read only their own grants.';
 comment on column public.reward_claims.claim_nonce is
-  'One-time server-generated ad attempt nonce bound into AdMob SSV custom_data.';
+  'Unique server-issued nonce attached to AdMob SSV custom_data.';
 comment on column public.reward_claims.transaction_id is
   'Unique AdMob SSV transaction ID; unique constraint prevents callback replay.';
 comment on column public.reward_claims.consumed_at is
@@ -72,15 +232,20 @@ comment on column public.reward_claims.consumed_at is
 
 commit;
 
--- Post-migration verification (read-only):
+-- Read-only verification after a future, separately approved migration:
 -- select
+--   c.relname as table_name,
 --   c.relrowsecurity as rls_enabled,
---   has_table_privilege('anon', 'public.reward_claims', 'SELECT') as anon_select,
---   has_table_privilege('authenticated', 'public.reward_claims', 'SELECT') as authenticated_select,
---   has_table_privilege('authenticated', 'public.reward_claims', 'INSERT') as authenticated_insert,
---   has_table_privilege('authenticated', 'public.reward_claims', 'UPDATE') as authenticated_update,
---   has_table_privilege('authenticated', 'public.reward_claims', 'DELETE') as authenticated_delete,
---   has_table_privilege('authenticated', 'public.reward_claims', 'TRUNCATE') as authenticated_truncate,
---   has_table_privilege('service_role', 'public.reward_claims', 'INSERT') as service_role_insert
+--   has_table_privilege('anon', c.oid, 'SELECT') as anon_select,
+--   has_table_privilege('authenticated', c.oid, 'SELECT') as authenticated_select,
+--   has_table_privilege('authenticated', c.oid, 'INSERT') as authenticated_insert,
+--   has_table_privilege('authenticated', c.oid, 'UPDATE') as authenticated_update,
+--   has_table_privilege('authenticated', c.oid, 'DELETE') as authenticated_delete,
+--   has_table_privilege('authenticated', c.oid, 'TRUNCATE') as authenticated_truncate,
+--   has_table_privilege('service_role', c.oid, 'INSERT') as service_role_insert
 -- from pg_class c
--- where c.oid = 'public.reward_claims'::regclass;
+-- where c.oid in (
+--   'public.reward_claim_attempts'::regclass,
+--   'public.reward_claims'::regclass
+-- )
+-- order by c.relname;
