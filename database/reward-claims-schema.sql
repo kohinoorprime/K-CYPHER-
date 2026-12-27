@@ -174,12 +174,24 @@ begin
     return 'callback_mismatch';
   end if;
 
-  v_expires_at := case v_attempt.reward_type
-    when 'signal_once' then null
-    when 'duration_30m' then v_now + interval '30 minutes'
-    when 'duration_1h' then v_now + interval '1 hour'
-    when 'duration_24h' then v_now + interval '24 hours'
-  end;
+  if v_attempt.reward_type = 'signal_once' then
+    v_expires_at := null;
+  else
+    -- Duration unlocks stack from the latest still-active expiry instead of
+    -- shortening an existing entitlement when a user watches another ad.
+    select greatest(v_now, coalesce(max(expires_at), v_now))
+      into v_expires_at
+      from public.reward_claims
+     where user_id = v_attempt.user_id
+       and reward_type <> 'signal_once'
+       and expires_at > v_now;
+
+    v_expires_at := v_expires_at + case v_attempt.reward_type
+      when 'duration_30m' then interval '30 minutes'
+      when 'duration_1h' then interval '1 hour'
+      when 'duration_24h' then interval '24 hours'
+    end;
+  end if;
 
   insert into public.reward_claims (
     user_id, claim_nonce, transaction_id, reward_type,
