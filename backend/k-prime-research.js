@@ -32,13 +32,19 @@
     const stride = Math.max(1, Math.ceil(candles.length / 1800));
     for (let index = start; index < candles.length - holdBars;) {
       const analysis = KPrimeEngine.analyze(candles.slice(0, index + 1));
-      if (!analysis.ready || analysis.signal === 'HOLD' || !analysis.risk) {\n        index += stride;\n        continue;\n      }
+      if (!analysis.ready || analysis.signal === 'HOLD' || !analysis.risk) {
+        index += stride;
+        continue;
+      }
       const direction = analysis.signal === 'BUY' ? 1 : -1;
       const entryIndex = index + 1;
       const entryPrice = candles[entryIndex].open;
       const stopDistance = Math.abs(analysis.risk.entry - analysis.risk.stopLoss);
       const targetDistance = Math.abs(analysis.risk.target1 - analysis.risk.entry);
-      if (!(entryPrice > 0 && stopDistance > 0 && targetDistance > 0)) {\n        index += stride;\n        continue;\n      }
+      if (!(entryPrice > 0 && stopDistance > 0 && targetDistance > 0)) {
+        index += stride;
+        continue;
+      }
       const stopLoss = entryPrice - direction * stopDistance;
       const takeProfit = entryPrice + direction * targetDistance;
       const trade = KPrimeBacktest.simulateTrade({
