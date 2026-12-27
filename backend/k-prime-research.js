@@ -29,7 +29,8 @@
   function runBacktest(candles, holdBars) {
     const trades = [];
     const start = Math.max(KPrimeEngine.MIN_CANDLES - 1, 34);
-    for (let index = start; index < candles.length - holdBars; index += 1) {
+    const stride = Math.max(1, Math.ceil(candles.length / 1800));
+    for (let index = start; index < candles.length - holdBars;) {
       const analysis = KPrimeEngine.analyze(candles.slice(0, index + 1));
       if (!analysis.ready || analysis.signal === 'HOLD' || !analysis.risk) continue;
       const direction = analysis.signal === 'BUY' ? 1 : -1;
@@ -46,10 +47,12 @@
       });
       if (trade) {
         trades.push(trade);
-        index = trade.exitIndex;
+        index = trade.exitIndex + 1;
+      } else {
+        index += stride;
       }
     }
-    return KPrimeBacktest.summarizeTrades(trades);
+    return { summary: KPrimeBacktest.summarizeTrades(trades), stride };
   }
 
   function renderBacktest(summary) {
@@ -83,7 +86,8 @@
       const regime = KPrimeRegime.analyze({candles:result.candles,timeframe:interval});
       const strategies = KPrimeStrategies.evaluate({candles:result.candles,regime,timeframe:interval});
       const signal = KPrimeEngine.analyze(result.candles);
-      const backtest = runBacktest(result.candles, holdBars);
+      const backtestRun = runBacktest(result.candles, holdBars);
+      const backtest = backtestRun.summary;
       set('regime', regime.regime);
       set('regime-detail', regime.reason);
       set('signal', signal.signal);
@@ -96,6 +100,7 @@
       renderBacktest(backtest);
       set('data-info', symbol + 'USDT · ' + intervalLabel(interval) + ' · ' + result.candleCount +
         ' closed candles · ' + result.pageCount + ' pages · ' + (result.provider || 'public exchange feed') +
+        ' · backtest signal sampling every ' + backtestRun.stride + ' candle(s)' +
         (result.truncated ? ' · requested history truncated by page limit' : ''));
       setStatus('Research complete. Historical results are simulations, not a forecast.');
     } catch (error) {
