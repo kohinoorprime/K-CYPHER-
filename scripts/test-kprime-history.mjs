@@ -8,9 +8,9 @@ const now = 1_700_000_000_000;
 const boundary = Math.floor(now / step) * step;
 const valid = time => [time, '100', '102', '99', '101', '12'];
 const rows = [
-  valid(boundary - 3 * step),
-  // Invalid OHLC: close is above the candle high and must be discarded.
-  [boundary - 2 * step, '100', '99', '98', '101', '12'],
+  valid(boundary - 4 * step),
+  // Invalid OHLC at its own timestamp: close is above the candle high.
+  [boundary - 3 * step, '100', '99', '98', '101', '12'],
   valid(boundary - 2 * step),
   valid(boundary - step),
   // Current, still-forming candle must not be included.
@@ -36,7 +36,7 @@ assert.equal(result.ok, true);
 assert.equal(result.candleCount, 3);
 assert.equal(result.pageCount, 2, 'pagination must continue until the requested range is covered');
 assert.deepEqual(result.candles.map(c => c.time), [
-  boundary - 3 * step, boundary - 2 * step, boundary - step
+  boundary - 4 * step, boundary - 2 * step, boundary - step
 ]);
 assert.ok(result.candles.every(c => c.high >= c.open && c.high >= c.close));
 assert.ok(result.candles.every(c => c.low <= c.open && c.low <= c.close));
