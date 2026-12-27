@@ -19,6 +19,8 @@ assert.match(compact, /create or replace function public\.record_admob_reward_cl
 assert.match(compact, /callback_time_mismatch/, "SSV timestamp window validation missing");
 assert.match(compact, /create or replace function public\.consume_admob_single_signal\(p_user_id uuid, p_signal_context text\)/, "Atomic single-signal consumption RPC missing");
 assert.match(compact, /consumed_context text/, "Consumed signal context must survive a WebView reload");
+assert.match(compact, /create unique index reward_claims_one_credit_per_signal/, "The same candle context cannot consume multiple signal credits");
+assert.match(compact, /pg_advisory_xact_lock/, "Concurrent duplicate signal-consumption requests must be serialized");
 assert.match(compact, /security invoker/, "Reward RPCs must use invoker rights");
 assert.match(compact, /grant execute on function public\.record_admob_reward_claim\(uuid, uuid, text, text, text, integer, bigint\) to service_role/, "Only the server role may execute SSV redemption");
 assert.match(compact, /grant execute on function public\.consume_admob_single_signal\(uuid, text\) to service_role/, "Only the server role may consume a single signal");
