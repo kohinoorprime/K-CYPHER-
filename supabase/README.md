@@ -1,6 +1,6 @@
 # K-CYPHER Supabase Edge Functions — AdMob Reward SSV
 
-This directory contains source code only. It has **not** been deployed to the live Supabase project, and the reward SQL has **not** been applied.
+This directory contains source code only. It has **not** been deployed to the live Supabase project, and the reward SQL has **not** been applied. Shared key helpers support current named Supabase API key maps and legacy JWT-based variables.
 
 ## Functions
 
@@ -19,8 +19,8 @@ The client callback alone must never unlock access. The app should refresh the u
 Set these in Supabase Edge Function secrets (never in HTML, Android resources, or Git):
 
 - `SUPABASE_URL` — Supabase project URL.
-- `SUPABASE_ANON_KEY` or `SUPABASE_PUBLISHABLE_KEY` — used only to validate the user's bearer session with Auth.
-- `SUPABASE_SERVICE_ROLE_KEY` — server-only database access. Never ship it to clients.
+- `SUPABASE_PUBLISHABLE_KEYS` (preferred named-key JSON map, using the `default` entry), or legacy `SUPABASE_ANON_KEY` / singular `SUPABASE_PUBLISHABLE_KEY` — used with the caller's bearer session to validate the user through Auth.
+- `SUPABASE_SECRET_KEYS` (preferred named-key JSON map, using the `default` entry), or legacy `SUPABASE_SERVICE_ROLE_KEY` / singular `SUPABASE_SECRET_KEY` — server-only database access. Never ship it to clients. Opaque `sb_secret_` keys are sent only in the `apikey` header; legacy service-role JWTs use both `apikey` and `Authorization`.
 - `ADMOB_REWARDED_AD_UNIT_ID` — Android SDK ad unit identifier used by the app (the normal `ca-app-pub-…/…` format).
 - `ADMOB_SSV_AD_UNIT_ID` — the exact `ad_unit` value expected in Google's signed SSV query callback.
 - `ADMOB_SSV_REWARD_ITEM` — must exactly match the reward item configured on the AdMob rewarded ad unit.
