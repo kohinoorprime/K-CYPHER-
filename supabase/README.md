@@ -6,7 +6,7 @@ This directory contains source code only. It has **not** been deployed to the li
 
 - `reward-attempt` — authenticated POST endpoint. It validates the caller's Supabase session, expires that user's stale attempt, then creates one 30-minute pending attempt and returns a server-generated UUID nonce. It also supports cancelling an unshown/abandoned pending attempt.
 - `admob-ssv` — public Google callback endpoint. It preserves the raw signed query bytes, fetches Google's verifier keys, verifies ECDSA/SHA-256, then calls the atomic database redemption RPC.
-- `reward-entitlement` — authenticated endpoint to read active duration grants / remaining single-signal credits, and atomically consume one verified single-signal grant.
+- `reward-entitlement` — authenticated endpoint to read active duration grants / remaining single-signal credits, and atomically consume one verified single-signal grant. The consumed grant persists the exact symbol/timeframe/signal/candle context so a WebView reload does not erase an already-unlocked signal.
 
 The Android rewarded-ad integration loads the ad with `rewardedAdUnitId` and must set both SSV fields before showing the ad:
 - `user_id`: the authenticated Supabase user UUID returned by `reward-attempt`.
