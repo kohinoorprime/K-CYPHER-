@@ -44,6 +44,8 @@ jobs:
           node scripts/test-kprime-regime.mjs
           node --check backend/kprime-strategies.js
           node scripts/test-kprime-strategies.mjs
+      - name: Check K-PRIME research workspace syntax
+        run: node --check backend/k-prime-research.js
       - name: Run K-MIND bilingual retrieval tests
         run: node scripts/test-kmind-retrieval.mjs
       - name: Run K-MIND eight-concept workspace tests

@@ -51,6 +51,7 @@
       <nav id="kp-prime-nav" aria-label="K-PRIME workspace">
         <button class="kp-prime-tab" type="button" data-kp-feature="market" aria-current="page">Market</button>
         <button class="kp-prime-tab" type="button" data-kp-feature="signals">Signals</button>
+        <button class="kp-prime-tab" type="button" data-kp-feature="research">Research</button>
         <button class="kp-prime-tab" type="button" data-kp-feature="community">Community</button>
         <button class="kp-prime-tab" type="button" data-kp-feature="ai">K-MIND</button>
         <button class="kp-prime-tab" type="button" data-kp-feature="automation">System</button>
@@ -81,6 +82,12 @@
       close();
       const target=document.querySelector("#trend-engine");
       if(target)target.scrollIntoView({behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"});
+      return;
+    }
+    if(feature==="research"){
+      viewTitle.textContent="K-PRIME · Research & Backtesting";
+      home.hidden=true;frame.hidden=false;
+      frame.src="./k-prime-research.html";
       return;
     }
     if(feature==="community"){
