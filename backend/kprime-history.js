@@ -134,6 +134,9 @@
       });
       pageRows.forEach(candle => byTime.set(candle.time, candle));
       if (newestRawTime < cursor) break;
+      // The next candle would start beyond the last fully closed interval.
+      // Stop here instead of making an unnecessary empty pagination request.
+      if (newestRawTime + step > endTime) break;
       // Advance by 1 ms, not a full interval: a full page can split duplicate
       // raw timestamps across pages (for example, when an invalid row precedes
       // a valid row with the same open time). The map deduplicates overlaps.
