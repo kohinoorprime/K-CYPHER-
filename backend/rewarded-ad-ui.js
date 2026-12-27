@@ -16,6 +16,7 @@
     activeRequestId: null,
     verificationTimer: null,
     verificationStarted: false,
+    preRewardSnapshot: null,
     ready: false
   };
 
@@ -29,10 +30,7 @@
   }
 
   function signalKey(result, symbol, timeframe) {
-    const entry = result && result.risk && Number.isFinite(result.risk.entry)
-      ? result.risk.entry.toFixed(8)
-      : "na";
-    return [symbol, timeframe, result.signal, entry].join("|");
+    return [symbol, timeframe, result.signal].join("|");
   }
 
   function hasDurationAccess() {
@@ -131,6 +129,16 @@
     setStatus(state.activeUntil && Date.parse(state.activeUntil) > Date.now()
       ? "Your timed signal access is already active."
       : "Choose an unlock option. Skip is always available.");
+    if (state.activeAttempt && state.preRewardSnapshot) {
+      refreshEntitlements().then(() => {
+        if (hasNewEntitlementForAttempt()) {
+          finishVerifiedAttempt();
+        } else {
+          setStatus("A previous reward is still awaiting server verification. Checking again…");
+          pollForVerifiedReward();
+        }
+      });
+    }
   }
 
   async function invoke(name, body) {
@@ -154,6 +162,7 @@
     if (requestId && nativeBridge() && typeof nativeBridge().cancelRewardedAd === "function") {
       try { nativeBridge().cancelRewardedAd(requestId); } catch (_) {}
     }
+    state.preRewardSnapshot = null;
     if (!attempt) return;
     try {
       await invoke("reward-attempt", { action: "cancel", claimNonce: attempt.claimNonce });
@@ -168,6 +177,29 @@
     if (state.activeAttempt && !state.verificationStarted) await cancelAttempt();
   }
 
+  function hasNewEntitlementForAttempt() {
+    const attempt = state.activeAttempt;
+    const before = state.preRewardSnapshot;
+    if (!attempt || !before) return false;
+    if (attempt.rewardType === "signal_once") {
+      return state.signalCreditsAvailable > before.signalCreditsAvailable;
+    }
+    const currentUntil = state.activeUntil ? Date.parse(state.activeUntil) : 0;
+    const previousUntil = before.activeUntil ? Date.parse(before.activeUntil) : 0;
+    return currentUntil > previousUntil;
+  }
+
+  function finishVerifiedAttempt() {
+    setStatus("Reward verified by Google and recorded on the K-CYPHER server.");
+    setOptionsDisabled(false);
+    state.activeAttempt = null;
+    state.activeRequestId = null;
+    state.verificationStarted = false;
+    state.preRewardSnapshot = null;
+    if (state.verificationTimer) clearTimeout(state.verificationTimer);
+    state.verificationTimer = null;
+  }
+
   async function startReward(rewardType) {
     if (state.activeAttempt) return;
     const bridge = nativeBridge();
@@ -179,8 +211,14 @@
     }
 
     setOptionsDisabled(true);
-    setStatus("Creating a secure, one-time reward attempt…");
+    setStatus("Checking existing reward access…");
     try {
+      await refreshEntitlements();
+      state.preRewardSnapshot = {
+        activeUntil: state.activeUntil,
+        signalCreditsAvailable: state.signalCreditsAvailable
+      };
+      setStatus("Creating a secure, one-time reward attempt…");
       const attempt = await invoke("reward-attempt", { action: "create", rewardType });
       if (!attempt.claimNonce || !attempt.userId || !attempt.rewardedAdUnitId || !attempt.customData) {
         throw new Error("The reward server returned an incomplete attempt.");
@@ -201,6 +239,7 @@
       setOptionsDisabled(false);
       setStatus(error && error.message ? error.message : "Unable to start the reward.");
       if (state.activeAttempt) await cancelAttempt();
+      state.preRewardSnapshot = null;
     }
   }
 
@@ -228,12 +267,8 @@
     const poll = async () => {
       await refreshEntitlements();
       const verified = hasDurationAccess() || state.signalCreditsAvailable > 0;
-      if (verified) {
-        setStatus("Reward verified by Google and recorded on the K-CYPHER server.");
-        setOptionsDisabled(false);
-        state.activeAttempt = null;
-        state.activeRequestId = null;
-        state.verificationStarted = false;
+      if (verified && hasNewEntitlementForAttempt()) {
+        finishVerifiedAttempt();
         return;
       }
       if (Date.now() - start >= maxWait) {
