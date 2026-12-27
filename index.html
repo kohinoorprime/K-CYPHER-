@@ -646,6 +646,7 @@ function toast(m){const d=document.createElement('div');d.textContent=m;d.style.
 function chk(p){if(!live)return;const n0=AL.length;AL=AL.filter(a=>{if(a.s!=sym)return true;const hit=a.d>0?p>=a.v:p<=a.v;if(hit)toast(a.s+' price alert hit: $'+fmt(a.v));return !hit});if(AL.length!=n0){sv();wlr()}}
 async function chkAll(){if(!live||!AL.length)return;const ss=[...new Set(AL.map(a=>a.s))].filter(x=>x!=sym);for(const s of ss){try{const k=LTK[s],p=k&&Date.now()-k.t<30000?k.p:0;if(!(p>0))continue;const n0=AL.length;AL=AL.filter(a=>{if(a.s!=s)return true;const hit=a.d>0?p>=a.v:p<=a.v;if(hit)toast(a.s+' price alert hit: $'+fmt(a.v));return !hit});if(AL.length!=n0){sv();wlr()}}catch(e){}}}
 setInterval(chkAll,15000);
+setInterval(()=>{if(window.KPrimePaperAdapter)window.KPrimePaperAdapter.refresh().catch(e=>console.warn('K-PRIME paper refresh failed',e))},60000);
 function wlr(){$('wl').textContent=WL.includes(sym)?'\u2605 Remove '+sym:'\u2606 Add '+sym;
 $('wlist').innerHTML=WL.map(s=>`<div class="kv" data-w="${s}" style="cursor:pointer"><span>${s}</span><b id="w_${s}">...</b></div>`).join('')||'<div class="mut">Watchlist is empty.</div>';
 WL.forEach(async s=>{const c=await candles(s,tf);if(!c||c.length<40)return;const a=analyse(c),el=$('w_'+s);if(el)el.innerHTML=`$${fmt(a.p)} <span class="${a.sg=='BUY'?'up':a.sg=='SELL'?'dn':'nu'}">${a.sg}</span>`});
