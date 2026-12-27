@@ -30,10 +30,12 @@
   }
 
   function signalKey(result, symbol, timeframe, candleTime) {
-    const candleId = typeof candleTime === "number"
-      ? String(Math.trunc(candleTime))
-      : String(candleTime || "").replace(/\D/g, "").slice(0, 20);
-    return [String(symbol).toUpperCase(), String(timeframe).toUpperCase(), result.signal, candleId || "unknown"].join("|");
+    const numericTime = Number(candleTime);
+    const candleId = Number.isFinite(numericTime) && numericTime > 0
+      ? String(Math.trunc(numericTime))
+      : "";
+    if (!candleId) return "";
+    return [String(symbol).toUpperCase(), String(timeframe).toUpperCase(), result.signal, candleId].join("|");
   }
 
   function hasDurationAccess() {
@@ -327,6 +329,10 @@
   async function consumeSingleSignal(result, symbol, timeframe, candleTime) {
     if (state.signalCreditsAvailable < 1) return false;
     const key = signalKey(result, symbol, timeframe, candleTime);
+    if (!key) {
+      setStatus("The latest candle timestamp is unavailable. Refresh the market data before using this signal unlock.");
+      return false;
+    }
     try {
       setStatus("Confirming your one-signal credit…");
       const data = await invoke("reward-entitlement", {
@@ -359,6 +365,7 @@
       const use = document.createElement("button");
       use.type = "button";
       use.textContent = "Use 1 Signal Unlock";
+      use.disabled = !signalKey(result, symbol, timeframe, candleTime);
       use.addEventListener("click", () => consumeSingleSignal(result, symbol, timeframe, candleTime));
       actions.appendChild(use);
     }
