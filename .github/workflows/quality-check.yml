@@ -49,6 +49,7 @@ jobs:
           deno check --no-config supabase/functions/_shared/admob-ssv.ts
           deno check --no-config supabase/functions/_shared/admob-ssv.test.ts
           deno check --no-config supabase/functions/reward-attempt/index.ts
+          deno check --no-config supabase/functions/reward-entitlement/index.ts
           deno check --no-config supabase/functions/admob-ssv/index.ts
           deno test --no-config supabase/functions/_shared/admob-ssv.test.ts
       - name: Install Playwright Chromium
