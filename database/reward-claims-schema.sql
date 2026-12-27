@@ -88,6 +88,11 @@ create table public.reward_claims (
 create index reward_claims_user_granted_idx
   on public.reward_claims (user_id, granted_at desc);
 
+-- A one-signal entitlement may unlock one unique candle context per user only once.
+create unique index reward_claims_one_credit_per_signal
+  on public.reward_claims (user_id, consumed_context)
+  where consumed_context is not null;
+
 alter table public.reward_claim_attempts enable row level security;
 alter table public.reward_claims enable row level security;
 
@@ -260,6 +265,22 @@ begin
      or char_length(p_signal_context) < 5
      or char_length(p_signal_context) > 256 then
     return null;
+  end if;
+
+  -- Serialize duplicate clicks for the same account + signal context.
+  perform pg_advisory_xact_lock(
+    hashtextextended(p_user_id::text || ':' || p_signal_context, 0)
+  );
+
+  select id
+    into v_claim_id
+    from public.reward_claims
+   where user_id = p_user_id
+     and consumed_context = p_signal_context
+   limit 1;
+
+  if found then
+    return v_claim_id;
   end if;
 
   update public.reward_claims as claim
