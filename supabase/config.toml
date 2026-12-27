@@ -1,0 +1,10 @@
+project_id = "ojiuppelwaaqtrdhryly"
+
+[functions.admob-ssv]
+verify_jwt = false
+
+[functions.reward-attempt]
+verify_jwt = true
+
+[functions.reward-entitlement]
+verify_jwt = true
