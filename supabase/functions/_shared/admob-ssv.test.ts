@@ -84,10 +84,12 @@ Deno.test("verifies a valid P-256 ECDSA signature and rejects tampering", async 
     ["sign", "verify"],
   ) as CryptoKeyPair;
   const payload = new TextEncoder().encode("K-CYPHER SSV unit test");
+  const payloadBuffer = new ArrayBuffer(payload.byteLength);
+  new Uint8Array(payloadBuffer).set(payload);
   const rawSignature = new Uint8Array(await crypto.subtle.sign(
     { name: "ECDSA", hash: "SHA-256" },
     pair.privateKey,
-    payload,
+    payloadBuffer,
   ));
   const derSignature = p1363ToDer(rawSignature);
 
