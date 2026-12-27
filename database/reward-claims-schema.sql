@@ -67,6 +67,7 @@ create table public.reward_claims (
   granted_at timestamptz not null,
   expires_at timestamptz,
   consumed_at timestamptz,
+  consumed_context text,
   verified_at timestamptz not null default now(),
   created_at timestamptz not null default now(),
   constraint reward_claims_expiry_shape_check check (
@@ -75,7 +76,12 @@ create table public.reward_claims (
     (reward_type <> 'signal_once' and expires_at is not null and expires_at > granted_at)
   ),
   constraint reward_claims_consumption_shape_check check (
-    consumed_at is null or reward_type = 'signal_once'
+    (reward_type <> 'signal_once' and consumed_at is null and consumed_context is null)
+    or
+    (reward_type = 'signal_once' and (
+      (consumed_at is null and consumed_context is null)
+      or (consumed_at is not null and consumed_context is not null)
+    ))
   )
 );
 
@@ -241,7 +247,7 @@ grant execute on function public.record_admob_reward_claim(uuid, uuid, text, tex
 
 -- Atomically consume the oldest verified single-signal entitlement. Only the
 -- authenticated server endpoint may call this RPC using service_role.
-create or replace function public.consume_admob_single_signal(p_user_id uuid)
+create or replace function public.consume_admob_single_signal(p_user_id uuid, p_signal_context text)
 returns uuid
 language plpgsql
 security invoker
@@ -250,8 +256,15 @@ as $$
 declare
   v_claim_id uuid;
 begin
+  if p_signal_context is null
+     or char_length(p_signal_context) < 5
+     or char_length(p_signal_context) > 256 then
+    return null;
+  end if;
+
   update public.reward_claims as claim
-     set consumed_at = statement_timestamp()
+     set consumed_at = statement_timestamp(),
+         consumed_context = p_signal_context
    where claim.id = (
      select candidate.id
        from public.reward_claims as candidate
@@ -268,9 +281,9 @@ begin
 end;
 $$;
 
-revoke all on function public.consume_admob_single_signal(uuid)
+revoke all on function public.consume_admob_single_signal(uuid, text)
   from public, anon, authenticated;
-grant execute on function public.consume_admob_single_signal(uuid)
+grant execute on function public.consume_admob_single_signal(uuid, text)
   to service_role;
 
 comment on table public.reward_claim_attempts is
@@ -283,6 +296,8 @@ comment on column public.reward_claims.transaction_id is
   'Unique AdMob SSV transaction ID; unique constraint prevents callback replay.';
 comment on column public.reward_claims.consumed_at is
   'Set only by trusted server logic when a signal_once entitlement is consumed.';
+comment on column public.reward_claims.consumed_context is
+  'Exact symbol/timeframe/signal/candle key unlocked by this one-signal entitlement; persisted so a reload does not lose access.';
 
 commit;
 
