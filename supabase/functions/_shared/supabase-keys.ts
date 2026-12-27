@@ -1,7 +1,8 @@
 type ApiKey = { value: string; opaque: boolean };
+type Environment = Record<string, string>;
 
-function defaultNamedKey(variable: string): string | null {
-  const raw = Deno.env.get(variable);
+function defaultNamedKey(env: Environment, variable: string): string | null {
+  const raw = env[variable];
   if (!raw) return null;
   try {
     const parsed = JSON.parse(raw) as Record<string, unknown>;
@@ -13,22 +14,22 @@ function defaultNamedKey(variable: string): string | null {
 }
 
 /** Supports current named Supabase keys and legacy JWT-based project keys. */
-export function getPublishableApiKey(): string | null {
-  return defaultNamedKey("SUPABASE_PUBLISHABLE_KEYS") ||
-    Deno.env.get("SUPABASE_PUBLISHABLE_KEY") ||
-    Deno.env.get("SUPABASE_ANON_KEY") ||
+export function getPublishableApiKey(env: Environment = Deno.env.toObject()): string | null {
+  return defaultNamedKey(env, "SUPABASE_PUBLISHABLE_KEYS") ||
+    env.SUPABASE_PUBLISHABLE_KEY ||
+    env.SUPABASE_ANON_KEY ||
     null;
 }
 
 /** Secret keys are opaque API keys; legacy service_role keys are JWTs. */
-export function getServerApiKey(): ApiKey | null {
-  const named = defaultNamedKey("SUPABASE_SECRET_KEYS");
+export function getServerApiKey(env: Environment = Deno.env.toObject()): ApiKey | null {
+  const named = defaultNamedKey(env, "SUPABASE_SECRET_KEYS");
   if (named) return { value: named, opaque: true };
 
-  const singular = Deno.env.get("SUPABASE_SECRET_KEY");
+  const singular = env.SUPABASE_SECRET_KEY;
   if (singular) return { value: singular, opaque: singular.startsWith("sb_secret_") };
 
-  const legacy = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const legacy = env.SUPABASE_SERVICE_ROLE_KEY;
   if (legacy) return { value: legacy, opaque: false };
 
   return null;
