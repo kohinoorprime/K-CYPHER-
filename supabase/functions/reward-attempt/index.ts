@@ -54,29 +54,26 @@ Deno.serve(async (req: Request) => {
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const publishableKey = Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  const expectedAdUnitId = Deno.env.get("ADMOB_SSV_AD_UNIT_ID");
+  const rewardedAdUnitId = Deno.env.get("ADMOB_REWARDED_AD_UNIT_ID");
+  const ssvAdUnitId = Deno.env.get("ADMOB_SSV_AD_UNIT_ID");
   const expectedRewardItem = Deno.env.get("ADMOB_SSV_REWARD_ITEM");
   const expectedRewardAmount = Number(Deno.env.get("ADMOB_SSV_REWARD_AMOUNT") || "");
 
   if (
     !supabaseUrl || !publishableKey || !serviceRoleKey ||
-    !expectedAdUnitId || !expectedRewardItem ||
+    !rewardedAdUnitId || !ssvAdUnitId || !expectedRewardItem ||
     !Number.isSafeInteger(expectedRewardAmount) || expectedRewardAmount <= 0
   ) {
     return json({ error: "Reward service is not configured" }, 503, cors);
   }
 
-  let body: { rewardType?: unknown };
+  let body: { action?: unknown; rewardType?: unknown; claimNonce?: unknown };
   try {
     const raw = await req.text();
     if (raw.length > 2_048) return json({ error: "Request is too large" }, 413, cors);
     body = JSON.parse(raw);
   } catch {
     return json({ error: "Invalid JSON" }, 400, cors);
-  }
-
-  if (typeof body.rewardType !== "string" || !ALLOWED_REWARD_TYPES.has(body.rewardType)) {
-    return json({ error: "Unsupported reward option" }, 400, cors);
   }
 
   try {
@@ -94,6 +91,35 @@ Deno.serve(async (req: Request) => {
       Authorization: "Bearer " + serviceRoleKey,
       "Content-Type": "application/json",
     };
+
+    if (body.action === "cancel") {
+      if (typeof body.claimNonce !== "string" || !isUuid(body.claimNonce)) {
+        return json({ error: "A valid claim nonce is required" }, 400, cors);
+      }
+      const cancelUrl = new URL(restUrl);
+      cancelUrl.searchParams.set("claim_nonce", "eq." + body.claimNonce);
+      cancelUrl.searchParams.set("user_id", "eq." + user.id);
+      cancelUrl.searchParams.set("status", "eq.pending");
+      const cancel = await fetch(cancelUrl, {
+        method: "PATCH",
+        headers: { ...serviceHeaders, Prefer: "return=representation" },
+        body: JSON.stringify({ status: "cancelled" }),
+        signal: AbortSignal.timeout(5_000),
+      });
+      if (!cancel.ok) return json({ error: "Unable to cancel reward attempt" }, 503, cors);
+      const rows = await cancel.json() as Array<{ claim_nonce: string }>;
+      if (!Array.isArray(rows) || rows.length !== 1) {
+        return json({ error: "Reward attempt is no longer pending" }, 409, cors);
+      }
+      return json({ cancelled: true }, 200, cors);
+    }
+
+    if (body.action !== undefined && body.action !== "create") {
+      return json({ error: "Unsupported action" }, 400, cors);
+    }
+    if (typeof body.rewardType !== "string" || !ALLOWED_REWARD_TYPES.has(body.rewardType)) {
+      return json({ error: "Unsupported reward option" }, 400, cors);
+    }
 
     // Expire the user's stale pending attempt before attempting to create another.
     const cleanupUrl = new URL(restUrl);
@@ -114,7 +140,7 @@ Deno.serve(async (req: Request) => {
       claim_nonce: claimNonce,
       user_id: user.id,
       reward_type: body.rewardType,
-      ad_unit_id: expectedAdUnitId,
+      ad_unit_id: ssvAdUnitId,
       reward_item: expectedRewardItem,
       reward_amount: expectedRewardAmount,
       status: "pending",
@@ -128,7 +154,7 @@ Deno.serve(async (req: Request) => {
       signal: AbortSignal.timeout(5_000),
     });
     if (insert.status === 409) {
-      return json({ error: "A reward attempt is already active. Complete it or try again after it expires." }, 409, cors);
+      return json({ error: "A reward attempt is already active. Complete it or cancel it before trying again." }, 409, cors);
     }
     if (!insert.ok) return json({ error: "Unable to create reward attempt" }, 503, cors);
 
@@ -137,7 +163,7 @@ Deno.serve(async (req: Request) => {
       customData: claimNonce,
       userId: user.id,
       rewardType: body.rewardType,
-      adUnitId: expectedAdUnitId,
+      rewardedAdUnitId,
       expiresAt,
     }, 200, cors);
   } catch {
