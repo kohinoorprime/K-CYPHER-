@@ -504,6 +504,9 @@ textarea:focus,input:focus{outline:2px solid var(--gold);outline-offset:1px}
 </div>
 
 <script src="./backend/k-prime-engine.js"></script>
+<script src="./backend/kprime-paper.js"></script>
+<script src="./backend/kprime-history.js"></script>
+<script src="./backend/k-prime-paper-adapter.js"></script>
 <script>
 let COINS={BTC:67000,ETH:3400,SOL:150,BNB:590,XRP:0.62,ADA:0.45,DOGE:0.16,AVAX:36,LINK:15,DOT:7.2,LTC:82,TRX:0.12};
 const TFS=['1m','5m','15m','1h','4h','1d'];
@@ -643,6 +646,7 @@ function toast(m){const d=document.createElement('div');d.textContent=m;d.style.
 function chk(p){if(!live)return;const n0=AL.length;AL=AL.filter(a=>{if(a.s!=sym)return true;const hit=a.d>0?p>=a.v:p<=a.v;if(hit)toast(a.s+' price alert hit: $'+fmt(a.v));return !hit});if(AL.length!=n0){sv();wlr()}}
 async function chkAll(){if(!live||!AL.length)return;const ss=[...new Set(AL.map(a=>a.s))].filter(x=>x!=sym);for(const s of ss){try{const k=LTK[s],p=k&&Date.now()-k.t<30000?k.p:0;if(!(p>0))continue;const n0=AL.length;AL=AL.filter(a=>{if(a.s!=s)return true;const hit=a.d>0?p>=a.v:p<=a.v;if(hit)toast(a.s+' price alert hit: $'+fmt(a.v));return !hit});if(AL.length!=n0){sv();wlr()}}catch(e){}}}
 setInterval(chkAll,15000);
+setInterval(()=>{if(window.KPrimePaperAdapter)window.KPrimePaperAdapter.refresh().catch(e=>console.warn('K-PRIME paper refresh failed',e))},60000);
 function wlr(){$('wl').textContent=WL.includes(sym)?'\u2605 Remove '+sym:'\u2606 Add '+sym;
 $('wlist').innerHTML=WL.map(s=>`<div class="kv" data-w="${s}" style="cursor:pointer"><span>${s}</span><b id="w_${s}">...</b></div>`).join('')||'<div class="mut">Watchlist is empty.</div>';
 WL.forEach(async s=>{const c=await candles(s,tf);if(!c||c.length<40)return;const a=analyse(c),el=$('w_'+s);if(el)el.innerHTML=`$${fmt(a.p)} <span class="${a.sg=='BUY'?'up':a.sg=='SELL'?'dn':'nu'}">${a.sg}</span>`});
@@ -837,6 +841,12 @@ function renderKPrimeLive(c){
   if(!result.ready||!result.indicators){
     showHold('HOLD · INSUFFICIENT DATA',result.reason||'K-PRIME needs more valid candles.');return;
   }
+  // Record validated BUY/SELL signals for internal paper-performance measurement only.
+  try {
+    if (window.KPrimePaperAdapter) window.KPrimePaperAdapter.queueSignal({
+      symbol:sym, interval:tf, analysis:result, feedMode:'live'
+    });
+  } catch (error) { console.warn('K-PRIME paper adapter unavailable', error); }
   const color=result.signal==='BUY'?'up':result.signal==='SELL'?'dn':'nu';
   const ind=result.indicators,risk=result.risk;
   const fmtSafe=v=>Number.isFinite(v)?'$'+fmt(v):'—';
