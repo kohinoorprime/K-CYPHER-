@@ -28,7 +28,7 @@ create table public.reward_claim_attempts (
   reward_amount integer not null
     check (reward_amount > 0),
   status text not null default 'pending'
-    check (status in ('pending', 'fulfilled', 'expired')),
+    check (status in ('pending', 'fulfilled', 'expired', 'cancelled')),
   created_at timestamptz not null default now(),
   expires_at timestamptz not null,
   fulfilled_at timestamptz,
