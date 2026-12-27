@@ -11,7 +11,7 @@
   const state = {
     activeUntil: null,
     signalCreditsAvailable: 0,
-    activeSingleSignalKey: null,
+    consumedSignalKeys: [],
     activeAttempt: null,
     activeRequestId: null,
     verificationTimer: null,
@@ -29,19 +29,22 @@
     return !!nativeBridge();
   }
 
-  function signalKey(result, symbol, timeframe) {
-    return [symbol, timeframe, result.signal].join("|");
+  function signalKey(result, symbol, timeframe, candleTime) {
+    const candleId = typeof candleTime === "number"
+      ? String(Math.trunc(candleTime))
+      : String(candleTime || "").replace(/\\D/g, "").slice(0, 20);
+    return [symbol, timeframe, result.signal, candleId || "unknown"].join("|");
   }
 
   function hasDurationAccess() {
     return !!state.activeUntil && Date.parse(state.activeUntil) > Date.now();
   }
 
-  function hasAccess(result, symbol, timeframe) {
+  function hasAccess(result, symbol, timeframe, candleTime) {
     if (!canGateSignals()) return true;
     if (!result || !["BUY", "SELL"].includes(result.signal)) return true;
     return hasDurationAccess() ||
-      state.activeSingleSignalKey === signalKey(result, symbol, timeframe);
+      state.consumedSignalKeys.includes(signalKey(result, symbol, timeframe, candleTime));
   }
 
   function ensureStyles() {
@@ -250,10 +253,14 @@
       state.signalCreditsAvailable = Number.isSafeInteger(data.signalCreditsAvailable)
         ? data.signalCreditsAvailable
         : 0;
+      state.consumedSignalKeys = Array.isArray(data.consumedSignalKeys)
+        ? data.consumedSignalKeys.filter((key) => typeof key === "string")
+        : [];
     } catch (_) {
       // Keep the signal locked if entitlement status cannot be confirmed.
       state.activeUntil = null;
       state.signalCreditsAvailable = 0;
+      state.consumedSignalKeys = [];
     }
     state.ready = true;
     if (typeof window.__kcPrimeLiveRefresh === "function") window.__kcPrimeLiveRefresh();
@@ -283,17 +290,19 @@
     await poll();
   }
 
-  async function consumeSingleSignal(result, symbol, timeframe) {
+  async function consumeSingleSignal(result, symbol, timeframe, candleTime) {
     if (state.signalCreditsAvailable < 1) return false;
-    const key = signalKey(result, symbol, timeframe);
+    const key = signalKey(result, symbol, timeframe, candleTime);
     try {
       setStatus("Confirming your one-signal credit…");
-      const data = await invoke("reward-entitlement", { action: "consume_signal" });
-      if (!data.consumed) {
+      const data = await invoke("reward-entitlement", {
+        action: "consume_signal",
+        signalKey: key
+      });
+      if (!data.consumed || data.signalKey !== key) {
         await refreshEntitlements();
         return false;
       }
-      state.activeSingleSignalKey = key;
       await refreshEntitlements();
       if (typeof window.__kcPrimeLiveRefresh === "function") window.__kcPrimeLiveRefresh();
       return true;
@@ -303,7 +312,7 @@
     }
   }
 
-  function renderLocked(host, result, symbol, timeframe) {
+  function renderLocked(host, result, symbol, timeframe, candleTime) {
     host.innerHTML = `
       <div class="kc-rw-locked">
         <strong>${result.signal} SIGNAL LOCKED</strong>
@@ -316,7 +325,7 @@
       const use = document.createElement("button");
       use.type = "button";
       use.textContent = "Use 1 Signal Unlock";
-      use.addEventListener("click", () => consumeSingleSignal(result, symbol, timeframe));
+      use.addEventListener("click", () => consumeSingleSignal(result, symbol, timeframe, candleTime));
       actions.appendChild(use);
     }
     const open = document.createElement("button");
