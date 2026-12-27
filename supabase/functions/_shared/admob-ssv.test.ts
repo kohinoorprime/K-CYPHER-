@@ -1,6 +1,7 @@
 import {
   derEcdsaToP1363,
   parseAdMobCallbackUrl,
+  verifyP256DerSignature,
 } from "./admob-ssv.ts";
 
 Deno.test("preserves signed query order and decodes nonce", () => {
@@ -59,4 +60,42 @@ Deno.test("rejects malformed DER signature", () => {
     rejected = true;
   }
   if (!rejected) throw new Error("Malformed DER signature was accepted");
+});
+
+
+function p1363ToDer(signature: Uint8Array): Uint8Array {
+  const encodeInteger = (bytes: Uint8Array): Uint8Array => {
+    let start = 0;
+    while (start < bytes.length - 1 && bytes[start] === 0) start++;
+    let value = bytes.slice(start);
+    if (value[0] & 0x80) value = new Uint8Array([0, ...value]);
+    return new Uint8Array([0x02, value.length, ...value]);
+  };
+  const r = encodeInteger(signature.slice(0, 32));
+  const s = encodeInteger(signature.slice(32));
+  const body = new Uint8Array([...r, ...s]);
+  return new Uint8Array([0x30, body.length, ...body]);
+}
+
+Deno.test("verifies a valid P-256 ECDSA signature and rejects tampering", async () => {
+  const pair = await crypto.subtle.generateKey(
+    { name: "ECDSA", namedCurve: "P-256" },
+    true,
+    ["sign", "verify"],
+  ) as CryptoKeyPair;
+  const payload = new TextEncoder().encode("K-CYPHER SSV unit test");
+  const rawSignature = new Uint8Array(await crypto.subtle.sign(
+    { name: "ECDSA", hash: "SHA-256" },
+    pair.privateKey,
+    payload,
+  ));
+  const derSignature = p1363ToDer(rawSignature);
+
+  const valid = await verifyP256DerSignature(pair.publicKey, payload, derSignature);
+  if (!valid) throw new Error("A valid ECDSA signature was rejected");
+
+  const tampered = payload.slice();
+  tampered[0] ^= 1;
+  const invalid = await verifyP256DerSignature(pair.publicKey, tampered, derSignature);
+  if (invalid) throw new Error("A tampered ECDSA payload was accepted");
 });
