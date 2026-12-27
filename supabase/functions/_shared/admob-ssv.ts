@@ -28,6 +28,12 @@ export type ParsedAdMobCallback = {
 
 let verifierKeyCache: CachedVerifierKeys | null = null;
 
+function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
+  const buffer = new ArrayBuffer(bytes.byteLength);
+  new Uint8Array(buffer).set(bytes);
+  return buffer;
+}
+
 function decodeBase64Url(value: string): Uint8Array {
   if (!value || !/^[A-Za-z0-9_+\/-]+={0,2}$/.test(value)) {
     throw new Error("Invalid base64 value");
@@ -196,7 +202,7 @@ async function fetchVerifierKeys(forceRefresh = false): Promise<CachedVerifierKe
     const spki = decodeBase64Url(item.base64);
     const key = await crypto.subtle.importKey(
       "spki",
-      spki,
+      toArrayBuffer(spki),
       { name: "ECDSA", namedCurve: "P-256" },
       false,
       ["verify"],
@@ -218,8 +224,8 @@ export async function verifyP256DerSignature(
   return await crypto.subtle.verify(
     { name: "ECDSA", hash: "SHA-256" },
     publicKey,
-    rawSignature,
-    signedPayload,
+    toArrayBuffer(rawSignature),
+    toArrayBuffer(signedPayload),
   );
 }
 
