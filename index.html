@@ -521,27 +521,27 @@ const LV={
   BY:{'1m':'1','5m':'5','15m':'15','1h':'60','4h':'240','1d':'D'},
   OK:{'1m':'1m','5m':'5m','15m':'15m','1h':'1H','4h':'4H','1d':'1D'},
   KU:{'1m':'1min','5m':'5min','15m':'15min','1h':'1hour','4h':'4hour','1d':'1day'}};
-const bnK=h=>({k:(s,t)=>`https://${h}/api/v3/klines?symbol=${s}USDT&interval=${t}&limit=140`,p:d=>d.map(x=>({o:+x[1],h:+x[2],l:+x[3],c:+x[4],v:+x[5]}))});
+const bnK=h=>({k:(s,t)=>`https://${h}/api/v3/klines?symbol=${s}USDT&interval=${t}&limit=140`,p:d=>d.map(x=>({time:+x[0],o:+x[1],h:+x[2],l:+x[3],c:+x[4],v:+x[5]}))});
 const PROVS=[
   Object.assign({n:'Binance'},bnK('api.binance.com')),
   Object.assign({n:'Binance Data'},bnK('data-api.binance.vision')),
   Object.assign({n:'Bybit',
     k:(s,t)=>`https://api.bybit.com/v5/market/kline?category=spot&symbol=${s}USDT&interval=${LV.BY[t]}&limit=140`,
-    p:d=>d.result.list.slice().reverse().map(x=>({o:+x[1],h:+x[2],l:+x[3],c:+x[4],v:+x[5]}))}),
+    p:d=>d.result.list.slice().reverse().map(x=>({time:+x[0],o:+x[1],h:+x[2],l:+x[3],c:+x[4],v:+x[5]}))}),
   {n:'OKX',
     k:(s,t)=>`https://www.okx.com/api/v5/market/candles?instId=${s}-USDT&bar=${LV.OK[t]}&limit=140`,
-    p:d=>d.data.slice().reverse().map(x=>({o:+x[1],h:+x[2],l:+x[3],c:+x[4],v:+x[5]}))},
+    p:d=>d.data.slice().reverse().map(x=>({time:+x[0],o:+x[1],h:+x[2],l:+x[3],c:+x[4],v:+x[5]}))},
   {n:'KuCoin',
     k:(s,t)=>`https://api.kucoin.com/api/v1/market/candles?symbol=${s}-USDT&type=${LV.KU[t]}`,
-    p:d=>d.data.slice(0,140).reverse().map(x=>({o:+x[1],c:+x[2],h:+x[3],l:+x[4],v:+x[5]}))},
+    p:d=>d.data.slice(0,140).reverse().map(x=>({time:+x[0]*1000,o:+x[1],c:+x[2],h:+x[3],l:+x[4],v:+x[5]}))},
   {n:'Gate',
     k:(s,t)=>`https://api.gateio.ws/api/v4/spot/candlesticks?currency_pair=${s}_USDT&interval=${t}&limit=140`,
-    p:d=>d.map(x=>({o:+x[5],h:+x[3],l:+x[4],c:+x[2],v:+x[6]}))},
+    p:d=>d.map(x=>({time:+x[0]*1000,o:+x[5],h:+x[3],l:+x[4],c:+x[2],v:+x[6]}))},
   Object.assign({n:'Binance 1'},bnK('api1.binance.com')),
   Object.assign({n:'Binance 3'},bnK('api3.binance.com'))];
 let PV=0;
 async function jget(u,ms){const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),ms||6000);try{const r=await fetch(u,{signal:ac.signal,cache:'no-store'});if(!r.ok)throw new Error('http '+r.status);return await r.json()}finally{clearTimeout(tm)}}
-const okC=a=>Array.isArray(a)&&a.length>=40&&a.every(x=>x&&x.c>0&&x.h>0&&x.l>0&&x.o>0&&isFinite(x.v));
+const okC=a=>Array.isArray(a)&&a.length>=40&&a.every(x=>x&&Number.isFinite(+x.time)&&+x.time>0&&x.c>0&&x.h>0&&x.l>0&&x.o>0&&Number.isFinite(+x.v));
 const cache={},cacheAt={};
 async function candles(s,t){
   const k=s+t,order=[PV].concat(PROVS.map((_,i)=>i).filter(i=>i!==PV));
@@ -816,6 +816,8 @@ function spk(c){const v=c.slice(-30).map(x=>x.c),mx=Math.max(...v),mn=Math.min(.
 function renderKPrimeLive(c){
   const host=$('kprime-live-signal');
   if(!host)return;
+  // Allow the deferred reward module to re-check access after WebView bridge readiness.
+  window.__kcPrimeLiveRefresh=()=>renderKPrimeLive(c);
   const engine=window.KPrimeEngine;
   const key=sym+tf,stamp=cacheAt[key]||0,age=stamp?Date.now()-stamp:Infinity;
   const fresh=!!(live&&Date.now()-lastOk<=30000&&age<=45000);
@@ -840,6 +842,14 @@ function renderKPrimeLive(c){
   }
   if(!result.ready||!result.indicators){
     showHold('HOLD · INSUFFICIENT DATA',result.reason||'K-PRIME needs more valid candles.');return;
+  }
+  // Android UX gate only; the browser-side engine is not tamper-proof server enforcement.
+  if(window.KCypherRewardBridge&&['BUY','SELL'].includes(result.signal)){
+    if(!window.KCypherRewardUnlock){host.innerHTML='<div class="mut">Checking rewarded access…</div>';return;}
+    const latestCandleTime=c[c.length-1]&&c[c.length-1].time;
+    if(window.KCypherRewardUnlock.shouldGate()&&!window.KCypherRewardUnlock.hasAccess(result,sym,tf,latestCandleTime)){
+      window.KCypherRewardUnlock.renderLocked(host,result,sym,tf,latestCandleTime);return;
+    }
   }
   // Record validated BUY/SELL signals for internal paper-performance measurement only.
   try {
@@ -876,6 +886,7 @@ renderKPrimeLive(c);
 const sc=A.sg=='BUY'?'up':A.sg=='SELL'?'dn':'nu',dim=A.sg=='WAIT';
 {const dim0=A.sg=='WAIT',cf=A.conf,CC=276.46,rw=dim0?[]:[['TARGET 2',A.t2,'up'],['TARGET 1',A.t1,'up'],['ENTRY',p,'tx'],['STOP LOSS',A.sl,'dn']].sort((x,y)=>y[1]-x[1]),rc=sc=='up'?'#0A7F4F':sc=='dn'?'#C0213A':'#B07A00';
 $('sig').innerHTML=`<div class="sig ${sc}" style="line-height:1.1">${A.sg}</div><div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:6px"><svg width="104" height="104" viewBox="0 0 104 104" role="img" aria-label="Heuristic setup score ${cf} percent" style="flex:0 0 auto"><circle cx="52" cy="52" r="44" fill="none" stroke="#EFEBDD" stroke-width="9"/><circle cx="52" cy="52" r="44" fill="none" stroke="${rc}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(CC*cf/100).toFixed(1)} ${CC}" transform="rotate(-90 52 52)"/><text x="52" y="54" text-anchor="middle" font-size="22" font-weight="700" fill="#0E1526" font-family="Inter,sans-serif">${cf}%</text><text x="52" y="69" text-anchor="middle" font-size="8" letter-spacing="1.5" fill="#505B70" font-family="Inter,sans-serif">SETUP SCORE</text></svg><div style="flex:1 1 170px;min-width:0">${dim0?'<div class="mut">Signals are mixed. Wait for a clear setup.</div>':rw.map(r=>`<div class="ld"><span class="d ${r[2]}"></span><span class="n">${r[0]}</span><b class="${r[2]=='tx'?'':r[2]}">$${fmt(r[1])}</b>${r[2]=='tx'?'<span class="now">NOW</span>':''}</div>`).join('')}</div></div>`}
+if(window.KCypherRewardBridge&&(!window.KCypherRewardUnlock||!window.KCypherRewardUnlock.hasDurationAccess())){$('sig').innerHTML='<div class="sig nu">SIGNAL LOCKED</div><div class="mut">Use a verified 30-minute, 1-hour or 24-hour unlock to view the combined legacy signal summary. A one-signal unlock applies to the primary K-PRIME live card only.</div>';}
 $('trend').innerHTML=`<div class="sig ${cls(A.tr)}" style="font-size:26px">${trn(A.tr)}</div><div class="kv"><span>EMA 9 / 21</span><b class="${cls(A.e9.at(-1)-A.e21.at(-1))}">${A.e9.at(-1)>A.e21.at(-1)?'9 above 21':'9 below 21'}</b></div><div class="kv"><span>Heuristic Setup Score</span><b>${A.conf}%</b></div><div class="bar"><i style="width:${A.conf}%"></i></div><div class="mut">Rule-based score from EMA, patterns and market structure; it is not a statistically calibrated probability of winning.</div>`;
 $('pat').innerHTML=patR(c,A.P);
 $('sr').innerHTML=A.L.r.slice().reverse().map((x,i)=>`<div class="kv"><span>Resistance ${A.L.r.length-i}</span><b class="dn">$${fmt(x)}</b></div>`).join('')+`<div class="kv"><span>Price</span><b>$${fmt(p)}</b></div>`+A.L.s.map((x,i)=>`<div class="kv"><span>Support ${i+1}</span><b class="up">$${fmt(x)}</b></div>`).join('');
@@ -922,6 +933,16 @@ async function kprimeScanStep(){
     const results=Object.values(kprimeScanResults).sort((a,b)=>({BUY:0,SELL:1,HOLD:2}[a.signal]-({BUY:0,SELL:1,HOLD:2}[b.signal])||b.confidence-a.confidence));
     host.innerHTML='<tr><th>COIN</th><th>TIMEFRAME</th><th>SIGNAL</th><th>SCORE</th><th>RSI 14</th></tr>'+
       (results.length?results.map(x=>'<tr><td><b>'+x.symbol+'/USDT</b></td><td>'+x.tf.toUpperCase()+'</td><td class="'+(x.signal==='BUY'?'up':x.signal==='SELL'?'dn':'nu')+'">'+x.signal+'</td><td>'+x.confidence+'%</td><td>'+x.rsi.toFixed(1)+'</td></tr>').join(''):'<tr><td colspan="5">Scanning live Top 100… no fresh results yet.</td></tr>');
+    if(window.KCypherRewardBridge&&(!window.KCypherRewardUnlock||!window.KCypherRewardUnlock.hasDurationAccess())){
+      Array.from(host.querySelectorAll('tr')).slice(1).forEach(row=>{
+        const signalCell=row.cells[2];
+        if(signalCell&&['BUY','SELL'].includes(signalCell.textContent.trim())){
+          signalCell.textContent='LOCKED';signalCell.className='nu';
+          if(row.cells[3])row.cells[3].textContent='—';
+          if(row.cells[4])row.cells[4].textContent='—';
+        }
+      });
+    }
     if(status)status.textContent='Live scan · '+Object.keys(kprimeScanResults).length+'/'+symbols.length+' symbols analyzed · '+symbol+'/USDT checked · '+(Date.now()-kprimeScanLast>300000?'cycle refreshing':'sequential scan');
     if(kprimeScanCursor>=symbols.length){kprimeScanCursor=0;kprimeScanLast=Date.now();}
   }catch(e){if(status)status.textContent='Scanner paused: exchange data unavailable. Retrying safely.'}
@@ -2421,5 +2442,6 @@ start().catch(e=>{say("Community setup issue: "+(e.message||"Please try again.")
 <script src="./k-prime-shell.js" defer></script>
 <script src="./backend/mobile-menu-fix.js" defer></script>
 <script src="./backend/android-privacy-options.js" defer></script>
+<script src="./backend/rewarded-ad-ui.js" defer></script>
 </body>
 </html>
