@@ -29,7 +29,7 @@ assert.doesNotMatch(compact, /drop table|drop schema|truncate table|delete from 
 
 // Verify that provider parsers preserve each exchange's source candle timestamp.
 // Binance, Bybit and OKX are milliseconds; KuCoin and Gate timestamps are seconds.
-assert.equal((dashboard.match(/time:\+x\[0\]/g) || []).length, 3, "Binance, Bybit and OKX candle timestamps must be retained");
+assert.equal((dashboard.match(/time:\+x\[0\](?!\*1000)/g) || []).length, 3, "Binance, Bybit and OKX candle timestamps must be retained");
 assert.equal((dashboard.match(/time:\+x\[0\]\*1000/g) || []).length, 2, "KuCoin and Gate seconds timestamps must be normalized to milliseconds");
 assert.match(dashboard, /latestCandleTime=c\[c\.length-1\]&&c\[c\.length-1\]\.time/, "The one-signal gate must use the current candle time");
 assert.match(rewardUi, /consumedSignalKeys/, "Consumed one-signal context must be restored from the server");
