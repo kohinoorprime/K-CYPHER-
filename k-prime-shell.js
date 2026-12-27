@@ -50,7 +50,7 @@
       <p class="kp-prime-sub">One K-PRIME workspace. All connected capabilities use the same identity and navigation; market data and account services remain on their existing live sources.</p>
       <nav id="kp-prime-nav" aria-label="K-PRIME workspace">
         <button class="kp-prime-tab" type="button" data-kp-feature="market" aria-current="page">Market</button>
-        <button class="kp-prime-tab" type="button" data-kp-feature="signals">Signals</button>
+        <button class="kp-prime-tab" type="button" data-kp-feature="signals">Signals</button>\n        <button class="kp-prime-tab" type="button" data-kp-feature="research">Research</button>
         <button class="kp-prime-tab" type="button" data-kp-feature="community">Community</button>
         <button class="kp-prime-tab" type="button" data-kp-feature="ai">K-MIND</button>
         <button class="kp-prime-tab" type="button" data-kp-feature="automation">System</button>
@@ -83,7 +83,7 @@
       if(target)target.scrollIntoView({behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"});
       return;
     }
-    if(feature==="community"){
+    if(feature==="research"){\n      viewTitle.textContent="K-PRIME · Research & Backtesting";\n      home.hidden=true;frame.hidden=false;\n      frame.src="./k-prime-research.html";\n      return;\n    }\n    if(feature==="community"){
       home.hidden=false;frame.hidden=true;
       close();
       const target=document.querySelector("#kc-community-open");
