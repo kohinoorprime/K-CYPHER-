@@ -371,6 +371,23 @@
 
     // Re-render the current live card after the WebView exposes the native bridge.
     if (typeof window.__kcPrimeLiveRefresh === "function") window.__kcPrimeLiveRefresh();
+    if (window.KCypherCloud && typeof window.KCypherCloud.onAuthStateChange === "function") {
+      try {
+        window.KCypherCloud.onAuthStateChange((_event, session) => {
+          // Defer the authenticated function call until Supabase releases its auth lock.
+          window.setTimeout(() => {
+            if (session && session.user) {
+              refreshEntitlements();
+            } else {
+              state.activeUntil = null;
+              state.signalCreditsAvailable = 0;
+              state.consumedSignalKeys = [];
+              if (typeof window.__kcPrimeLiveRefresh === "function") window.__kcPrimeLiveRefresh();
+            }
+          }, 0);
+        });
+      } catch (_) {}
+    }
     refreshEntitlements();
   }
 
