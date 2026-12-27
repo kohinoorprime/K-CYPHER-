@@ -383,7 +383,7 @@
       if (closeButton) closeButton.textContent = "Close";
       setStatus("Video completed. Waiting for Google's signed server verification…");
       pollForVerifiedReward();
-    } else if (detail.status === "earned_closed") {
+    } else if (detail.status === "earned_closed" && state.activeAttempt) {
       state.verificationStarted = true;
       const closeButton = document.getElementById("kc-reward-skip");
       if (closeButton) closeButton.textContent = "Close";
