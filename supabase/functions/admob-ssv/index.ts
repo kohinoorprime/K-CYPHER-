@@ -63,9 +63,11 @@ Deno.serve(async (req: Request) => {
     const outcome = await rpcResponse.json() as string;
     if (outcome === "granted" || outcome === "duplicate") return text("OK", 200);
 
-    // Business-rule rejects are not retried as transient infrastructure failures.
-    console.warn("AdMob SSV callback rejected by reward ledger:", outcome);
-    return text("Reward not granted", 400);
+    // The callback signature was valid but its attempt is terminally invalid
+    // (expired, mismatched or already processed). Acknowledge it so Google
+    // does not repeatedly retry a permanent business-rule rejection.
+    console.warn("AdMob SSV callback ignored by reward ledger:", outcome);
+    return text("OK", 200);
   } catch {
     console.error("AdMob SSV verification or ledger request failed");
     return text("Verification service unavailable", 503);
