@@ -74,6 +74,7 @@
 
     for (let page = 0; page < maxPages && cursor <= endTime; page += 1) {
       let pageRows = null;
+      let rawPageRows = null;
       let pageHost = null;
       let lastError = null;
 
@@ -100,6 +101,7 @@
           }
           const body = await response.json();
           if (!Array.isArray(body)) throw new Error('invalid_response');
+          rawPageRows = body;
           pageRows = parseRows(body);
           pageHost = host;
           break;
