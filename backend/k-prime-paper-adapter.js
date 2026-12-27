@@ -39,8 +39,7 @@
     const rows = safeRows(storage);
     const duplicate = rows.find(row => row.symbol === symbol && row.interval === interval &&
       row.direction === direction && now - Number(row.createdAt) >= 0 &&
-      now - Number(row.createdAt) < 30 * 60000 &&
-      ['pending', 'open'].includes(row.status));
+      now - Number(row.createdAt) < 30 * 60000 && row.status !== 'skipped');
     if (duplicate) return { queued: false, reason: 'duplicate', record: duplicate };
     const signalId = [symbol, interval, direction, now].join('-');
     const record = paper.createRecord({
