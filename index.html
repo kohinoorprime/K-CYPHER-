@@ -816,6 +816,9 @@ function spk(c){const v=c.slice(-30).map(x=>x.c),mx=Math.max(...v),mn=Math.min(.
 function renderKPrimeLive(c){
   const host=$('kprime-live-signal');
   if(!host)return;
+  // Keep a safe refresh hook so the rewarded module can re-check access once its
+  // deferred script and the Android WebView bridge are ready.
+  window.__kcPrimeLiveRefresh=()=>renderKPrimeLive(c);
   const engine=window.KPrimeEngine;
   const key=sym+tf,stamp=cacheAt[key]||0,age=stamp?Date.now()-stamp:Infinity;
   const fresh=!!(live&&Date.now()-lastOk<=30000&&age<=45000);
@@ -840,6 +843,19 @@ function renderKPrimeLive(c){
   }
   if(!result.ready||!result.indicators){
     showHold('HOLD · INSUFFICIENT DATA',result.reason||'K-PRIME needs more valid candles.');return;
+  }
+  // Android requires a verified reward for the primary unified BUY/SELL card.
+  // Desktop Web remains unchanged; the browser-side signal engine is not a
+  // server-secure paywall, so this is an app UX gate rather than tamper-proof IP protection.
+  if(window.KCypherRewardBridge&&['BUY','SELL'].includes(result.signal)){
+    if(!window.KCypherRewardUnlock){
+      host.innerHTML='<div class="mut">Checking rewarded access…</div>';
+      return;
+    }
+    if(window.KCypherRewardUnlock.shouldGate()&&!window.KCypherRewardUnlock.hasAccess(result,sym,tf)){
+      window.KCypherRewardUnlock.renderLocked(host,result,sym,tf);
+      return;
+    }
   }
   // Record validated BUY/SELL signals for internal paper-performance measurement only.
   try {
@@ -2420,5 +2436,6 @@ start().catch(e=>{say("Community setup issue: "+(e.message||"Please try again.")
 
 <script src="./k-prime-shell.js" defer></script>
 <script src="./backend/mobile-menu-fix.js" defer></script>
+<script src="./backend/rewarded-ad-ui.js" defer></script>
 </body>
 </html>
