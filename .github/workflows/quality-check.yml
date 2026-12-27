@@ -48,11 +48,11 @@ jobs:
         run: node scripts/test-intelligence-browser.mjs
       - name: Run K-MIND private photo upload browser tests
         run: node scripts/test-kmind-photo-browser.mjs
-      - name: Check Supabase and profile JavaScript syntax
+      - name: Check all backend and standalone JavaScript syntax
         run: |
-          node --check backend/supabase-client.js
-          node --check backend/firebase-push.js
+          for file in backend/*.js; do
+            echo "Checking $file"
+            node --check "$file"
+          done
           node --check firebase-messaging-sw.js
-          node --check backend/supabase-app-bridge.js
-          node --check backend/profile-manager.js
-          node --check backend/bottom-navigation.js
+          node --check k-prime-shell.js
