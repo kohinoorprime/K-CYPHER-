@@ -152,7 +152,7 @@ export function parseAdMobCallbackUrl(rawUrl: string): ParsedAdMobCallback {
 
   if (!Number.isSafeInteger(keyId) || keyId <= 0) throw new Error("Invalid key_id");
   if (!Number.isSafeInteger(rewardAmount) || rewardAmount <= 0) throw new Error("Invalid reward_amount");
-  if (!Number.isFinite(timestamp) || timestamp <= 0) throw new Error("Invalid timestamp");
+  if (!Number.isSafeInteger(timestamp) || timestamp <= 0) throw new Error("Invalid timestamp");
   if (!/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(customData)) {
     throw new Error("Invalid server-issued custom_data nonce");
   }
