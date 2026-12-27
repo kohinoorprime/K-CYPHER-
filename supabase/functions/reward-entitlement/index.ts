@@ -43,7 +43,7 @@ Deno.serve(async (req: Request) => {
     return json({ error: "Reward service is not configured" }, 503, cors);
   }
 
-  let body: { action?: unknown };
+  let body: { action?: unknown; signalKey?: unknown };
   try {
     const raw = await req.text();
     if (raw.length > 1_024) return json({ error: "Request is too large" }, 413, cors);
@@ -72,22 +72,34 @@ Deno.serve(async (req: Request) => {
     };
 
     if (body.action === "consume_signal") {
+      if (
+        typeof body.signalKey !== "string" ||
+        body.signalKey.length < 5 ||
+        body.signalKey.length > 256 ||
+        !/^[A-Z0-9|:_-]+$/.test(body.signalKey)
+      ) {
+        return json({ error: "A valid signal context is required" }, 400, cors);
+      }
       const consume = await fetch(
         new URL("/rest/v1/rpc/consume_admob_single_signal", supabaseUrl),
         {
           method: "POST",
           headers: adminHeaders,
-          body: JSON.stringify({ p_user_id: user.id }),
+          body: JSON.stringify({ p_user_id: user.id, p_signal_context: body.signalKey }),
           signal: AbortSignal.timeout(5_000),
         },
       );
       if (!consume.ok) return json({ error: "Signal entitlement could not be consumed" }, 503, cors);
       const claimId = await consume.json() as string | null;
-      return json({ consumed: typeof claimId === "string", claimId: claimId || null }, 200, cors);
+      return json({
+        consumed: typeof claimId === "string",
+        claimId: claimId || null,
+        signalKey: typeof claimId === "string" ? body.signalKey : null
+      }, 200, cors);
     }
 
     const claimsUrl = new URL("/rest/v1/reward_claims", supabaseUrl);
-    claimsUrl.searchParams.set("select", "reward_type,expires_at,consumed_at,granted_at");
+    claimsUrl.searchParams.set("select", "reward_type,expires_at,consumed_at,consumed_context,granted_at");
     claimsUrl.searchParams.set("user_id", "eq." + user.id);
     const claimsResponse = await fetch(claimsUrl, {
       headers: adminHeaders,
@@ -98,6 +110,7 @@ Deno.serve(async (req: Request) => {
       reward_type?: string;
       expires_at?: string | null;
       consumed_at?: string | null;
+      consumed_context?: string | null;
       granted_at?: string;
     }>;
 
@@ -114,10 +127,14 @@ Deno.serve(async (req: Request) => {
     const signalCreditsAvailable = claims.filter((claim) =>
       claim.reward_type === "signal_once" && claim.consumed_at == null
     ).length;
+    const consumedSignalKeys = claims
+      .filter((claim) => claim.reward_type === "signal_once" && claim.consumed_context)
+      .map((claim) => claim.consumed_context);
 
     return json({
       activeUntil: activeUntil ? new Date(activeUntil).toISOString() : null,
       signalCreditsAvailable,
+      consumedSignalKeys,
     }, 200, cors);
   } catch {
     return json({ error: "Reward status service is temporarily unavailable" }, 503, cors);
