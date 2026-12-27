@@ -234,7 +234,7 @@ returns uuid
 language plpgsql
 security invoker
 set search_path = pg_catalog, public
-as $
+as $$
 declare
   v_claim_id uuid;
 begin
@@ -254,7 +254,7 @@ begin
 
   return v_claim_id;
 end;
-$;
+$$;
 
 revoke all on function public.consume_admob_single_signal(uuid)
   from public, anon, authenticated;
