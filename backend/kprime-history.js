@@ -28,9 +28,10 @@
       const low = Number(row[3]);
       const close = Number(row[4]);
       const volume = Number(row[5]);
-      if (!Number.isFinite(time) || !positive(open) || !positive(high) ||
+      if (!Number.isFinite(time) || time < 0 || !positive(open) || !positive(high) ||
           !positive(low) || !positive(close) || !Number.isFinite(volume) ||
-          volume < 0 || high < low) return null;
+          volume < 0 || high < low || high < open || high < close ||
+          low > open || low > close) return null;
       return { time, open, high, low, close, volume };
     }).filter(Boolean);
   }
