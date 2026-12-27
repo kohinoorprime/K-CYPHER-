@@ -33,6 +33,7 @@ jobs:
           node --check backend/k-prime-paper-adapter.js
           node scripts/test-k-prime-paper-adapter.mjs
           node scripts/test-kprime-paper.mjs
+          node scripts/test-kprime-history.mjs
       - name: Run K-MIND bilingual retrieval tests
         run: node scripts/test-kmind-retrieval.mjs
       - name: Run K-MIND eight-concept workspace tests
