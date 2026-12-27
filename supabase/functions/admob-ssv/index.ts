@@ -48,6 +48,7 @@ Deno.serve(async (req: Request) => {
           p_ad_unit_id: callback.adUnitId,
           p_reward_item: callback.rewardItem,
           p_reward_amount: callback.rewardAmount,
+          p_timestamp_ms: callback.timestamp,
         }),
         signal: AbortSignal.timeout(5_000),
       },
