@@ -1,3 +1,5 @@
+import { getPublishableApiKey, getServerApiHeaders, getServerApiKey } from "../_shared/supabase-keys.ts";
+
 const DEFAULT_APP_ORIGIN = "https://kohinoorprime.github.io";
 const ATTEMPT_TTL_MS = 30 * 60 * 1000;
 const ALLOWED_REWARD_TYPES = new Set([
@@ -52,15 +54,15 @@ Deno.serve(async (req: Request) => {
   if (!authorization.startsWith("Bearer ")) return json({ error: "Sign-in required" }, 401, cors);
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
-  const publishableKey = Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
-  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const publishableKey = getPublishableApiKey();
+  const serverApiKey = getServerApiKey();
   const rewardedAdUnitId = Deno.env.get("ADMOB_REWARDED_AD_UNIT_ID");
   const ssvAdUnitId = Deno.env.get("ADMOB_SSV_AD_UNIT_ID");
   const expectedRewardItem = Deno.env.get("ADMOB_SSV_REWARD_ITEM");
   const expectedRewardAmount = Number(Deno.env.get("ADMOB_SSV_REWARD_AMOUNT") || "");
 
   if (
-    !supabaseUrl || !publishableKey || !serviceRoleKey ||
+    !supabaseUrl || !publishableKey || !serverApiKey ||
     !rewardedAdUnitId || !ssvAdUnitId || !expectedRewardItem ||
     !Number.isSafeInteger(expectedRewardAmount) || expectedRewardAmount <= 0
   ) {
@@ -86,11 +88,7 @@ Deno.serve(async (req: Request) => {
     if (!user.id || !isUuid(user.id)) return json({ error: "Sign-in required" }, 401, cors);
 
     const restUrl = new URL("/rest/v1/reward_claim_attempts", supabaseUrl);
-    const serviceHeaders = {
-      apikey: serviceRoleKey,
-      Authorization: "Bearer " + serviceRoleKey,
-      "Content-Type": "application/json",
-    };
+    const serviceHeaders = getServerApiHeaders(serverApiKey, { "Content-Type": "application/json" });
 
     if (body.action === "cancel") {
       if (typeof body.claimNonce !== "string" || !isUuid(body.claimNonce)) {
