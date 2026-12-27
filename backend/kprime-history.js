@@ -124,17 +124,19 @@
 
       pageCount += 1;
       provider = pageHost;
-      if (!pageRows.length) break;
+      const rawRows = Array.isArray(rawPageRows) ? rawPageRows : [];
+      if (!rawRows.length) break;
 
-      let newest = cursor - 1;
-      pageRows.forEach(candle => {
-        byTime.set(candle.time, candle);
-        newest = Math.max(newest, candle.time);
+      let newestRawTime = cursor - 1;
+      rawRows.forEach(row => {
+        const rawTime = Array.isArray(row) ? Number(row[0]) : NaN;
+        if (Number.isFinite(rawTime)) newestRawTime = Math.max(newestRawTime, rawTime);
       });
-      if (newest < cursor) break;
-      cursor = newest + step;
+      pageRows.forEach(candle => byTime.set(candle.time, candle));
+      if (newestRawTime < cursor) break;
+      cursor = newestRawTime + step;
 
-      if (pageRows.length < pageLimit) break;
+      if (rawRows.length < pageLimit) break;
       if (page < maxPages - 1 && cursor <= endTime && pauseMs > 0) await sleep(pauseMs);
       if (page === maxPages - 1 && cursor <= endTime) truncated = true;
     }
