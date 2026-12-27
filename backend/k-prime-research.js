@@ -148,7 +148,14 @@
           : item.quoteVolume >= 1e6 ? (item.quoteVolume/1e6).toFixed(1)+'M'
           : (item.quoteVolume/1e3).toFixed(1)+'K') + ' USDT';
         button.addEventListener('click', () => {
-          $('symbol').value = item.symbol;
+          const selector = $('symbol');
+          if (![...selector.options].some(option => option.value === item.symbol)) {
+            const option = document.createElement('option');
+            option.value = item.symbol;
+            option.textContent = item.symbol;
+            selector.append(option);
+          }
+          selector.value = item.symbol;
           runResearch();
         });
         host.append(button);
