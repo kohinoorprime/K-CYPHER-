@@ -134,7 +134,10 @@
       });
       pageRows.forEach(candle => byTime.set(candle.time, candle));
       if (newestRawTime < cursor) break;
-      cursor = newestRawTime + step;
+      // Advance by 1 ms, not a full interval: a full page can split duplicate
+      // raw timestamps across pages (for example, when an invalid row precedes
+      // a valid row with the same open time). The map deduplicates overlaps.
+      cursor = newestRawTime + 1;
 
       if (rawRows.length < pageLimit) break;
       if (page < maxPages - 1 && cursor <= endTime && pauseMs > 0) await sleep(pauseMs);
