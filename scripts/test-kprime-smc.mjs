@@ -54,7 +54,8 @@ const inverseCandles = [
   candle(4,100.5,101,99,100)
 ];
 const inverse = analyze({candles:inverseCandles,structure:{pivots:{highs:[],lows:[]},breaks:[],sweeps:[]},atr:0.1});
-assert.ok(inverse.inverseFvg.some(zone=>zone.type==='INVERSE_FVG'));
+assert.ok(inverse.inverseFvg.some(zone=>zone.type==='INVERSE_FVG'),
+  'expected IFVG; observed zones: ' + JSON.stringify(inverse.fvg.map(zone=>({type:zone.type,low:zone.low,high:zone.high,status:zone.status,createdAtIndex:zone.createdAtIndex,invalidatedAtIndex:zone.invalidatedAtIndex}))));
 
 assert.equal(analyze({candles:candles.slice(0,5)}).status,'DATA INSUFFICIENT');
 assert.throws(()=>analyze({candles:[{open:10,high:9,low:8,close:9,volume:1}]}),RangeError);
