@@ -4,6 +4,7 @@
   if(!menu || document.getElementById("kp-prime-launch")) return;
   const targets=[
     menu.querySelector('[data-kc="studio"]'),
+    menu.querySelector('[data-kc="acc"]'),
     menu.querySelector('a[href="./intelligence.html"]'),
     menu.querySelector("#kc-community-open"),
     menu.querySelector('a[href="./k-mind-chat.html"]'),
@@ -59,6 +60,7 @@
         <button class="kp-prime-tab" type="button" data-kp-feature="community">Community</button>
         <button class="kp-prime-tab" type="button" data-kp-feature="ai">K-MIND</button>
         <button class="kp-prime-tab" type="button" data-kp-feature="automation">System</button>
+        <button class="kp-prime-tab" type="button" data-kp-feature="account">Account</button>
       </nav>
       <section id="kp-prime-view" aria-label="K-PRIME workspace view">
         <div id="kp-prime-view-head"><strong id="kp-prime-view-title">K-PRIME Market Dashboard</strong></div>
@@ -123,6 +125,10 @@
     }
     if(feature==="automation"){
       openExisting(document.querySelector("#kc-automation-open"));
+      return;
+    }
+    if(feature==="account"){
+      openExisting(menu.querySelector('[data-kc="acc"]'));
     }
   }
   frame.addEventListener("load",()=>{

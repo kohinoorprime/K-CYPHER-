@@ -5,7 +5,7 @@ const shell=fs.readFileSync("k-prime-shell.js","utf8");
 const bridge=fs.readFileSync("backend/supabase-app-bridge.js","utf8");
 const realtimeSql=fs.readFileSync("database/user-data-realtime.sql","utf8");
 assert.ok(html.includes('<script src="./k-prime-shell.js" defer></script>'));
-for (const token of ["kp-prime-launch","kp-prime-overlay","data-kp-feature","market","trading","signals","intelligence","research","community","ai","automation","kp-prime-frame","K-PRIME"]) {
+for (const token of ["kp-prime-launch","kp-prime-overlay","data-kp-feature","market","trading","signals","intelligence","research","community","ai","automation","account","kp-prime-frame","K-PRIME"]) {
   assert.ok(shell.includes(token), `K-PRIME workspace missing ${token}`);
 }
 for (const legacy of ['#trend-engine','#kc-community-open','./k-mind-chat.html','#kc-automation-open']) {
@@ -26,6 +26,9 @@ assert.ok(shell.includes('event.preventDefault()'), "Embedded page Back links mu
 assert.ok(html.includes('back.id="kc-community-back"'), "Community must provide a route back to the dashboard");
 assert.ok(html.includes('window.KCypherCommunityView=function(show){setView(show!==false)}'), "K-PRIME must be able to restore the dashboard from Community");
 assert.ok(html.includes('previousHidden=new Map(siblings.map(child=>[child,child.hidden]))'), "Community navigation must preserve pre-existing hidden dashboard cards");
+assert.ok(shell.includes('data-kp-feature="account"'), "Account must be available inside the unified Hub");
+assert.ok(shell.includes('menu.querySelector(\'[data-kc="acc"]\')'), "Account must reuse the existing account modal");
+assert.ok(shell.includes('menu.querySelector(\'[data-kc="acc"]\')')&&shell.includes('menu.querySelector(\'[data-kc="acc"]\'),')===false, "Account must be routed through the current dashboard account control");
 assert.ok(shell.includes('data-kp-feature="signals"'));
 assert.ok(shell.includes('data-kp-feature="ai"'));
 assert.ok(shell.includes('data-kp-feature="community"'));
