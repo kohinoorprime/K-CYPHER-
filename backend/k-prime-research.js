@@ -116,6 +116,185 @@
     }
   }
 
+
+  function renderDataTrust(result) {
+    const host = $('data-trust');
+    host.replaceChildren();
+    const summary = document.createElement('div');
+    summary.className = 'metric';
+    const status = document.createElement('small');
+    status.textContent = result.status;
+    const score = document.createElement('strong');
+    score.textContent = result.score + ' / 100';
+    const details = document.createElement('small');
+    details.textContent = result.candleCount + ' candles · ' + (result.provider || 'provider unknown');
+    summary.append(status, score, details);
+    host.append(summary);
+    const list = document.createElement('div');
+    list.className = 'list';
+    result.checks.filter(check => check.status !== 'PASS').forEach(check => {
+      const item = document.createElement('article');
+      item.className = 'item';
+      const heading = document.createElement('strong');
+      heading.textContent = check.status + ' · ' + check.name;
+      const detail = document.createElement('p');
+      detail.textContent = check.detail;
+      item.append(heading, detail);
+      list.append(item);
+    });
+    if (!list.children.length) list.textContent = 'All current data checks passed.';
+    host.append(list);
+  }
+
+  function renderEvidence(result) {
+    const host = $('signal-evidence');
+    host.replaceChildren();
+    const summary = document.createElement('div');
+    summary.className = 'metric';
+    const heading = document.createElement('small');
+    heading.textContent = result.status;
+    const signal = document.createElement('strong');
+    signal.textContent = result.effectiveSignal + ' · Raw engine: ' + result.rawSignal;
+    const counts = document.createElement('small');
+    counts.textContent = 'Support ' + result.supportCount + ' · Conflict ' + result.conflictCount +
+      ' · Neutral ' + result.neutralCount + ' · Data trust ' + result.trust.status;
+    summary.append(heading, signal, counts);
+    host.append(summary);
+
+    const addGroup = (title, rows) => {
+      const wrapper = document.createElement('div');
+      wrapper.className = 'list';
+      const label = document.createElement('strong');
+      label.textContent = title;
+      wrapper.append(label);
+      if (!rows.length) {
+        const empty = document.createElement('p');
+        empty.className = 'muted';
+        empty.textContent = 'None recorded.';
+        wrapper.append(empty);
+      } else {
+        rows.forEach(text => {
+          const item = document.createElement('article');
+          item.className = 'item';
+          const detail = document.createElement('p');
+          detail.textContent = text;
+          item.append(detail);
+          wrapper.append(item);
+        });
+      }
+      host.append(wrapper);
+    };
+    addGroup('Supporting evidence', result.support);
+    addGroup('Conflicting evidence', result.conflict);
+    addGroup('Neutral / unavailable', result.neutral);
+  }
+
+  function renderLeague(result) {
+    const host = $('strategy-league');
+    host.replaceChildren();
+    const status = document.createElement('p');
+    status.className = 'muted';
+    status.textContent = result.status + (result.reason ? ' · ' + result.reason : '');
+    host.append(status);
+    if (!result.ready || !result.rankings.length) return;
+    const table = document.createElement('table');
+    const thead = document.createElement('thead');
+    const header = document.createElement('tr');
+    ['#','Strategy','Trades','Win rate','Expectancy R','Drawdown R','Sample'].forEach(value => {
+      const cell = document.createElement('th');
+      cell.textContent = value;
+      header.append(cell);
+    });
+    thead.append(header);
+    const tbody = document.createElement('tbody');
+    result.rankings.slice(0, 8).forEach(row => {
+      const tr = document.createElement('tr');
+      const values = [
+        row.rank, row.name, row.summary.totalTrades,
+        row.summary.winRatePct == null ? '—' : fmt(row.summary.winRatePct, 1) + '%',
+        row.summary.expectancyR == null ? '—' : fmt(row.summary.expectancyR, 3),
+        fmt(row.summary.maxDrawdownR, 2),
+        row.summary.totalTrades < 30 ? 'PROVISIONAL' : 'FORWARD TEST'
+      ];
+      values.forEach((value, index) => {
+        const cell = document.createElement('td');
+        cell.textContent = String(value);
+        if (index === 4 && Number(value) > 0) cell.className = 'positive';
+        if (index === 4 && Number(value) < 0) cell.className = 'negative';
+        tr.append(cell);
+      });
+      tbody.append(tr);
+      if (row.byRegime.length) {
+        const regime = document.createElement('tr');
+        const cell = document.createElement('td');
+        cell.colSpan = 7;
+        cell.textContent = row.byRegime.map(item =>
+          item.regime + ': ' + item.summary.totalTrades + ' trades, expectancy ' +
+          (item.summary.expectancyR == null ? '—' : fmt(item.summary.expectancyR, 3)) + 'R (' + item.sampleStatus + ')'
+        ).join(' · ');
+        regime.append(cell);
+        tbody.append(regime);
+      }
+    });
+    table.append(thead, tbody);
+    host.append(table);
+    const note = document.createElement('p');
+    note.className = 'muted';
+    note.textContent = result.evaluations + ' historical evaluation points · every ' +
+      result.stride + ' candle(s) · next-candle-open entries · costs included. Ranking is not a win probability.';
+    host.append(note);
+  }
+
+  function renderShadow(result) {
+    const host = $('shadow-mode');
+    host.replaceChildren();
+    const summary = document.createElement('div');
+    summary.className = 'grid';
+    [
+      ['Pending', result.pendingCount],
+      ['Closed', result.closedCount],
+      ['Invalid', result.invalidCount],
+      ['Storage', result.storage]
+    ].forEach(([labelText, value]) => {
+      const metric = document.createElement('div');
+      metric.className = 'metric';
+      const label = document.createElement('small');
+      label.textContent = labelText;
+      const strong = document.createElement('strong');
+      strong.textContent = String(value);
+      metric.append(label, strong);
+      summary.append(metric);
+    });
+    host.append(summary);
+    if (!result.recent.length) {
+      const empty = document.createElement('p');
+      empty.className = 'muted';
+      empty.textContent = 'No eligible BUY/SELL or WATCH setup on the latest validated candle.';
+      host.append(empty);
+      return;
+    }
+    const list = document.createElement('div');
+    list.className = 'list';
+    result.recent.forEach(item => {
+      const card = document.createElement('article');
+      card.className = 'item';
+      const heading = document.createElement('strong');
+      heading.textContent = item.source + ' · ' + item.name + ' · ' + item.direction + ' · ' + item.status;
+      const detail = document.createElement('p');
+      detail.textContent = item.status === 'CLOSED'
+        ? item.outcome.toUpperCase() + ' · ' + fmt(item.netR, 3) + 'R · ' + item.exitReason + ' exit · ' + item.regime
+        : 'Signal candle ' + new Date(Number(item.signalTime)).toISOString() +
+          ' · ' + item.regime + ' · Data ' + item.dataTrust;
+      card.append(heading, detail);
+      list.append(card);
+    });
+    host.append(list);
+    const note = document.createElement('p');
+    note.className = 'muted';
+    note.textContent = 'Shadow records are stored locally on this device only. Pending observations settle when a later research refresh supplies their full holding window.';
+    host.append(note);
+  }
+
   async function runResearch() {
     const symbol = $('symbol').value;
     const interval = $('interval').value;
@@ -132,17 +311,50 @@
       state.candles = result.candles;
       state.symbol = symbol;
       state.interval = interval;
+      const trust = KPrimeDataTrust.analyze({
+        candles: result.candles, timeframe: interval, provider: result.provider,
+        asOfMs: Date.now(), truncated: result.truncated
+      });
       const regime = KPrimeRegime.analyze({candles:result.candles,timeframe:interval});
       const strategies = KPrimeStrategies.evaluate({candles:result.candles,regime,timeframe:interval});
       const signal = KPrimeEngine.analyze(result.candles);
       const indicators = KPrimeIndicators.calculate(result.candles);
       renderIndicatorMatrix(indicators);
+      const evidence = KPrimeSignalEvidence.build({
+        signal, indicators: indicators.latest, price: result.candles[result.candles.length - 1].close,
+        regime, strategy: strategies.bestSetup, trust, timeframe: interval,
+        timestamp: result.candles[result.candles.length - 1].time
+      });
+      renderDataTrust(trust);
+      renderEvidence(evidence);
+      const league = trust.ready ? KPrimeStrategyLeague.run({
+        candles: result.candles, timeframe: interval,
+        strategyEngine: KPrimeStrategies, regimeEngine: KPrimeRegime,
+        backtestEngine: KPrimeBacktest, holdBars, maxEvaluations: 240,
+        feeBpsPerSide: 10, slippageBpsPerSide: 5
+      }) : {
+        ready: false, status: 'BLOCKED BY DATA QUALITY',
+        reason: 'Strategy League is withheld because the candle trust status is ' + trust.status + '.',
+        rankings: []
+      };
+      renderLeague(league);
+      let shadowStorage = null;
+      try { shadowStorage = window.localStorage; } catch (_) {}
+      const shadow = KPrimeShadowMode.process({
+        storage: shadowStorage, symbol, timeframe: interval, candles: result.candles,
+        signal, strategies, regime, trust, atr: indicators.latest.atr,
+        maxHoldBars: holdBars, intervalMs: KPrimeHistory.INTERVAL_MS[interval],
+        backtestEngine: KPrimeBacktest, asOfMs: Date.now()
+      });
+      renderShadow(shadow);
       const backtestRun = runBacktest(result.candles, holdBars);
       const backtest = backtestRun.summary;
       set('regime', regime.regime);
       set('regime-detail', regime.reason);
-      set('signal', signal.signal);
-      set('signal-detail', signal.reason || 'No current signal reason available.');
+      set('signal', evidence.effectiveSignal);
+      set('signal-detail', 'Core engine: ' + signal.signal + ' · ' +
+        (trust.status === 'BLOCKED' ? 'Blocked by data quality. ' : '') +
+        (signal.reason || 'No current signal reason available.'));
       set('best', strategies.bestSetup ? strategies.bestSetup.name : 'No setup');
       set('best-detail', strategies.bestSetup
         ? strategies.bestSetup.direction + ' · Alignment ' + strategies.bestSetup.alignmentScore + '/100'
@@ -152,7 +364,10 @@
       set('data-info', symbol + 'USDT · ' + intervalLabel(interval) + ' · ' + result.candleCount +
         ' closed candles · ' + result.pageCount + ' pages · ' + (result.provider || 'public exchange feed') +
         ' · backtest signal sampling every ' + backtestRun.stride + ' candle(s)' +
-        (result.truncated ? ' · requested history truncated by page limit' : ''));
+        (result.truncated ? ' · requested history truncated by page limit' : '') +
+        ' · Data Trust: ' + trust.status + ' (' + trust.score + '/100)' +
+        ' · Strategy League: ' + league.status +
+        ' · Shadow: ' + shadow.pendingCount + ' pending / ' + shadow.closedCount + ' closed');
       setStatus('Research complete. Historical results are simulations, not a forecast.');
     } catch (error) {
       setStatus(error && error.message ? error.message : 'Research could not be completed.', true);
