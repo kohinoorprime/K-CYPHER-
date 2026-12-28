@@ -316,7 +316,10 @@
         asOfMs: Date.now(), truncated: result.truncated
       });
       const regime = KPrimeRegime.analyze({candles:result.candles,timeframe:interval});
-      const strategies = KPrimeStrategies.evaluate({candles:result.candles,regime,timeframe:interval});
+      const strategies = trust.ready
+        ? KPrimeStrategies.evaluate({candles:result.candles,regime,timeframe:interval})
+        : { status: 'BLOCKED BY DATA QUALITY', strategies: [], bestSetup: null,
+            reason: 'Strategy evaluation was withheld because the candle trust status is ' + trust.status + '.' };
       const signal = KPrimeEngine.analyze(result.candles);
       const indicators = KPrimeIndicators.calculate(result.candles);
       renderIndicatorMatrix(indicators);
@@ -347,7 +350,9 @@
         backtestEngine: KPrimeBacktest, asOfMs: Date.now()
       });
       renderShadow(shadow);
-      const backtestRun = runBacktest(result.candles, holdBars);
+      const backtestRun = trust.ready
+        ? runBacktest(result.candles, holdBars)
+        : { summary: KPrimeBacktest.summarizeTrades([]), stride: 0, blocked: true };
       const backtest = backtestRun.summary;
       set('regime', regime.regime);
       set('regime-detail', regime.reason);
@@ -361,6 +366,7 @@
         : strategies.status);
       renderStrategies(strategies);
       renderBacktest(backtest);
+      if (backtestRun.blocked) $('sample-note').textContent = 'Backtest withheld because Data Trust is BLOCKED.';
       set('data-info', symbol + 'USDT · ' + intervalLabel(interval) + ' · ' + result.candleCount +
         ' closed candles · ' + result.pageCount + ' pages · ' + (result.provider || 'public exchange feed') +
         ' · backtest signal sampling every ' + backtestRun.stride + ' candle(s)' +
@@ -368,7 +374,9 @@
         ' · Data Trust: ' + trust.status + ' (' + trust.score + '/100)' +
         ' · Strategy League: ' + league.status +
         ' · Shadow: ' + shadow.pendingCount + ' pending / ' + shadow.closedCount + ' closed');
-      setStatus('Research complete. Historical results are simulations, not a forecast.');
+      setStatus(trust.status === 'BLOCKED'
+        ? 'Research loaded, but data trust is BLOCKED. Signals, Strategy League and backtest promotion are withheld.'
+        : 'Research complete. Historical results are simulations, not a forecast.');
     } catch (error) {
       setStatus(error && error.message ? error.message : 'Research could not be completed.', true);
     } finally {
