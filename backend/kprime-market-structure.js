@@ -93,8 +93,19 @@
       }
 
       const candle=candles[i],previous=i?candles[i-1]:null,atr=atrAt(candles,i,atrPeriod);
-      if(lastHigh&&lastHigh.confirmIndex<i&&lastHigh.confirmIndex!==brokenHighConfirm&&
-         previous&&previous.close<=lastHigh.price&&candle.close>lastHigh.price){
+      const bullishBreak=!!(lastHigh&&lastHigh.confirmIndex<i&&lastHigh.confirmIndex!==brokenHighConfirm&&
+        previous&&previous.close<=lastHigh.price&&candle.close>lastHigh.price);
+      const bearishBreak=!!(lastLow&&lastLow.confirmIndex<i&&lastLow.confirmIndex!==brokenLowConfirm&&
+        previous&&previous.close>=lastLow.price&&candle.close<lastLow.price);
+      if(bullishBreak&&bearishBreak){
+        breaks.push({type:"AMBIGUOUS_BREAK",direction:"NEUTRAL",index:i,time:candle.time,
+          highLevel:lastHigh.price,lowLevel:lastLow.price,
+          highPivotConfirmIndex:lastHigh.confirmIndex,lowPivotConfirmIndex:lastLow.confirmIndex,
+          biasBefore:bias,
+          description:"One OHLC candle closed beyond both the latest confirmed swing high and swing low; direction is ambiguous from candle data alone."});
+        brokenHighConfirm=lastHigh.confirmIndex;
+        brokenLowConfirm=lastLow.confirmIndex;
+      }else if(bullishBreak){
         const displacement=atr>0?Math.abs(candle.close-candle.open)/atr:0;
         const eventType=bias<0?(displacement>=breakBodyAtr?"MSS":"CHoCH"):"BOS";
         breaks.push({type:eventType,direction:"BULLISH",index:i,time:candle.time,
@@ -103,9 +114,7 @@
           description:eventType==="BOS"?"Close broke the latest confirmed swing high in the current bullish direction.":
             "Close broke the latest confirmed swing high against the prior bearish/neutral structure."});
         brokenHighConfirm=lastHigh.confirmIndex;bias=1;
-      }
-      if(lastLow&&lastLow.confirmIndex<i&&lastLow.confirmIndex!==brokenLowConfirm&&
-         previous&&previous.close>=lastLow.price&&candle.close<lastLow.price){
+      }else if(bearishBreak){
         const displacement=atr>0?Math.abs(candle.close-candle.open)/atr:0;
         const eventType=bias>0?(displacement>=breakBodyAtr?"MSS":"CHoCH"):"BOS";
         breaks.push({type:eventType,direction:"BEARISH",index:i,time:candle.time,
