@@ -51,6 +51,8 @@
       const signalIndex = candles.findIndex(c => timeMs(c && (c.time ?? c.timestamp)) === signalTime);
       if (signalIndex < 0 || signalIndex + 1 >= candles.length) return item;
       const entryIndex = signalIndex + 1;
+      const itemHoldBars = Number.isInteger(item.maxHoldBars)
+        ? Math.max(2, Math.min(200, item.maxHoldBars)) : holdBars;
       const signalCandle = candles[signalIndex];
       const entryCandle = candles[entryIndex];
       const signalStamp = timeMs(signalCandle.time ?? signalCandle.timestamp);
@@ -58,7 +60,7 @@
       if (intervalMs && (signalStamp == null || entryStamp - signalStamp !== intervalMs)) {
         return Object.assign({}, item, { status: "INVALID", reason: "Next candle is not aligned to the selected timeframe." });
       }
-      if (entryIndex + holdBars > candles.length) return item;
+      if (entryIndex + itemHoldBars > candles.length) return item;
       if (!backtestEngine || typeof backtestEngine.simulateTrade !== "function") return item;
       const entryPrice = Number(entryCandle.open);
       const direction = item.direction === "LONG" ? 1 : -1;
@@ -71,7 +73,7 @@
         candles, entryIndex, direction, entryPrice,
         stopLoss: entryPrice - direction * stopDistance,
         takeProfit: entryPrice + direction * targetDistance,
-        maxHoldBars: holdBars,
+        maxHoldBars: itemHoldBars,
         feeBpsPerSide: finite(options.feeBpsPerSide) ? options.feeBpsPerSide : 10,
         slippageBpsPerSide: finite(options.slippageBpsPerSide) ? options.slippageBpsPerSide : 5
       });
