@@ -381,6 +381,23 @@
       host.append(wrapper);
     };
     addList('Latest confirmed swing labels', labelText);
+    addList('Support / Resistance zones', (result.supportResistance || []).map(zone =>
+      zone.type + ' · ' + fmt(zone.low,4) + ' – ' + fmt(zone.high,4) +
+      ' · ' + zone.label + ' · confirmed ' + zone.confirmedAt
+    ));
+    const context = document.createElement('p');
+    context.className = 'muted';
+    const lines = [];
+    if (result.trendlines?.resistance) lines.push('Resistance trendline projected ' + fmt(result.trendlines.resistance.projectedPrice,4));
+    if (result.trendlines?.support) lines.push('Support trendline projected ' + fmt(result.trendlines.support.projectedPrice,4));
+    if (result.channels) lines.push('Channel candidate · ' + (result.channels.parallel ? 'parallel' : 'non-parallel'));
+    if (result.priceAction) lines.push(
+      (result.priceAction.consolidation ? 'Consolidation candidate' : 'No narrow consolidation') +
+      ' · Compression ' + (result.priceAction.compression ? 'yes' : 'no') +
+      ' · Range expansion ' + (result.priceAction.rangeExpansion ? 'yes' : 'no')
+    );
+    context.textContent = lines.join(' · ') || 'Trendline / range context unavailable.';
+    host.append(context);
     addList('BOS / CHoCH / MSS', (result.breaks || []).map(event =>
       event.type + ' ' + event.direction + ' · level ' + fmt(event.level,4) +
       ' · closed candle ' + event.index + ' · ' + event.description
