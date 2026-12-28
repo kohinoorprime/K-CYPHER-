@@ -13,6 +13,7 @@
   const DEFAULT_KEY = "kprime_shadow_observations_v1";
   const finite = Number.isFinite;
   const timeMs = value => {
+    if (value == null || value === "") return null;
     const numeric = Number(value);
     if (!finite(numeric) || numeric < 0) return null;
     return numeric < 1e12 ? numeric * 1000 : numeric;
