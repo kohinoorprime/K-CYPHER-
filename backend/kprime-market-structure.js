@@ -135,11 +135,14 @@
     const currentAtr=atrAt(candles,n-1,atrPeriod)||0;
     const equalHighs=[],equalLows=[];
     function pairEqual(pivots,target,type){
-      for(let i=0;i<pivots.length;i++) for(let j=i+1;j<pivots.length;j++){
-        const a=pivots[i],b=pivots[j];
-        if(Math.abs(a.price-b.price)<=Math.max(currentAtr*equalToleranceAtr,candles[n-1].close*0.0005)){
-          target.push({type,price:(a.price+b.price)/2,firstIndex:a.index,secondIndex:b.index,
-            confirmedAt:Math.max(a.confirmIndex,b.confirmIndex),status:"LIQUIDITY POOL CANDIDATE"});
+      const recent=pivots.slice(-30);
+      for(let i=0;i<recent.length&&target.length<20;i++) {
+        for(let j=i+1;j<recent.length&&target.length<20;j++){
+          const a=recent[i],b=recent[j];
+          if(Math.abs(a.price-b.price)<=Math.max(currentAtr*equalToleranceAtr,candles[n-1].close*0.0005)){
+            target.push({type,price:(a.price+b.price)/2,firstIndex:a.index,secondIndex:b.index,
+              confirmedAt:Math.max(a.confirmIndex,b.confirmIndex),status:"LIQUIDITY POOL CANDIDATE"});
+          }
         }
       }
     }
@@ -171,6 +174,42 @@
         direction:recentLow.index<recentHigh.index?"UPSIDE_SWING":"DOWNSIDE_SWING"
       };
     }
+    const lineFromPivots=(points)=>{
+      if(points.length<2)return null;
+      const a=points[points.length-2],b=points[points.length-1];
+      if(b.index===a.index)return null;
+      const slope=(b.price-a.price)/(b.index-a.index);
+      return {startIndex:a.index,endIndex:b.index,startPrice:a.price,endPrice:b.price,
+        slopePerCandle:Number(slope.toFixed(8)),
+        projectedPrice:Number((b.price+slope*(n-1-b.index)).toFixed(8)),
+        direction:slope>0?"UP":slope<0?"DOWN":"FLAT",
+        confirmedAt:Math.max(a.confirmIndex,b.confirmIndex)};
+    };
+    const trendlines={resistance:lineFromPivots(confirmedHighs),support:lineFromPivots(confirmedLows)};
+    const channels=trendlines.resistance&&trendlines.support?{
+      upper:trendlines.resistance,lower:trendlines.support,
+      parallel:Math.abs(trendlines.resistance.slopePerCandle-trendlines.support.slopePerCandle)<=
+        Math.max(currentAtr*0.015,0.0000001)
+    }:null;
+    const rangeWindow=candles.slice(-20);
+    const rangeHigh=Math.max(...rangeWindow.map(c=>c.high));
+    const rangeLow=Math.min(...rangeWindow.map(c=>c.low));
+    const rangeWidth=rangeHigh-rangeLow;
+    const shortAtr=atrAt(candles,n-1,5);
+    const longAtr=atrAt(candles,n-1,20);
+    const compressionRatio=longAtr>0?shortAtr/longAtr:null;
+    let path=0;
+    for(let i=Math.max(1,n-20);i<n;i++)path+=Math.abs(candles[i].close-candles[i-1].close);
+    const efficiency=path>0?Math.abs(candles[n-1].close-candles[Math.max(0,n-20)].close)/path:0;
+    const priceAction={
+      rangeHigh,rangeLow,rangeWidthAtr:currentAtr>0?Number((rangeWidth/currentAtr).toFixed(2)):null,
+      rangePositionPct:rangeWidth>0?Number(((candles[n-1].close-rangeLow)/rangeWidth*100).toFixed(1)):50,
+      directionalEfficiency:Number(efficiency.toFixed(3)),
+      compressionRatio:compressionRatio==null?null:Number(compressionRatio.toFixed(3)),
+      compression:compressionRatio!=null&&compressionRatio<0.7,
+      consolidation:currentAtr>0&&rangeWidth/currentAtr<=5&&efficiency<=0.3,
+      rangeExpansion:currentAtr>0&&(candles[n-1].high-candles[n-1].low)/currentAtr>=1.8
+    };
     const trend=bias>0?"BULLISH":bias<0?"BEARISH":
       recentHigh&&recentLow&&recentHigh.index>recentLow.index?"RISING_SWING":
       recentHigh&&recentLow?"FALLING_SWING":"RANGE / UNCONFIRMED";
@@ -186,6 +225,7 @@
       breaks,sweeps,equalHighs,equalLows,supportResistance:zones,
       trend,bias:bias>0?"BULLISH":bias<0?"BEARISH":"NEUTRAL",
       latestSwing:{high:recentHigh,low:recentLow},
+      trendlines,channels,priceAction,
       fibonacci:fib,
       disclaimer:"Pivots become usable only after rightBars closed candles. BOS/CHoCH/MSS are rule-based close-confirmed classifications, not forecasts."
     };
