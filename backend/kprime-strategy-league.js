@@ -97,6 +97,7 @@
           continue;
         }
         const record = getRecord(candidate);
+        if (index < (record.nextAllowedIndex || start)) continue;
         const enriched = Object.assign({}, trade, {
           strategyId: record.id,
           strategyName: record.name,
@@ -106,6 +107,7 @@
           entryTime: candles[entryIndex].time ?? candles[entryIndex].timestamp ?? null
         });
         record.trades.push(enriched);
+        record.nextAllowedIndex = trade.exitIndex + 1;
         if (!record.regimes.has(enriched.regime)) record.regimes.set(enriched.regime, []);
         record.regimes.get(enriched.regime).push(enriched);
       }
