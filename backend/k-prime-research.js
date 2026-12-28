@@ -73,6 +73,49 @@
       : 'Research sample only. Larger independent forward samples are still required.';
   }
 
+
+  function renderIndicatorMatrix(result) {
+    const host = $('indicator-matrix');
+    host.replaceChildren();
+    const rows = [
+      ['EMA 9', result.latest.ema9, 4], ['EMA 21', result.latest.ema21, 4],
+      ['EMA 50', result.latest.ema50, 4], ['EMA 200', result.latest.ema200, 4],
+      ['SMA 20', result.latest.sma20, 4], ['RSI 14', result.latest.rsi, 2],
+      ['MACD Histogram', result.latest.macdHistogram, 5], ['ATR 14', result.latest.atr, 4],
+      ['ADX 14', result.latest.adx, 2], ['+DI / -DI', null, 2],
+      ['Stoch RSI K / D', null, 2], ['VWAP (window)', result.latest.vwap, 4],
+      ['Bollinger Upper', result.latest.bollingerUpper, 4], ['Bollinger Lower', result.latest.bollingerLower, 4],
+      ['Supertrend', result.latest.supertrend, 4], ['CCI 20', result.latest.cci, 2],
+      ['MFI 14', result.latest.mfi, 2], ['OBV', result.latest.obv, 0],
+      ['ROC 12 %', result.latest.roc, 2], ['Williams %R', result.latest.williamsR, 2],
+      ['Parabolic SAR', result.latest.parabolicSar, 4], ['Ichimoku Span A', result.latest.ichimokuSpanA, 4],
+      ['Ichimoku Span B', result.latest.ichimokuSpanB, 4], ['Keltner Upper', result.latest.keltnerUpper, 4],
+      ['Donchian Upper', result.latest.donchianUpper, 4], ['Aroon Up / Down', null, 2],
+      ['CMF 20', result.latest.cmf, 3]
+    ];
+    for (const row of rows) {
+      let value = row[1];
+      if (row[0] === '+DI / -DI') {
+        value = Number.isFinite(result.latest.plusDi) && Number.isFinite(result.latest.minusDi)
+          ? fmt(result.latest.plusDi, 1) + ' / ' + fmt(result.latest.minusDi, 1) : null;
+      } else if (row[0] === 'Stoch RSI K / D') {
+        value = Number.isFinite(result.latest.stochRsiK) && Number.isFinite(result.latest.stochRsiD)
+          ? fmt(result.latest.stochRsiK, 1) + ' / ' + fmt(result.latest.stochRsiD, 1) : null;
+      } else if (row[0] === 'Aroon Up / Down') {
+        value = Number.isFinite(result.latest.aroonUp) && Number.isFinite(result.latest.aroonDown)
+          ? fmt(result.latest.aroonUp, 1) + ' / ' + fmt(result.latest.aroonDown, 1) : null;
+      }
+      const card = document.createElement('div');
+      card.className = 'metric';
+      const label = document.createElement('small');
+      label.textContent = row[0];
+      const strong = document.createElement('strong');
+      strong.textContent = typeof value === 'string' ? value : fmt(value, row[2]);
+      card.append(label, strong);
+      host.append(card);
+    }
+  }
+
   async function runResearch() {
     const symbol = $('symbol').value;
     const interval = $('interval').value;
@@ -92,6 +135,8 @@
       const regime = KPrimeRegime.analyze({candles:result.candles,timeframe:interval});
       const strategies = KPrimeStrategies.evaluate({candles:result.candles,regime,timeframe:interval});
       const signal = KPrimeEngine.analyze(result.candles);
+      const indicators = KPrimeIndicators.calculate(result.candles);
+      renderIndicatorMatrix(indicators);
       const backtestRun = runBacktest(result.candles, holdBars);
       const backtest = backtestRun.summary;
       set('regime', regime.regime);
