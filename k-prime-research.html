@@ -63,6 +63,23 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 </section>
 </div>
 <div class="columns">
+<section class="panel">
+<h2>Candlestick Pattern Recognition</h2>
+<p class="muted">Latest fully closed candle and preceding context. A shape is not a standalone BUY/SELL signal.</p>
+<div id="candlestick-patterns"><p class="muted">Waiting for candle analysis.</p></div>
+</section>
+<section class="panel">
+<h2>Market Structure & Price Action</h2>
+<p class="muted">HH/HL/LH/LL, confirmed swings, close-confirmed BOS/CHoCH/MSS and liquidity sweeps. Pivots appear only after right-side candles close.</p>
+<div id="market-structure"><p class="muted">Waiting for structure analysis.</p></div>
+</section>
+</div>
+<section class="panel" style="margin-bottom:12px">
+<h2>Smart Money Concepts · SMC</h2>
+<p class="muted">Rule-based Order Blocks, FVG/IFVG, BSL/SSL, inducement candidates and premium/discount context. These are chart interpretations, not verified institutional order-flow data.</p>
+<div id="smc-analysis"><p class="muted">Waiting for SMC analysis.</p></div>
+</section>
+<div class="columns">
 <section class="panel"><h2>Five Strategy Checks</h2><div id="strategies" class="list"><p class="muted">Run research to evaluate strategies.</p></div></section>
 <section class="panel"><h2>Historical Backtest</h2><div class="grid">
 <div class="metric"><small>Closed trades</small><strong id="trades">—</strong></div>
@@ -99,6 +116,9 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 <script defer src="./backend/kprime-signal-evidence.js"></script>
 <script defer src="./backend/kprime-strategy-league.js"></script>
 <script defer src="./backend/kprime-shadow-mode.js"></script>
+<script defer src="./backend/kprime-patterns.js"></script>
+<script defer src="./backend/kprime-market-structure.js"></script>
+<script defer src="./backend/kprime-smc.js"></script>
 <script defer src="./backend/k-prime-research.js"></script>
 </body>
 </html>
