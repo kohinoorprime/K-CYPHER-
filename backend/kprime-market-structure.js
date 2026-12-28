@@ -46,11 +46,11 @@
       const high=candles[pivot].high,low=candles[pivot].low;
       const max=Math.max(...slice.map(c=>c.high));
       const min=Math.min(...slice.map(c=>c.low));
-      if(high===max&&slice.filter(c=>c.high===max).length===1){
+      if(high===max&&slice.slice(leftBars+1).every(c=>c.high<high)){
         highs.push({type:"HIGH",index:pivot,confirmIndex:pivot+rightBars,
           time:candles[pivot].time,confirmTime:candles[pivot+rightBars].time,price:high});
       }
-      if(low===min&&slice.filter(c=>c.low===min).length===1){
+      if(low===min&&slice.slice(leftBars+1).every(c=>c.low>low)){
         lows.push({type:"LOW",index:pivot,confirmIndex:pivot+rightBars,
           time:candles[pivot].time,confirmTime:candles[pivot+rightBars].time,price:low});
       }
