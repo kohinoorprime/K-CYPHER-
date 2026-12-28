@@ -52,6 +52,11 @@ jobs:
           node scripts/test-kprime-signal-evidence.mjs
           node scripts/test-kprime-strategy-league.mjs
           node scripts/test-kprime-shadow-mode.mjs
+      - name: Test K-PRIME candlestick, structure and SMC engines
+        run: |
+          node scripts/test-kprime-patterns.mjs
+          node scripts/test-kprime-market-structure.mjs
+          node scripts/test-kprime-smc.mjs
       - name: Check K-PRIME research workspace syntax
         run: node --check backend/k-prime-research.js
       - name: Run K-MIND bilingual retrieval tests
