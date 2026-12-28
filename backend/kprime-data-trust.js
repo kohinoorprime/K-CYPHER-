@@ -17,6 +17,7 @@
   const finite = Number.isFinite;
 
   function timeMs(value) {
+    if (value == null || value === "") return null;
     const numeric = Number(value);
     if (!finite(numeric) || numeric < 0) return null;
     return numeric < 1e12 ? numeric * 1000 : numeric;
