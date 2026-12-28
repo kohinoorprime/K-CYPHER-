@@ -17,6 +17,9 @@ const allowed = new Set([
   "backend/kprime-signal-evidence.js",
   "backend/kprime-strategy-league.js",
   "backend/kprime-shadow-mode.js",
+  "backend/kprime-patterns.js",
+  "backend/kprime-market-structure.js",
+  "backend/kprime-smc.js",
   "backend/k-prime-research.js"
 ]);
 const server = createServer(async (req, res) => {
@@ -89,6 +92,12 @@ try {
   }
   const evidenceText = await page.locator("#signal-evidence").innerText();
   if (!evidenceText.includes("Raw engine:")) throw new Error("Signal Evidence Card did not render its raw engine reading.");
+  const patternText = await page.locator("#candlestick-patterns").innerText();
+  if (patternText.includes("Waiting for candle analysis.")) throw new Error("Candlestick pattern panel did not initialize.");
+  const structureText = await page.locator("#market-structure").innerText();
+  if (structureText.includes("Waiting for structure analysis.")) throw new Error("Market structure panel did not initialize.");
+  const smcText = await page.locator("#smc-analysis").innerText();
+  if (smcText.includes("Waiting for SMC analysis.")) throw new Error("SMC panel did not initialize.");
   const leagueText = await page.locator("#strategy-league").innerText();
   if (leagueText.includes("Waiting for research.")) throw new Error("Strategy League panel did not leave its initial state.");
   const shadowText = await page.locator("#shadow-mode").innerText();
@@ -109,6 +118,7 @@ try {
   console.log("PASS Data Trust Score renders TRUSTED 100/100");
   console.log("PASS unified indicator matrix renders");
   console.log("PASS Signal Evidence Card renders current engine evidence");
+  console.log("PASS candlestick pattern, confirmed market structure and SMC panels initialize");
   console.log("PASS Strategy League and Shadow Mode panels initialize");
   console.log("PASS 390px mobile research workspace has no page-level horizontal overflow");
   console.log("PASS no uncaught K-PRIME research browser errors");
