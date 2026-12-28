@@ -27,8 +27,8 @@ assert.ok(html.includes('back.id="kc-community-back"'), "Community must provide 
 assert.ok(html.includes('window.KCypherCommunityView=function(show){setView(show!==false)}'), "K-PRIME must be able to restore the dashboard from Community");
 assert.ok(html.includes('previousHidden=new Map(siblings.map(child=>[child,child.hidden]))'), "Community navigation must preserve pre-existing hidden dashboard cards");
 assert.ok(shell.includes('data-kp-feature="account"'), "Account must be available inside the unified Hub");
-assert.ok(shell.includes('menu.querySelector(\'[data-kc="acc"]\')'), "Account must reuse the existing account modal");
-assert.ok(shell.includes('menu.querySelector(\'[data-kc="acc"]\')')&&shell.includes('menu.querySelector(\'[data-kc="acc"]\'),')===false, "Account must be routed through the current dashboard account control");
+assert.ok(shell.includes('menu.querySelector(\'[data-kc="acc"]\'),'), "Account must be included in the managed menu routes");
+assert.ok(shell.includes('openExisting(menu.querySelector(\'[data-kc="acc"]\'))'), "Account must reuse the existing account modal");
 assert.ok(shell.includes('data-kp-feature="signals"'));
 assert.ok(shell.includes('data-kp-feature="ai"'));
 assert.ok(shell.includes('data-kp-feature="community"'));
