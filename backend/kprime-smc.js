@@ -47,10 +47,12 @@
       (structure.atr>0?structure.atr:averageTrueRange(candles,14));
     const gapAtr=finite(input.minimumFvgAtr)?clamp(input.minimumFvgAtr,0,2):0.05;
     const obLookback=Number.isInteger(input.orderBlockLookback)?clamp(input.orderBlockLookback,2,12):6;
+    const fvgScanBars=Number.isInteger(input.fvgScanBars)?clamp(input.fvgScanBars,30,1000):240;
     const fvg=[],inverseFvg=[],orderBlocks=[],rejectionBlocks=[];
 
-    // Fair Value Gaps are the non-overlap between candle i-2 and candle i.
-    for(let i=2;i<n;i++){
+    // Re-evaluate only a bounded recent FVG window so long histories stay linear-bounded.
+    // Each retained gap scans only later candles within this maximum window.
+    for(let i=Math.max(2,n-fvgScanBars);i<n;i++){
       const a=candles[i-2],c=candles[i],minGap=Math.max(0,atr*gapAtr);
       if(c.low-a.high>minGap){
         const zone={id:"bull-fvg-"+i,type:"BULLISH_FVG",direction:"BULLISH",
@@ -72,7 +74,8 @@
     // Order Block candidates are the last opposite-colour candle before a
     // close-confirmed BOS/CHoCH/MSS event. Zone is the full source candle range.
     const breaks=Array.isArray(structure.breaks)?structure.breaks:[];
-    for(const event of breaks){
+    const recentBreaks=breaks.slice(-80);
+    for(const event of recentBreaks){
       const direction=event.direction;
       const start=Math.max(0,event.index-obLookback);
       let found=-1;
@@ -165,6 +168,7 @@
     return {
       ready:true,status:"SMC RESEARCH READY",timeframe:input.timeframe||structure.timeframe||null,
       candleCount:n,atr:Number(atr.toFixed(8)),
+      scanWindow:{fvgCandles:Math.min(n,fvgScanBars),structureBreaks:recentBreaks.length},
       fvg:fvg.slice(-40),inverseFvg:fvg.filter(x=>x.status==="INVERSE_FVG").slice(-20).map(x=>({
         id:x.id,type:"INVERSE_FVG",direction:x.inverseDirection,originalDirection:x.direction,low:x.low,high:x.high,
         createdAtIndex:x.createdAtIndex,invalidatedAtIndex:x.invalidatedAtIndex
