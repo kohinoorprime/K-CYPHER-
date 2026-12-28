@@ -62,6 +62,15 @@ const inverse = analyze({candles:inverseCandles,structure:{pivots:{highs:[],lows
 assert.ok(inverse.inverseFvg.some(zone=>zone.type==='INVERSE_FVG'),
   'expected IFVG; observed zones: ' + JSON.stringify(inverse.fvg.map(zone=>({type:zone.type,low:zone.low,high:zone.high,status:zone.status,createdAtIndex:zone.createdAtIndex,invalidatedAtIndex:zone.invalidatedAtIndex}))));
 
+const longHistory = Array.from({length:300},(_,index)=>
+  candle(index,100,100.5,99.5,100));
+const bounded = analyze({
+  candles:longHistory,structure:{pivots:{highs:[],lows:[]},breaks:[],sweeps:[]},
+  atr:0.1,fvgScanBars:30
+});
+assert.equal(bounded.scanWindow.fvgCandles,30,
+  'SMC FVG calculations must respect the configurable bounded history window');
+
 assert.equal(analyze({candles:candles.slice(0,5)}).status,'DATA INSUFFICIENT');
 assert.throws(()=>analyze({candles:[{open:10,high:9,low:8,close:9,volume:1}]}),RangeError);
 process.stdout.write('K-PRIME SMC tests passed.\n');
