@@ -42,7 +42,7 @@ assert.equal(result.rankings[0].byRegime[0].regime, 'TRENDING UP');
 assert.ok(result.rankingBasis.includes('not a composite win-probability') === false);
 assert.ok(result.disclaimer.includes('live trading'));
 
-const short = run({ candles: candles.slice(0, 70), timeframe: '15m', strategyEngine, regimeEngine, backtestEngine, holdBars: 24 });
+const short = run({ candles: candles.slice(0, 80), timeframe: '15m', strategyEngine, regimeEngine, backtestEngine, holdBars: 24 });
 assert.equal(short.ready, false);
 assert.equal(short.status, 'HISTORY TOO SHORT');
 
