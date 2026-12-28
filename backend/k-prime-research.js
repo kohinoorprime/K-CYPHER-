@@ -437,6 +437,11 @@
       summary.append(card);
     });
     host.append(summary);
+    const scanNote = document.createElement('p');
+    scanNote.className = 'muted';
+    scanNote.textContent = 'Recent scan window: ' + (result.scanWindow?.fvgCandles ?? result.candleCount) +
+      ' candles · ' + (result.scanWindow?.structureBreaks ?? 0) + ' recent structure breaks.';
+    host.append(scanNote);
 
     const groups = [
       ['Fair Value Gaps / IFVG', (result.fvg || []).slice(-8).reverse().map(zone =>
