@@ -45,9 +45,18 @@ const extended = candles.slice();
 extended.push(candle(80, 100.8, 101.0, 101.2, 100.6));
 extended.push(candle(81, 101.0, 101.2, 101.4, 100.9));
 extended.push(candle(82, 101.2, 101.4, 101.6, 101.0));
-const settled = shadow.process({
+const blockedRefresh = shadow.process({
   ...input, candles: extended,
   trust: { ready: false, status: 'BLOCKED', score: 20 }
+});
+assert.equal(blockedRefresh.pendingCount, 2, 'blocked data must not settle pending observations');
+assert.equal(blockedRefresh.closedCount, 0);
+assert.equal(blockedRefresh.addedCount, 0);
+
+const settled = shadow.process({
+  ...input, candles: extended,
+  signal: { signal: 'HOLD' },
+  strategies: { strategies: [] }
 });
 assert.equal(settled.pendingCount, 0);
 assert.equal(settled.closedCount, 2);
