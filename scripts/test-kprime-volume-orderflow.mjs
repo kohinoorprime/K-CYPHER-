@@ -56,7 +56,7 @@ assert.equal(level.sellVolume,1);
 assert.equal(level.delta,1);
 
 const orderBook = Flow.analyzeOrderBook({
-  bids:[['100', '2'],['99.5','1']],
+  bids:[['100', '3'],['99.5','2']],
   asks:[['101','1'],['101.5','2']]
 });
 assert.equal(orderBook.ready,true);
