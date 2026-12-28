@@ -154,13 +154,15 @@
     const backtestEngine = input.backtestEngine;
     const before = Array.isArray(input.observations) ? input.observations : load(storage, key);
     const holdBars = Number.isInteger(input.maxHoldBars) ? input.maxHoldBars : 24;
-    const settled = settle(before, input.candles || [], backtestEngine, {
+    const trust = input.trust || {};
+    const dataAllowsSettlement = trust.status !== "BLOCKED" && trust.ready !== false;
+    const settled = dataAllowsSettlement ? settle(before, input.candles || [], backtestEngine, {
       maxHoldBars: holdBars,
       intervalMs: input.intervalMs,
       feeBpsPerSide: input.feeBpsPerSide,
       slippageBpsPerSide: input.slippageBpsPerSide,
       asOfMs: input.asOfMs
-    });
+    }) : before.slice();
     const existing = new Set(settled.map(item => item.id));
     const added = createCandidates(Object.assign({}, input, { maxHoldBars: holdBars }))
       .filter(item => !existing.has(item.id));
