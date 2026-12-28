@@ -44,6 +44,8 @@ jobs:
           node scripts/test-kprime-regime.mjs
           node --check backend/kprime-strategies.js
           node scripts/test-kprime-strategies.mjs
+      - name: Test unified K-PRIME technical indicator library
+        run: node scripts/test-kprime-indicators.mjs
       - name: Check K-PRIME research workspace syntax
         run: node --check backend/k-prime-research.js
       - name: Run K-MIND bilingual retrieval tests
