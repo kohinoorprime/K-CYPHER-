@@ -46,6 +46,12 @@ jobs:
           node scripts/test-kprime-strategies.mjs
       - name: Test unified K-PRIME technical indicator library
         run: node scripts/test-kprime-indicators.mjs
+      - name: Test K-PRIME trust, evidence, league and shadow modules
+        run: |
+          node scripts/test-kprime-data-trust.mjs
+          node scripts/test-kprime-signal-evidence.mjs
+          node scripts/test-kprime-strategy-league.mjs
+          node scripts/test-kprime-shadow-mode.mjs
       - name: Check K-PRIME research workspace syntax
         run: node --check backend/k-prime-research.js
       - name: Run K-MIND bilingual retrieval tests
