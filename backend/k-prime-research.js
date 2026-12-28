@@ -295,6 +295,186 @@
     host.append(note);
   }
 
+
+  function renderPatterns(result) {
+    const host = $('candlestick-patterns');
+    host.replaceChildren();
+    const summary = document.createElement('p');
+    summary.className = 'muted';
+    summary.textContent = result.status + ' · ' + result.patterns.length + ' pattern(s) on latest closed candle';
+    host.append(summary);
+    if (!result.patterns.length) {
+      const empty = document.createElement('p');
+      empty.className = 'muted';
+      empty.textContent = result.reason || 'No named pattern detected on the latest candle.';
+      host.append(empty);
+      return;
+    }
+    const list = document.createElement('div');
+    list.className = 'list';
+    result.patterns.forEach(pattern => {
+      const card = document.createElement('article');
+      card.className = 'item';
+      const heading = document.createElement('strong');
+      heading.textContent = pattern.name + ' · ' + pattern.type;
+      const detail = document.createElement('p');
+      detail.textContent = pattern.description + ' · Context: ' + pattern.context +
+        ' · ' + pattern.status;
+      const confirmation = document.createElement('p');
+      confirmation.textContent = 'Confirmation: ' + pattern.confirmation;
+      card.append(heading, detail, confirmation);
+      list.append(card);
+    });
+    host.append(list);
+  }
+
+  function renderMarketStructure(result) {
+    const host = $('market-structure');
+    host.replaceChildren();
+    const summary = document.createElement('div');
+    summary.className = 'grid';
+    [
+      ['Trend', result.trend || result.status],
+      ['Confirmed highs', result.pivots?.highs?.length || 0],
+      ['Confirmed lows', result.pivots?.lows?.length || 0],
+      ['Break events', result.breaks?.length || 0],
+      ['Liquidity sweeps', result.sweeps?.length || 0],
+      ['Equal-high / low pools', (result.equalHighs?.length || 0) + ' / ' + (result.equalLows?.length || 0)]
+    ].forEach(([name,value]) => {
+      const card = document.createElement('div');
+      card.className = 'metric';
+      const label = document.createElement('small');
+      label.textContent = name;
+      const strong = document.createElement('strong');
+      strong.textContent = String(value);
+      card.append(label,strong);
+      summary.append(card);
+    });
+    host.append(summary);
+
+    const recentLabels = (result.labels || []).slice(-8);
+    const labelText = recentLabels.map(item =>
+      item.label + ' ' + item.type + ' @ ' + fmt(item.price,4) +
+      ' (pivot ' + item.index + ' / confirmed ' + item.confirmIndex + ')'
+    );
+    const addList = (title, items) => {
+      const wrapper = document.createElement('div');
+      wrapper.className = 'list';
+      const heading = document.createElement('strong');
+      heading.textContent = title;
+      wrapper.append(heading);
+      if (!items.length) {
+        const empty = document.createElement('p');
+        empty.className = 'muted';
+        empty.textContent = 'None detected in this window.';
+        wrapper.append(empty);
+      } else {
+        items.slice(-8).reverse().forEach(value => {
+          const item = document.createElement('article');
+          item.className = 'item';
+          const detail = document.createElement('p');
+          detail.textContent = value;
+          item.append(detail);
+          wrapper.append(item);
+        });
+      }
+      host.append(wrapper);
+    };
+    addList('Latest confirmed swing labels', labelText);
+    addList('BOS / CHoCH / MSS', (result.breaks || []).map(event =>
+      event.type + ' ' + event.direction + ' · level ' + fmt(event.level,4) +
+      ' · closed candle ' + event.index + ' · ' + event.description
+    ));
+    addList('BSL / SSL sweep events', (result.sweeps || []).map(event =>
+      event.type + ' · level ' + fmt(event.level,4) + ' · candle ' + event.index
+    ));
+    if (result.fibonacci) {
+      const fib = document.createElement('p');
+      fib.className = 'muted';
+      fib.textContent = 'Fibonacci: ' + Object.entries(result.fibonacci.levels)
+        .map(([level,value]) => level + ' = ' + fmt(value,4)).join(' · ');
+      host.append(fib);
+    }
+  }
+
+  function renderSmc(result) {
+    const host = $('smc-analysis');
+    host.replaceChildren();
+    const summary = document.createElement('div');
+    summary.className = 'grid';
+    [
+      ['FVG zones', (result.fvg || []).length],
+      ['Inverse FVG', (result.inverseFvg || []).length],
+      ['Order Blocks', (result.orderBlocks || []).length],
+      ['Mitigated Blocks', (result.mitigationBlocks || []).length],
+      ['Breaker Blocks', (result.breakerBlocks || []).length],
+      ['Inducement candidates', (result.inducements || []).length]
+    ].forEach(([name,value]) => {
+      const card = document.createElement('div');
+      card.className = 'metric';
+      const label = document.createElement('small');
+      label.textContent = name;
+      const strong = document.createElement('strong');
+      strong.textContent = String(value);
+      card.append(label,strong);
+      summary.append(card);
+    });
+    host.append(summary);
+
+    const groups = [
+      ['Fair Value Gaps / IFVG', (result.fvg || []).slice(-8).reverse().map(zone =>
+        zone.type + ' · ' + zone.status + ' · ' + fmt(zone.low,4) + ' – ' + fmt(zone.high,4) +
+        ' · created at ' + zone.createdAtIndex
+      )],
+      ['Order / Mitigation / Breaker Blocks', (result.orderBlocks || []).slice(-8).reverse().map(zone =>
+        zone.type + ' · ' + zone.status + ' · ' + fmt(zone.low,4) + ' – ' + fmt(zone.high,4) +
+        ' · created at ' + zone.createdAtIndex
+      )],
+      ['Rejection Blocks', (result.rejectionBlocks || []).slice(-6).reverse().map(zone =>
+        zone.type + ' · ' + fmt(zone.low,4) + ' – ' + fmt(zone.high,4) +
+        ' · pivot ' + zone.pivotIndex
+      )],
+      ['Liquidity pools', [
+        ...(result.liquidity?.bsl || []).slice(-5).map(level => 'BSL · ' + (level.name || level.status) + ' · ' + fmt(level.price,4)),
+        ...(result.liquidity?.ssl || []).slice(-5).map(level => 'SSL · ' + (level.name || level.status) + ' · ' + fmt(level.price,4)),
+        ...(result.liquidity?.sweeps || []).slice(-5).map(event => event.type + ' · ' + fmt(event.level,4) + ' · candle ' + event.index)
+      ]],
+      ['Inducement candidates', (result.inducements || []).slice(-6).reverse().map(item =>
+        item.type + ' · ' + item.liquidityType + ' at ' + item.sweepIndex +
+        ' · structure break ' + item.structureBreakIndex
+      )]
+    ];
+    groups.forEach(([title,rows]) => {
+      const wrapper = document.createElement('div');
+      wrapper.className = 'list';
+      const heading = document.createElement('strong');
+      heading.textContent = title;
+      wrapper.append(heading);
+      if (!rows.length) {
+        const empty = document.createElement('p');
+        empty.className = 'muted';
+        empty.textContent = 'None detected in this history window.';
+        wrapper.append(empty);
+      } else rows.forEach(value => {
+        const item = document.createElement('article');
+        item.className = 'item';
+        const detail = document.createElement('p');
+        detail.textContent = value;
+        item.append(detail);
+        wrapper.append(item);
+      });
+      host.append(wrapper);
+    });
+    if (result.dealingRange) {
+      const range = document.createElement('p');
+      range.className = 'muted';
+      range.textContent = 'Dealing range: ' + result.dealingRange.location +
+        ' · Equilibrium ' + fmt(result.dealingRange.equilibrium,4) +
+        ' · Range position ' + fmt(result.dealingRange.rangePct,1) + '%';
+      host.append(range);
+    }
+  }
+
   async function runResearch() {
     const symbol = $('symbol').value;
     const interval = $('interval').value;
@@ -323,6 +503,18 @@
       const signal = KPrimeEngine.analyze(result.candles);
       const indicators = KPrimeIndicators.calculate(result.candles);
       renderIndicatorMatrix(indicators);
+      const patternResults = trust.ready
+        ? KPrimePatterns.analyze({candles:result.candles})
+        : {ready:false,status:'BLOCKED BY DATA QUALITY',patterns:[],reason:'Pattern checks withheld because data trust is BLOCKED.'};
+      const structureResults = trust.ready
+        ? KPrimeMarketStructure.analyze({candles:result.candles,timeframe:interval})
+        : {ready:false,status:'BLOCKED BY DATA QUALITY',pivots:{highs:[],lows:[]},labels:[],breaks:[],sweeps:[],equalHighs:[],equalLows:[],supportResistance:[],trend:'BLOCKED'};
+      const smcResults = trust.ready
+        ? KPrimeSMC.analyze({candles:result.candles,structure:structureResults,timeframe:interval,atr:indicators.latest.atr})
+        : {ready:false,status:'BLOCKED BY DATA QUALITY',fvg:[],inverseFvg:[],orderBlocks:[],mitigationBlocks:[],breakerBlocks:[],rejectionBlocks:[],liquidity:{bsl:[],ssl:[],sweeps:[]},inducements:[],dealingRange:null};
+      renderPatterns(patternResults);
+      renderMarketStructure(structureResults);
+      renderSmc(smcResults);
       const evidence = KPrimeSignalEvidence.build({
         signal, indicators: indicators.latest, price: result.candles[result.candles.length - 1].close,
         regime, strategy: strategies.bestSetup, trust, timeframe: interval,
