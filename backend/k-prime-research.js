@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
-  const state = { candles: [], symbol: 'BTC', interval: '15m' };
+  const state = { candles: [], symbol: 'BTC', interval: '15m', riskContext: null };
   const fmt = (value, digits = 2) => Number.isFinite(value) ? value.toFixed(digits) : '—';
   const set = (id, value) => { $(id).textContent = String(value); };
   const setStatus = (value, isError = false) => {
@@ -73,6 +73,99 @@
       : 'Research sample only. Larger independent forward samples are still required.';
   }
 
+
+  function renderRiskPlan(context) {
+    if (context) state.riskContext = context;
+    const current = state.riskContext;
+    const host = $('risk-plan');
+    const note = $('risk-guard-note');
+    host.replaceChildren();
+    if (!current || !current.trustReady) {
+      host.textContent = 'Risk planning is withheld because market-data trust is blocked or no trusted analysis is available.';
+      note.textContent = 'Daily-loss, drawdown and open-position guards require a connected account-state snapshot; none is assumed here.';
+      return;
+    }
+    if (!['BUY', 'SELL'].includes(current.signal) || !current.risk) {
+      host.textContent = 'No qualified BUY/SELL plan is available. The current signal is HOLD or a valid stop/target is unavailable.';
+      note.textContent = 'No position size is suggested for HOLD. This planner never places orders.';
+      return;
+    }
+
+    const plan = KPrimeRisk.calculatePosition({
+      direction: current.signal,
+      entry: current.risk.entry,
+      stopLoss: current.risk.stopLoss,
+      target1: current.risk.target1,
+      equity: Number($('risk-equity').value),
+      riskPct: Number($('risk-pct').value),
+      leverage: Number($('risk-leverage').value),
+      maxLeverage: 3,
+      maxExposurePct: Number($('risk-exposure').value),
+      feeBpsPerSide: Number($('risk-fees').value),
+      slippageBpsPerSide: Number($('risk-slippage').value),
+      maintenanceMarginPct: 0.5
+    });
+
+    function metric(label, value, detail) {
+      const card = document.createElement('div');
+      card.className = 'metric';
+      const small = document.createElement('small');
+      small.textContent = label;
+      const strong = document.createElement('strong');
+      strong.textContent = value;
+      const caption = document.createElement('small');
+      caption.textContent = detail || '';
+      card.append(small, strong, caption);
+      host.append(card);
+    }
+
+    if (!plan.ready) {
+      const message = document.createElement('p');
+      message.className = 'negative';
+      message.textContent = plan.errors.join(' ');
+      host.append(message);
+      note.textContent = 'Correct the planner inputs before reviewing a position estimate. No order is placed.';
+      return;
+    }
+
+    metric('Estimated maximum loss', fmt(plan.estimatedRiskAmount, 2) + ' USDT',
+      'Risk budget ' + fmt(plan.riskBudget, 2) + ' USDT · ' + fmt(plan.riskBudgetUtilizationPct, 1) + '% used');
+    metric('Position quantity', fmt(plan.quantity, 6) + ' ' + state.symbol,
+      'Rounded down to the configured quantity step');
+    metric('Gross position value', fmt(plan.notional, 2) + ' USDT',
+      fmt(plan.actualLeverage, 2) + 'x effective gross exposure');
+    metric('Estimated margin', fmt(plan.marginRequired, 2) + ' USDT',
+      'At selected leverage ' + fmt(plan.leverage, 2) + 'x');
+    metric('Net reward / risk', plan.netRewardRiskRatio == null ? '—' : fmt(plan.netRewardRiskRatio, 2) + ' R',
+      'Target 1 after estimated two-sided fees and slippage');
+    metric('Liquidation estimate', plan.liquidation ? fmt(plan.liquidation.estimatedPrice, 4) + ' USDT' : 'Not estimated at 1×',
+      plan.liquidation ? 'Stop buffer ' + fmt(plan.liquidation.stopBufferPct, 2) + '% · simplified isolated-margin model' : 'No leverage-based estimate for 1× planning');
+
+    const notices = [...plan.errors, ...plan.warnings];
+    if (notices.length) {
+      const list = document.createElement('div');
+      list.className = 'item';
+      const heading = document.createElement('strong');
+      heading.textContent = plan.errors.length ? 'Plan requires attention' : 'Risk warnings';
+      list.append(heading);
+      notices.forEach(value => {
+        const row = document.createElement('p');
+        row.textContent = value;
+        list.append(row);
+      });
+      host.append(list);
+    } else {
+      const ready = document.createElement('p');
+      ready.className = 'positive';
+      ready.textContent = 'Position estimate is within the configured planning caps.';
+      host.append(ready);
+    }
+    note.textContent = 'Gross stop risk, estimated fees and slippage are included. Daily loss, drawdown and portfolio exposure are not verified because live account and open-position state is not connected. This is paper/research planning only; actual fills and gaps can increase losses.';
+  }
+
+  function refreshRiskPlan() {
+    if (state.riskContext) renderRiskPlan();
+  }
 
   function renderIndicatorMatrix(result) {
     const host = $('indicator-matrix');
@@ -731,6 +824,7 @@
       });
       renderDataTrust(trust);
       renderEvidence(evidence);
+      renderRiskPlan({ signal: evidence.effectiveSignal, risk: signal.risk, trustReady: trust.ready });
       const league = trust.ready ? KPrimeStrategyLeague.run({
         candles: result.candles, timeframe: interval,
         strategyEngine: KPrimeStrategies, regimeEngine: KPrimeRegime,
@@ -839,6 +933,7 @@
     event.preventDefault();
     runResearch();
   });
+  ['risk-equity', 'risk-pct', 'risk-leverage', 'risk-exposure', 'risk-fees', 'risk-slippage'].forEach(id => $(id).addEventListener('input', refreshRiskPlan));
   loadBenchmark();
   runResearch();
 })();

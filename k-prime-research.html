@@ -11,7 +11,8 @@
 main{max-width:1120px;margin:auto;padding:18px}.head{border-bottom:1px solid var(--line);padding:8px 0 18px}.eyebrow{color:var(--gold);font-weight:800;letter-spacing:.12em;font-size:12px}h1{font-size:clamp(24px,4vw,36px);margin:5px 0;color:var(--gold)}h2{font-size:17px;margin:0 0 12px}.muted{color:var(--muted)}.disclaimer{font-size:12px;color:var(--muted);border-left:3px solid var(--gold);padding:8px 12px;margin:14px 0}
 .controls,.panel,.metric{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:14px}.controls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:10px;margin:16px 0}
 label{display:flex;flex-direction:column;gap:5px;color:var(--muted);font-size:12px;font-weight:700}
-select,button{min-height:42px;border-radius:9px;border:1px solid var(--line);background:#0d0c09;color:var(--text);padding:8px 10px;font:inherit}
+select,button,.risk-controls input{min-height:42px;border-radius:9px;border:1px solid var(--line);background:#0d0c09;color:var(--text);padding:8px 10px;font:inherit}
+.risk-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
 button{cursor:pointer;font-weight:800}.primary{background:linear-gradient(135deg,#e8c875,#a77b24);color:#171208;border:0;align-self:end;padding:9px 18px}.primary:disabled{opacity:.6;cursor:wait}
 #status{min-height:24px;color:var(--gold);margin:4px 0 12px}
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:12px}
@@ -20,7 +21,7 @@ button{cursor:pointer;font-weight:800}.primary{background:linear-gradient(135deg
 .list{display:grid;gap:8px}.item{border:1px solid #44371f;border-radius:10px;padding:10px;background:#100f0c}.item strong{color:var(--gold)}.item p{margin:4px 0 0;color:var(--muted);font-size:13px}
 .pills{display:flex;flex-wrap:wrap;gap:8px}.coin{min-height:36px;padding:6px 10px;border-radius:999px;font-size:13px}
 table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:9px 7px;border-bottom:1px solid #3b311e}th{color:var(--gold)}.positive{color:var(--green)}.negative{color:var(--red)}
-@media(max-width:760px){main{padding:12px}.controls{grid-template-columns:repeat(2,minmax(0,1fr))}.primary{grid-column:1/-1}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.columns{grid-template-columns:1fr}}
+@media(max-width:760px){main{padding:12px}.controls{grid-template-columns:repeat(2,minmax(0,1fr))}.risk-controls{grid-template-columns:repeat(2,minmax(0,1fr))}.primary{grid-column:1/-1}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.columns{grid-template-columns:1fr}}
 @media(max-width:420px){.grid{grid-template-columns:1fr 1fr}.metric strong{font-size:17px}}
 </style>
 </head>
@@ -62,6 +63,20 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 <div id="signal-evidence"><p class="muted">Waiting for analysis.</p></div>
 </section>
 </div>
+<section class="panel" style="margin-bottom:12px">
+<h2>Risk & Position Planner</h2>
+<p class="muted">Shared risk engine for position sizing, net stop risk and leverage awareness. Estimates are educational and never place orders.</p>
+<div class="risk-controls">
+<label>Account equity · USDT<input id="risk-equity" type="number" min="1" step="100" value="1000"></label>
+<label>Risk per trade · %<input id="risk-pct" type="number" min="0.1" max="10" step="0.1" value="1"></label>
+<label>Leverage · ×<input id="risk-leverage" type="number" min="1" max="3" step="0.5" value="1"></label>
+<label>Max gross exposure · %<input id="risk-exposure" type="number" min="1" max="1000" step="5" value="100"></label>
+<label>Fee · bps / side<input id="risk-fees" type="number" min="0" max="1000" step="1" value="10"></label>
+<label>Slippage · bps / side<input id="risk-slippage" type="number" min="0" max="1000" step="1" value="5"></label>
+</div>
+<div id="risk-plan" class="grid"><div class="metric"><small>Planner status</small><strong>Waiting</strong></div></div>
+<p id="risk-guard-note" class="muted">Daily-loss and portfolio guards need actual account-state data; no account state is assumed by this research page.</p>
+</section>
 <div class="columns">
 <section class="panel">
 <h2>Candlestick Pattern Recognition</h2>
@@ -137,6 +152,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 <script defer src="./backend/kprime-market-structure.js"></script>
 <script defer src="./backend/kprime-smc.js"></script>
 <script defer src="./backend/kprime-volume-orderflow.js"></script>
+<script defer src="./backend/kprime-risk.js"></script>
 <script defer src="./backend/k-prime-research.js"></script>
 </body>
 </html>
