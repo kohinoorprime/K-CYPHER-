@@ -50,8 +50,9 @@
       <p class="kp-prime-sub">One K-PRIME workspace. All connected capabilities use the same identity and navigation; market data and account services remain on their existing live sources.</p>
       <nav id="kp-prime-nav" aria-label="K-PRIME workspace">
         <button class="kp-prime-tab" type="button" data-kp-feature="market" aria-current="page">Market</button>
+        <button class="kp-prime-tab" type="button" data-kp-feature="trading">Trading</button>
         <button class="kp-prime-tab" type="button" data-kp-feature="signals">Signals</button>
-        <button class="kp-prime-tab" type="button" data-kp-feature="research">Research</button>
+        <button class="kp-prime-tab" type="button" data-kp-feature="research">Research &amp; Risk</button>
         <button class="kp-prime-tab" type="button" data-kp-feature="community">Community</button>
         <button class="kp-prime-tab" type="button" data-kp-feature="ai">K-MIND</button>
         <button class="kp-prime-tab" type="button" data-kp-feature="automation">System</button>
@@ -77,6 +78,13 @@
       close();
       return;
     }
+    if(feature==="trading"){
+      home.hidden=false;frame.hidden=true;
+      close();
+      const target=menu.querySelector('[data-kc="studio"]');
+      if(target)target.click();
+      return;
+    }
     if(feature==="signals"){
       home.hidden=false;frame.hidden=true;
       close();
@@ -85,7 +93,7 @@
       return;
     }
     if(feature==="research"){
-      viewTitle.textContent="K-PRIME · Research & Backtesting";
+      viewTitle.textContent="K-PRIME · Research, Risk & Backtesting";
       home.hidden=true;frame.hidden=false;
       frame.src="./k-prime-research.html";
       return;

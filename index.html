@@ -1463,17 +1463,11 @@ function trade(dir){
   const s=$('kp-s').value,e=price(s),x={id:Date.now(),s,dir,amt:a,entry:e,t:Date.now()};
   if(sl>0)x.sl=e*(1-dir*sl/100);
   if(tp>0)x.tp=e*(1+dir*tp/100);
-  if(x.sl&&x.tp&&window.KPrimeRisk){
-    const equity=Math.max(1,equityOf(p));
-    const riskPlan=window.KPrimeRisk.calculatePosition({
-      direction:dir>0?'BUY':'SELL',entry:e,stopLoss:x.sl,target1:x.tp,
-      equity,riskPct:1,leverage:1,maxLeverage:1,
-      maxExposurePct:Math.min(100,a/equity*100),
-      feeBpsPerSide:10,slippageBpsPerSide:5
-    });
-    if(!riskPlan.ready){m.textContent='Risk guard blocked this practice trade: '+riskPlan.errors.join(' ');return}
+  if(x.sl&&x.tp){
+    const riskPlan=planPracticeRisk({direction:dir,entry:e,stopLoss:x.sl,target1:x.tp},1,p,Math.min(a,p.bal));
+    if(!riskPlan.ready){m.textContent='Risk guard blocked this practice trade: '+(riskPlan.errors||['Plan unavailable.']).join(' ');return}
     if(!(riskPlan.notional>0)||riskPlan.notional>p.bal+1e-9){m.textContent='Risk guard blocked this trade: calculated position exceeds available practice balance.';return}
-    x.amt=riskPlan.notional;x.quantity=riskPlan.quantity;x.riskPlan=riskPlan;
+    x.amt=riskPlan.notional;x.quantity=riskPlan.quantity;x.riskPlan=riskPlan;x.riskStatus='RISK_MANAGED';
   } else {
     x.riskStatus='UNPROTECTED';
   }
@@ -1488,7 +1482,7 @@ function closePos(id,exitPx,why){
   if(x.bot===2&&p.ai){p.ai.losses=pnl<0?(p.ai.losses||0)+1:0;if(p.ai.losses>=3&&p.ai.on){p.ai.on=false;p.ai.paused=true}}
   if(x.bot===4&&p.auto)autoClosed(p,x,ex,pnl,why);
   savePrac(p);
-  const j=jr();j.unshift({id:Date.now()+Math.random(),t:Date.now(),s:x.s,dir:x.dir,entry:x.entry,exit:ex,amt:x.amt,quantity:x.quantity||null,riskPlan:x.riskPlan||null,riskStatus:x.riskStatus||'RECORDED',note:'',why:why||'',src:'practice',bot:x.bot?1:0});saveJr(j.slice(0,500));
+  const j=jr();j.unshift({id:Date.now()+Math.random(),t:Date.now(),s:x.s,dir:x.dir,entry:x.entry,exit:ex,amt:x.amt,quantity:x.quantity||null,riskPlan:x.riskPlan||null,riskStatus:x.riskStatus||'RECORDED',note:'',why:why||'',src:'practice',bot:x.bot||0});saveJr(j.slice(0,500));
   liveP();
 }
 function chk(){
@@ -1514,8 +1508,18 @@ async function botTick(){
     const has=q.pos.some(x=>x.bot===1&&x.s===b.s);
     if((a.sg==='BUY'||a.sg==='SELL')&&a.conf>=b.conf&&!has&&a.sg!==b.done&&b.amt<=q.bal+1e-9){
       const dir=a.sg==='BUY'?1:-1,e=c[c.length-1].c,ok=dir>0?(a.sl<e&&a.t1>e):(a.sl>e&&a.t1<e);
-      if(ok){q.bal-=b.amt;q.pos.push({id:Date.now(),s:b.s,dir,amt:b.amt,entry:e,sl:a.sl,tp:a.t1,t:Date.now(),bot:1});
-        b.done=a.sg;b.log=b.log||[];b.log.unshift({t:Date.now(),txt:b.s+' '+a.sg+' '+money(b.amt)+' \u00b7 '+a.conf+'%'});b.log=b.log.slice(0,10)}
+      if(ok){
+        const riskPlan=planPracticeRisk({direction:dir,entry:e,stopLoss:a.sl,target1:a.t1},1,q,Math.min(Number(b.amt)||0,q.bal));
+        if(riskPlan.ready&&riskPlan.notional>=10&&riskPlan.notional<=q.bal+1e-9){
+          const amount=riskPlan.notional;
+          q.bal-=amount;q.pos.push({id:Date.now(),s:b.s,dir,amt:amount,quantity:riskPlan.quantity,riskPlan,riskStatus:'RISK_MANAGED',entry:e,sl:a.sl,tp:a.t1,t:Date.now(),bot:1});
+          b.done=a.sg;b.riskNote='';b.log=b.log||[];b.log.unshift({t:Date.now(),txt:b.s+' '+a.sg+' '+money(amount)+' · stop risk '+money(riskPlan.estimatedRiskAmount)+' · '+a.conf+'%' });b.log=b.log.slice(0,10);
+        }else{
+          const reason=(riskPlan.errors||['Calculated position is below the $10 minimum or requested balance cap.']).join(' ');
+          if(b.riskNote!==reason){b.log=b.log||[];b.log.unshift({t:Date.now(),txt:'Risk blocked '+b.s+': '+reason});b.log=b.log.slice(0,10)}
+          b.riskNote=reason;
+        }
+      }
     }
     savePrac(q);if(view==='prac')liveP();
   }catch(e){}finally{botBusy=false}
@@ -1667,12 +1671,16 @@ async function autoScan(){
         const cnt=q.pos.filter(x=>x.bot===4).length,cool=(a.cool&&a.cool[s]||0)>Date.now(),maxed=a.maxTrades>0&&(a.opened||0)>=a.maxTrades;
         if(cool&&ev.ok)act='cool';
         else if(ev.ok&&cnt<a.maxOpen&&!maxed){
-          const amt=sizeFor({p:ev.p,sl:ev.sl},a.risk,q);
-          if(amt>0&&amt<=q.bal+1e-9){
-            q.bal-=amt;q.pos.push({id:Date.now()+Math.random(),s,dir:ev.dir,amt,entry:ev.p,sl:ev.sl,tp:ev.t1,t:Date.now(),bot:4,hold:(MS[a.tf]||9e5)*30,sc:ev.score,ag:ev.agree+'/'+ev.n});
+          const riskPlan=planPracticeRisk({direction:ev.dir,entry:ev.p,stopLoss:ev.sl,target1:ev.t1},a.risk,q,Math.min(q.bal*0.25,equityOf(q)*0.25));
+          if(riskPlan.ready&&riskPlan.notional>=10&&riskPlan.notional<=q.bal+1e-9){
+            const amt=riskPlan.notional;
+            q.bal-=amt;q.pos.push({id:Date.now()+Math.random(),s,dir:ev.dir,amt,quantity:riskPlan.quantity,riskPlan,riskStatus:'RISK_MANAGED',entry:ev.p,sl:ev.sl,tp:ev.t1,t:Date.now(),bot:4,hold:(MS[a.tf]||9e5)*30,sc:ev.score,ag:ev.agree+'/'+ev.n});
             a.opened=(a.opened||0)+1;act='open';
-            alog(a,'OPEN '+s+' '+(ev.dir>0?'BUY':'SELL')+' '+money(amt)+' \u00b7 '+ev.agree+'/'+ev.n+' cards \u00b7 score '+ev.score+' \u00b7 SL $'+fp(ev.sl)+' \u00b7 TP $'+fp(ev.t1))}
-          else ev.skip=ta('s_size')}}
+            alog(a,'OPEN '+s+' '+(ev.dir>0?'BUY':'SELL')+' '+money(amt)+' · stop risk '+money(riskPlan.estimatedRiskAmount)+' · '+ev.agree+'/'+ev.n+' cards · score '+ev.score+' · SL $'+fp(ev.sl)+' · TP $'+fp(ev.t1));
+          }else{
+            ev.skip='Shared Risk Engine blocked entry: '+((riskPlan.errors||['position below $10 minimum or 25% exposure cap']).join(' '));
+          }
+        }}
       a.ev[s]={t:Date.now(),dir:ev.dir,agree:ev.agree,n:ev.n,score:ev.score,act,skip:ev.skip,votes:ev.votes,rr:ev.rr};
       savePrac(q)}
     const f=prac(),fa=f.auto;if(fa&&fa.on){fa.scan=Date.now();savePrac(f)}
@@ -1698,7 +1706,7 @@ function vAuto(){
   +'<div class="kc-pair">'+num('au-l',ta('loss'),a.lossLimit,0,50)+num('au-p',ta('tgt'),a.target,0,200)+'</div>'
   +'<div class="kc-pair">'+num('au-h',ta('hrs'),a.hours,0,168)+'<div></div></div>'
   +'<label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input id="au-f" type="checkbox"'+(a.flat?' checked':'')+dis+' style="width:auto"> '+esc(ta('flat'))+'</label>'
-  +'<div class="kc-h" style="margin-top:14px">'+ta('cards')+'</div><div class="kc-chips">'+chips+'</div><div class="kc-note">'+esc(ta('fixed'))+'</div></div>'
+  +'<div class="kc-h" style="margin-top:14px">'+ta('cards')+'</div><div class="kc-chips">'+chips+'</div><div class="kc-note">'+esc(ta('fixed'))+'</div><div class="kc-note">All Auto Demo entries use the shared Risk Engine: stop-loss, target, risk %, fees and slippage are included. Unprotected plans and entries above the 25% paper exposure cap are blocked.</div></div>'
   +'<div class="kc-k"><div class="kc-h">'+ta('pos')+'</div><div id="au-pos"></div></div>'
   +'<div class="kc-k"><div class="kc-h">'+ta('dec')+'</div><div id="au-det"></div><div class="kc-h" style="margin-top:12px">'+ta('evs')+'</div><div id="au-ev"></div></div>'
   +'<div class="kc-k"><div class="kc-h">'+ta('log')+'</div><div id="au-log"></div><div class="kc-h" style="margin-top:12px">'+ta('his')+'</div><div id="au-his"></div></div>'
@@ -1764,7 +1772,7 @@ function vJr(){
   return '<div class="kc-k"><div class="kc-h">'+t('j_sum')+'</div><div class="kc-st"><div><small>'+t('j_n')+'</small><b>'+a.length+'</b></div><div><small>'+t('j_win')+'</small><b>'+(a.length?Math.round(w/a.length*100)+'%':'-')+'</b></div><div><small>'+t('j_net')+'</small><b class="'+sgn(net)+'">'+money(net)+'</b></div><div><small>'+t('j_avg')+'</small><b class="'+sgn(avg)+'">'+(avg>=0?'+':'')+avg.toFixed(2)+'%</b></div></div></div>'
   +(a.length>=2?'<div class="kc-k kc-chart"><div class="kc-h">'+t('j_curve')+'</div>'+curveSVG(a)+'</div><div class="kc-k"><div class="kc-h">'+t('j_bycoin')+'</div>'+coinBars(a)+'</div>':'')
   +'<div class="kc-k"><div class="kc-h">'+t('j_add')+'</div><label for="kj-s">'+t('p_coin')+'</label><select id="kj-s">'+opts(curSym())+'</select><label for="kj-d">'+t('j_side')+'</label><select id="kj-d"><option value="1">BUY</option><option value="-1">SELL</option></select><label for="kj-e">'+t('j_entry')+'</label><input id="kj-e" type="number" inputmode="decimal" step="any"><label for="kj-x">'+t('j_exit')+'</label><input id="kj-x" type="number" inputmode="decimal" step="any"><label for="kj-a">'+t('j_amt')+'</label><input id="kj-a" type="number" inputmode="decimal" step="any"><label for="kj-n">'+t('j_note')+'</label><textarea id="kj-n" maxlength="200" placeholder="'+esc(t('j_ph'))+'"></textarea><div class="kc-msg" id="kj-m"></div><button class="kc-b kc-w" data-k="jadd">'+t('j_btn')+'</button></div>'
-  +'<div class="kc-k"><div class="kc-h">'+t('j_list')+'</div>'+(a.length?'<div class="kc-two" style="margin:0 0 6px"><button class="kc-b kc-o kc-sm" data-k="csv">'+t('j_csv')+'</button><button class="kc-b kc-o kc-sm" data-k="pdf">'+t('j_pdf')+'</button></div><div class="kc-exp" id="kj-exp"></div>':'')+(a.length?a.slice(0,100).map(e=>{const p=pct(e),u=usd(e);return '<div class="kc-row"><div><b>'+esc(e.s)+'</b> '+(e.dir>0?'BUY':'SELL')+(e.src==='practice'?'<span class="kc-tag">'+t('j_prac')+'</span>':'')+autoTag(e.bot)+(e.why?'<span class="kc-tag">'+esc(WHY(e.why))+'</span>':'')+'<div class="kc-m">$'+fp(e.entry)+' \u2192 $'+fp(e.exit)+' \u00b7 '+dstr(e.t)+'</div>'+(e.note?'<div class="kc-m">'+esc(e.note)+'</div>':'')+'<div class="kc-m '+sgn(p)+'"><b>'+(p>=0?'+':'')+p.toFixed(2)+'%'+(u!=null?' \u00b7 '+money(u):'')+'</b></div></div><button class="kc-b kc-o kc-sm" data-k="jdel" data-id="'+e.id+'" aria-label="Delete">\u2715</button></div>'}).join(''):'<div class="kc-note">'+t('j_empty')+'</div>')+'</div>'
+  +'<div class="kc-k"><div class="kc-h">'+t('j_list')+'</div>'+(a.length?'<div class="kc-two" style="margin:0 0 6px"><button class="kc-b kc-o kc-sm" data-k="csv">'+t('j_csv')+'</button><button class="kc-b kc-o kc-sm" data-k="pdf">'+t('j_pdf')+'</button></div><div class="kc-exp" id="kj-exp"></div>':'')+(a.length?a.slice(0,100).map(e=>{const p=pct(e),u=usd(e);return '<div class="kc-row"><div><b>'+esc(e.s)+'</b> '+(e.dir>0?'BUY':'SELL')+(e.src==='practice'?'<span class="kc-tag">'+t('j_prac')+'</span>':'')+autoTag(e.bot)+(e.why?'<span class="kc-tag">'+esc(WHY(e.why))+'</span>':'')+'<div class="kc-m">$'+fp(e.entry)+' \u2192 $'+fp(e.exit)+' \u00b7 '+dstr(e.t)+'</div>'+(e.note?'<div class="kc-m">'+esc(e.note)+'</div>':'')+(e.riskPlan?'<div class="kc-m">Stop risk '+money(e.riskPlan.estimatedRiskAmount)+' · Net R:R '+(Number.isFinite(e.riskPlan.netRewardRiskRatio)?e.riskPlan.netRewardRiskRatio.toFixed(2):'—')+'</div>':'')+'<div class="kc-m '+sgn(p)+'"><b>'+(p>=0?'+':'')+p.toFixed(2)+'%'+(u!=null?' \u00b7 '+money(u):'')+'</b></div></div><button class="kc-b kc-o kc-sm" data-k="jdel" data-id="'+e.id+'" aria-label="Delete">\u2715</button></div>'}).join(''):'<div class="kc-note">'+t('j_empty')+'</div>')+'</div>'
   +'<div class="kc-note">'+(me()?t('j_saved'):t('j_savedg'))+'</div>';
 }
 function jadd(){
@@ -1905,9 +1913,50 @@ async function plan(s){
   score=Math.max(0,Math.min(95,Math.round(score)));
   return{s,tf:T[0],dir,p,tfs,score,ok:score>=minS&&lv.rr>=1.2,why,warn,sl:lv.sl,t1:lv.t1,t2:lv.t2,rr:lv.rr,live:isLive()};
 }
+function planPracticeRisk(pl,riskPct,p,maxNotional){
+  const engine=window.KPrimeRisk;
+  const balance=Math.max(0,Number(p&&p.bal)||0);
+  const equity=equityOf(p);
+  const requested=Number(maxNotional);
+  const ceiling=Number.isFinite(requested)?Math.min(balance,Math.max(0,requested)):balance;
+  if(!engine||typeof engine.calculatePosition!=='function'){
+    return{ready:false,status:'BLOCKED',errors:['Shared Risk Engine is unavailable.'],warnings:[],quantity:0,notional:0};
+  }
+  if(!(equity>0)||!(ceiling>0)){
+    return{ready:false,status:'BLOCKED',errors:['Available practice balance or equity is too low.'],warnings:[],quantity:0,notional:0};
+  }
+  const currentPositions=(Array.isArray(p.pos)?p.pos:[]).map(position=>{
+    const entry=Number(position.entry),amount=Number(position.amt);
+    const quantity=Number(position.quantity)>0?Number(position.quantity):(entry>0&&amount>0?amount/entry:0);
+    const current=price(position.s);
+    return{symbol:position.s,direction:position.dir,quantity,entry,currentPrice:current>0?current:entry,stopLoss:position.sl};
+  });
+  const portfolio=engine.evaluatePortfolio({
+    equity,positions:currentPositions,maxPortfolioRiskPct:3,
+    maxTotalExposurePct:200,maxSingleAssetExposurePct:50,
+    feeBpsPerSide:10,slippageBpsPerSide:5
+  });
+  if(!portfolio.ready||portfolio.blocked){
+    return{ready:false,status:'BLOCKED',errors:portfolio.errors||['Portfolio risk limits blocked this entry.'],warnings:portfolio.warnings||[],quantity:0,notional:0,portfolio};
+  }
+  const plan=engine.calculatePosition({
+    direction:Number(pl&&pl.direction)>0?'BUY':'SELL',
+    entry:pl&&pl.entry,stopLoss:pl&&pl.stopLoss,target1:pl&&pl.target1,equity,
+    riskPct:riskPct==null?1:riskPct,leverage:1,maxLeverage:1,
+    maxExposurePct:Math.min(100,ceiling/equity*100),
+    feeBpsPerSide:10,slippageBpsPerSide:5
+  });
+  plan.portfolio=portfolio;
+  if(portfolio.warnings&&portfolio.warnings.length)plan.warnings=(plan.warnings||[]).concat(portfolio.warnings);
+  return plan;
+}
 function sizeFor(pl,riskPct,p){
-  const eq=equityOf(p),frac=Math.abs(pl.p-pl.sl)/pl.p;if(!(frac>0))return 0;
-  let amt=Math.min(eq*riskPct/100/frac,p.bal*0.25);amt=Math.floor(amt*100)/100;return amt>=10?amt:0}
+  const riskPlan=planPracticeRisk(
+    {direction:pl&&pl.dir,entry:pl&&pl.p,stopLoss:pl&&pl.sl,target1:pl&&pl.t1},
+    riskPct,p,Math.min(Math.max(0,p.bal)*0.25,equityOf(p)*0.25)
+  );
+  return riskPlan.ready&&riskPlan.notional>=10?riskPlan.notional:0;
+}
 function logSignal(pl){
   const a=sigs(),now=Date.now();
   if(a.some(g=>g.s===pl.s&&g.dir===pl.dir&&g.tf===pl.tf&&g.status==='open'&&now-g.t<30*60000))return;
@@ -1938,7 +1987,16 @@ function stat(mode){
   return{tot:a.length,w:w.length,l:l.length,o:o.length,n,wr:n?w.length/n*100:null,ex:n?R/n:null};
 }
 function accSummary(){const f=m=>{const s=stat(m);return{signals:s.tot,wins:s.w,losses:s.l,open:s.o,winRatePct:s.wr==null?null:+s.wr.toFixed(1),avgR:s.ex==null?null:+s.ex.toFixed(2)}};return{live:f('live'),demo:f('demo')}}
-function openPos(s,dir,amt,e,sl,tp,bot){const p=prac();if(!(amt>0)||amt>p.bal+1e-9)return false;if(dir>0?!(sl<e&&tp>e):!(sl>e&&tp<e))return false;p.bal-=amt;p.pos.push({id:Date.now()+Math.random(),s,dir,amt,entry:e,sl,tp,t:Date.now(),bot});savePrac(p);return true}
+function openPos(s,dir,amt,e,sl,tp,bot,riskPct){
+  const p=prac();
+  if(!(amt>0)||amt>p.bal+1e-9)return false;
+  if(dir>0?!(sl<e&&tp>e):!(sl>e&&tp<e))return false;
+  const riskPlan=planPracticeRisk({direction:dir,entry:e,stopLoss:sl,target1:tp},riskPct,p,Math.min(amt,p.bal));
+  if(!riskPlan.ready||riskPlan.notional<10||riskPlan.notional>p.bal+1e-9)return false;
+  const amount=riskPlan.notional;p.bal-=amount;
+  p.pos.push({id:Date.now()+Math.random(),s,dir,amt:amount,quantity:riskPlan.quantity,riskPlan,riskStatus:'RISK_MANAGED',entry:e,sl,tp,t:Date.now(),bot});
+  savePrac(p);return true;
+}
 
 /* auto */
 async function aiTick(){
@@ -1954,9 +2012,16 @@ async function aiTick(){
       if(!pl.ok||(b.done[s]&&b.done[s]!==pl.dir))delete b.done[s];
       const has=q.pos.some(x=>x.bot===2&&x.s===s),cnt=q.pos.filter(x=>x.bot===2).length;
       if(pl.ok&&!has&&cnt<3&&b.done[s]!==pl.dir){
-        const amt=sizeFor(pl,b.risk,q);
-        if(amt>0&&amt<=q.bal){q.bal-=amt;q.pos.push({id:Date.now()+Math.random(),s,dir:pl.dir,amt,entry:pl.p,sl:pl.sl,tp:pl.t1,t:Date.now(),bot:2});
-          b.done[s]=pl.dir;b.log.unshift({t:Date.now(),txt:s+' '+(pl.dir>0?'BUY':'SELL')+' '+money(amt)+' \u00b7 '+pl.score+(pl.live?' \u00b7 LIVE':' \u00b7 DEMO')});b.log=b.log.slice(0,10)}
+        const riskPlan=planPracticeRisk({direction:pl.dir,entry:pl.p,stopLoss:pl.sl,target1:pl.t1},b.risk,q,Math.min(q.bal*0.25,equityOf(q)*0.25));
+        if(riskPlan.ready&&riskPlan.notional>=10&&riskPlan.notional<=q.bal+1e-9){
+          const amt=riskPlan.notional;q.bal-=amt;
+          q.pos.push({id:Date.now()+Math.random(),s,dir:pl.dir,amt,quantity:riskPlan.quantity,riskPlan,riskStatus:'RISK_MANAGED',entry:pl.p,sl:pl.sl,tp:pl.t1,t:Date.now(),bot:2});
+          b.done[s]=pl.dir;b.riskNote='';b.log.unshift({t:Date.now(),txt:s+' '+(pl.dir>0?'BUY':'SELL')+' '+money(amt)+' · stop risk '+money(riskPlan.estimatedRiskAmount)+' · '+pl.score+(pl.live?' · LIVE':' · DEMO')});b.log=b.log.slice(0,10);
+        }else{
+          const reason=(riskPlan.errors||['Calculated position is below the $10 minimum or 25% paper-balance cap.']).join(' ');
+          if(b.riskNote!==reason){b.log.unshift({t:Date.now(),txt:'Risk blocked '+s+': '+reason});b.log=b.log.slice(0,10)}
+          b.riskNote=reason;
+        }
       }
       savePrac(q);
     }
@@ -2042,7 +2107,7 @@ async function aiClick(k,x){
   }
   else if(k==='ai-take'){
     const pl=lastPl;if(!pl||!pl.dir)return;const p=prac(),amt=sizeFor(pl,(p.ai&&p.ai.risk)||1,p),m=$('ca-tm');
-    if(amt>0&&openPos(pl.s,pl.dir,amt,pl.p,pl.sl,pl.t1,3)){m.textContent=t('ai_taken');m.className='kc-m kc-up'}
+    if(amt>0&&openPos(pl.s,pl.dir,amt,pl.p,pl.sl,pl.t1,3,(p.ai&&p.ai.risk)||1)){m.textContent=t('ai_taken');m.className='kc-m kc-up'}
     else{m.textContent=t('ai_nobal');m.className='kc-m kc-dn'}
   }
   else if(k==='ai-auto'){
