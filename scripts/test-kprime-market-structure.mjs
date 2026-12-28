@@ -21,6 +21,11 @@ assert.ok(result.pivots.lows.length>0);
 assert.ok(result.breaks.some(event=>event.direction==='BULLISH'));
 assert.ok(result.fibonacci && result.fibonacci.levels['0.5']>0);
 assert.ok(result.supportResistance.length>0);
+assert.ok(result.priceAction && Number.isFinite(result.priceAction.rangeHigh));
+assert.ok(Number.isFinite(result.priceAction.rangeLow));
+assert.ok(Number.isFinite(result.priceAction.directionalEfficiency));
+assert.ok(result.trendlines && Object.prototype.hasOwnProperty.call(result.trendlines,'resistance'));
+assert.ok(result.priceAction.rangeHigh>=result.priceAction.rangeLow);
 for (const pivot of [...result.pivots.highs,...result.pivots.lows]) {
   assert.equal(pivot.confirmIndex,pivot.index+2);
   assert.ok(pivot.confirmIndex<candles.length);
