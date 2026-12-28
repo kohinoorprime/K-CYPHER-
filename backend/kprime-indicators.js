@@ -323,7 +323,7 @@
   function ichimoku(candles) {
     const length = candles.length;
     const tenkan = blank(length), kijun = blank(length);
-    const spanA = blank(length), spanB = blank(length), chikou = blank(length);
+    const spanA = blank(length), spanB = blank(length), chikou = candles.map(c => c.close);
     for (let i = 0; i < length; i += 1) {
       if (i >= 8) {
         const range = highestLowest(candles, 9, i);
@@ -338,10 +338,9 @@
         const range = highestLowest(candles, 52, i);
         spanB[i] = (range.high + range.low) / 2;
       }
-      if (i + 26 < length) chikou[i + 26] = candles[i].close;
     }
     return { tenkan, kijun, spanA, spanB, chikou,
-      note: "Leading spans are indexed at calculation candle; chart renderers may visually offset them forward 26 bars." };
+      note: "Leading spans are indexed at calculation candle; chart renderers may offset them forward 26 bars and plot Chikou backward 26 bars." };
   }
 
   function keltner(candles, period, multiplier) {
