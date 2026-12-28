@@ -51,7 +51,12 @@ const inverseCandles = [
   candle(1,100.5,103,100.3,102.5),
   candle(2,103.5,105,103,104),
   candle(3,104,104.5,100,100.5),
-  candle(4,100.5,101,99,100)
+  candle(4,100.5,101,99,100),
+  candle(5,100,100.8,99.5,100.2),
+  candle(6,100.2,100.9,99.7,100.1),
+  candle(7,100.1,100.7,99.6,100),
+  candle(8,100,100.6,99.4,99.9),
+  candle(9,99.9,100.5,99.3,100)
 ];
 const inverse = analyze({candles:inverseCandles,structure:{pivots:{highs:[],lows:[]},breaks:[],sweeps:[]},atr:0.1});
 assert.ok(inverse.inverseFvg.some(zone=>zone.type==='INVERSE_FVG'),
