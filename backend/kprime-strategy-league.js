@@ -76,6 +76,8 @@
       for (const candidate of candidates) {
         const match = String(candidate.status || "").match(/^WATCH\s+(LONG|SHORT)$/);
         if (!match) continue;
+        const record = getRecord(candidate);
+        if (index < (record.nextAllowedIndex || start)) continue;
         const direction = match[1] === "LONG" ? 1 : -1;
         const entryIndex = index + 1;
         const entryPrice = candles[entryIndex] && candles[entryIndex].open;
@@ -96,8 +98,6 @@
           rejectedSignals += 1;
           continue;
         }
-        const record = getRecord(candidate);
-        if (index < (record.nextAllowedIndex || start)) continue;
         const enriched = Object.assign({}, trade, {
           strategyId: record.id,
           strategyName: record.name,
