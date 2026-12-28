@@ -45,6 +45,11 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 <div class="metric"><small>Current Signal Engine</small><strong id="signal">—</strong><small id="signal-detail">Heuristic signal only</small></div>
 <div class="metric"><small>Best Strategy Watch</small><strong id="best">—</strong><small id="best-detail">Rule alignment only</small></div>
 </section>
+<section class="panel" style="margin-bottom:12px">
+<h2>Unified Indicator Matrix</h2>
+<p class="muted">Shared, deterministic calculations from the same closed-candle window. Values are descriptive, not independent trade signals.</p>
+<div id="indicator-matrix" class="grid"><div class="metric"><small>Status</small><strong>Waiting</strong></div></div>
+</section>
 <div class="columns">
 <section class="panel"><h2>Five Strategy Checks</h2><div id="strategies" class="list"><p class="muted">Run research to evaluate strategies.</p></div></section>
 <section class="panel"><h2>Historical Backtest</h2><div class="grid">
@@ -65,6 +70,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 <script defer src="./backend/kprime-benchmark.js"></script>
 <script defer src="./backend/kprime-regime.js"></script>
 <script defer src="./backend/kprime-strategies.js"></script>
+<script defer src="./backend/kprime-indicators.js"></script>
 <script defer src="./backend/k-prime-research.js"></script>
 </body>
 </html>
