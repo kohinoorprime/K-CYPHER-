@@ -80,6 +80,23 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 <div id="smc-analysis"><p class="muted">Waiting for SMC analysis.</p></div>
 </section>
 <div class="columns">
+<section class="panel">
+<h2>Volume Profile · POC / Value Area</h2>
+<p class="muted">Estimated from closed OHLCV candles using typical price. This is not exchange tick-level volume-at-price.</p>
+<div id="volume-profile"><p class="muted">Waiting for volume profile.</p></div>
+</section>
+<section class="panel">
+<h2>Order Flow · CVD / Footprint / Depth</h2>
+<p class="muted">CVD uses exchange taker-buy volume; Footprint uses a recent aggregate-trade sample; depth is a live spot order-book snapshot.</p>
+<div id="order-flow"><p class="muted">Waiting for order-flow data.</p></div>
+</section>
+</div>
+<section class="panel" style="margin-bottom:12px">
+<h2>Open Interest & Funding Intelligence</h2>
+<p class="muted">Binance USD-M perpetual context: current open interest, historical OI change, funding rate and mark/index basis. Spot and futures feeds are labelled separately.</p>
+<div id="derivatives"><p class="muted">Waiting for derivatives context.</p></div>
+</section>
+<div class="columns">
 <section class="panel"><h2>Five Strategy Checks</h2><div id="strategies" class="list"><p class="muted">Run research to evaluate strategies.</p></div></section>
 <section class="panel"><h2>Historical Backtest</h2><div class="grid">
 <div class="metric"><small>Closed trades</small><strong id="trades">—</strong></div>
@@ -119,6 +136,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 <script defer src="./backend/kprime-patterns.js"></script>
 <script defer src="./backend/kprime-market-structure.js"></script>
 <script defer src="./backend/kprime-smc.js"></script>
+<script defer src="./backend/kprime-volume-orderflow.js"></script>
 <script defer src="./backend/k-prime-research.js"></script>
 </body>
 </html>

@@ -32,7 +32,19 @@
           !positive(low) || !positive(close) || !Number.isFinite(volume) ||
           volume < 0 || high < low || high < open || high < close ||
           low > open || low > close) return null;
-      return { time, open, high, low, close, volume };
+      const tradeCount = row.length > 8 ? Number(row[8]) : null;
+      const takerBuyBaseRaw = row.length > 9 ? Number(row[9]) : null;
+      const takerBuyQuoteRaw = row.length > 10 ? Number(row[10]) : null;
+      const takerBuyBaseVolume = Number.isFinite(takerBuyBaseRaw) && takerBuyBaseRaw >= 0 &&
+        takerBuyBaseRaw <= volume + Math.max(1e-12, volume * 1e-9)
+        ? Math.min(volume, takerBuyBaseRaw) : null;
+      const takerBuyQuoteVolume = Number.isFinite(takerBuyQuoteRaw) && takerBuyQuoteRaw >= 0
+        ? takerBuyQuoteRaw : null;
+      return {
+        time, open, high, low, close, volume,
+        tradeCount: Number.isInteger(tradeCount) && tradeCount >= 0 ? tradeCount : null,
+        takerBuyBaseVolume, takerBuyQuoteVolume
+      };
     }).filter(Boolean);
   }
 

@@ -20,6 +20,7 @@ const allowed = new Set([
   "backend/kprime-patterns.js",
   "backend/kprime-market-structure.js",
   "backend/kprime-smc.js",
+  "backend/kprime-volume-orderflow.js",
   "backend/k-prime-research.js"
 ]);
 const server = createServer(async (req, res) => {
@@ -50,7 +51,8 @@ const klines = Array.from({ length: 120 }, (_, index) => {
   const low = Math.min(open, close) - 0.12;
   const volume = 1200 + (index % 15) * 20;
   return [openTime, String(open), String(high), String(low), String(close),
-    String(volume), openTime + step - 1, String(volume * close), 10, "0", "0", "0"];
+    String(volume), openTime + step - 1, String(volume * close), 10,
+    String(volume * 0.55), String(volume * close * 0.55), "0"];
 });
 const info = {
   symbols: [{ symbol: "BTCUSDT", baseAsset: "BTC", quoteAsset: "USDT", status: "TRADING" }]
@@ -66,12 +68,33 @@ const browser = await chromium.launch({ headless: true });
 try {
   const page = await browser.newPage({ viewport: { width: 1365, height: 900 } });
   page.on("pageerror", error => errors.push(error.message));
+  const trades = [
+    { a:1,p:"121.5",q:"2",T:now-3000,m:false },
+    { a:2,p:"121.5",q:"1",T:now-2000,m:true },
+    { a:3,p:"121.6",q:"3",T:now-1000,m:false }
+  ];
+  const depth = { bids:[["121.4","5"],["121.3","4"]], asks:[["121.6","3"],["121.7","2"]] };
+  const premiumIndex = {
+    symbol:"BTCUSDT",markPrice:"121.5",indexPrice:"121.4",
+    lastFundingRate:"0.0001",nextFundingTime:now+3600000
+  };
+  const openInterest = { symbol:"BTCUSDT",openInterest:"1000",time:now };
+  const openInterestHistory = [
+    { sumOpenInterest:"990",sumOpenInterestValue:"120000",timestamp:now-900000 },
+    { sumOpenInterest:"1000",sumOpenInterestValue:"121000",timestamp:now }
+  ];
+
   await page.route("https://**/*", async route => {
     const url = route.request().url();
     let body = null;
     if (url.includes("/api/v3/klines")) body = klines;
     else if (url.includes("/api/v3/exchangeInfo")) body = info;
     else if (url.includes("/api/v3/ticker/24hr")) body = tickers;
+    else if (url.includes("/api/v3/aggTrades")) body = trades;
+    else if (url.includes("/api/v3/depth")) body = depth;
+    else if (url.includes("/fapi/v1/premiumIndex")) body = premiumIndex;
+    else if (url.includes("/fapi/v1/openInterest")) body = openInterest;
+    else if (url.includes("/futures/data/openInterestHist")) body = openInterestHistory;
     else { await route.continue(); return; }
     await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
   });
@@ -98,6 +121,12 @@ try {
   if (structureText.includes("Waiting for structure analysis.")) throw new Error("Market structure panel did not initialize.");
   const smcText = await page.locator("#smc-analysis").innerText();
   if (smcText.includes("Waiting for SMC analysis.")) throw new Error("SMC panel did not initialize.");
+  const profileText = await page.locator("#volume-profile").innerText();
+  if (!profileText.includes("POC") && !profileText.includes("Point of Control")) throw new Error("Estimated Volume Profile did not render.");
+  const flowText = await page.locator("#order-flow").innerText();
+  if (!flowText.includes("CVD") || !flowText.includes("Footprint")) throw new Error("CVD / Footprint panel did not render.");
+  const derivativesText = await page.locator("#derivatives").innerText();
+  if (!derivativesText.includes("Funding rate") || !derivativesText.includes("Open interest")) throw new Error("Derivatives context did not render.");
   const leagueText = await page.locator("#strategy-league").innerText();
   if (leagueText.includes("Waiting for research.")) throw new Error("Strategy League panel did not leave its initial state.");
   const shadowText = await page.locator("#shadow-mode").innerText();
@@ -119,6 +148,7 @@ try {
   console.log("PASS unified indicator matrix renders");
   console.log("PASS Signal Evidence Card renders current engine evidence");
   console.log("PASS candlestick pattern, confirmed market structure and SMC panels initialize");
+  console.log("PASS estimated volume profile, exchange-volume CVD, recent footprint and derivatives context render");
   console.log("PASS Strategy League and Shadow Mode panels initialize");
   console.log("PASS 390px mobile research workspace has no page-level horizontal overflow");
   console.log("PASS no uncaught K-PRIME research browser errors");

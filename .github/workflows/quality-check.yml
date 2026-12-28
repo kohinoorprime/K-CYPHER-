@@ -57,6 +57,7 @@ jobs:
           node scripts/test-kprime-patterns.mjs
           node scripts/test-kprime-market-structure.mjs
           node scripts/test-kprime-smc.mjs
+          node scripts/test-kprime-volume-orderflow.mjs
       - name: Check K-PRIME research workspace syntax
         run: node --check backend/k-prime-research.js
       - name: Run K-MIND bilingual retrieval tests

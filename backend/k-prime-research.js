@@ -497,6 +497,175 @@
     }
   }
 
+
+  function appendMetric(host, labelText, valueText, detailText) {
+    const card = document.createElement('div');
+    card.className = 'metric';
+    const label = document.createElement('small');
+    label.textContent = labelText;
+    const value = document.createElement('strong');
+    value.textContent = valueText;
+    card.append(label,value);
+    if (detailText) {
+      const detail = document.createElement('small');
+      detail.textContent = detailText;
+      card.append(detail);
+    }
+    host.append(card);
+  }
+
+  function renderVolumeProfile(result) {
+    const host = $('volume-profile');
+    host.replaceChildren();
+    if (!result || !result.ready) {
+      host.textContent = result && result.reason ? result.reason : 'Estimated profile is unavailable.';
+      return;
+    }
+    const summary = document.createElement('div');
+    summary.className = 'grid';
+    appendMetric(summary,'Point of Control (POC)',fmt(result.poc.price,4),fmt(result.poc.volume,2)+' base-volume units');
+    appendMetric(summary,'Value Area High',fmt(result.valueArea.high,4),fmt(result.valueArea.coveredPercent,1)+'% volume covered');
+    appendMetric(summary,'Value Area Low',fmt(result.valueArea.low,4),result.candleCount+' closed candles');
+    host.append(summary);
+    const note = document.createElement('p');
+    note.className = 'muted';
+    note.textContent = result.methodLabel+' · '+result.binCount+' bins · '+fmt(result.totalVolume,2)+' total volume.';
+    host.append(note);
+    const list = document.createElement('div');
+    list.className = 'list';
+    result.highVolumeNodes.forEach((node,index)=>{
+      const item=document.createElement('article');
+      item.className='item';
+      const heading=document.createElement('strong');
+      heading.textContent='High-volume area '+(index+1)+' · '+fmt(node.low,4)+' – '+fmt(node.high,4);
+      const detail=document.createElement('p');
+      detail.textContent=fmt(node.volume,2)+' volume · '+fmt(node.percent,1)+'% of window';
+      item.append(heading,detail);
+      list.append(item);
+    });
+    host.append(list);
+  }
+
+  function renderOrderFlow(result) {
+    const host=$('order-flow');
+    host.replaceChildren();
+    if(!result){
+      host.textContent='Order-flow data unavailable.';
+      return;
+    }
+    const grid=document.createElement('div');
+    grid.className='grid';
+    const cvd=result.cvd||{};
+    appendMetric(grid,'CVD · loaded window',cvd.ready?fmt(cvd.cumulativeDelta,4)+' base':'Unavailable',
+      cvd.ready?'Recent 6-bar delta '+fmt(cvd.windowDelta,4)+' ('+fmt(cvd.windowDeltaPct,2)+'%)':(cvd.reason||'Taker-buy volume is unavailable.'));
+    const book=result.orderBook||{};
+    appendMetric(grid,'Spot depth imbalance',book.ready?fmt(book.imbalancePct,1)+'% bids':'Unavailable',
+      book.ready?'Spread '+fmt(book.spreadBps,2)+' bps · '+book.depthLevels+' levels':(book.reason||'No depth snapshot.'));
+    const footprint=result.footprint||{};
+    appendMetric(grid,'Recent aggregate trades',footprint.ready?String(footprint.tradeCount):'Unavailable',
+      footprint.ready?'Buy delta '+fmt(footprint.delta,4)+' base':(footprint.reason||'No trade sample.'));
+    host.append(grid);
+    if(cvd.ready){
+      const note=document.createElement('p');
+      note.className='muted';
+      note.textContent='CVD is exchange-provided taker-buy minus taker-sell base volume. '+cvd.disclaimer;
+      host.append(note);
+    }
+    const title=document.createElement('strong');
+    title.textContent='Recent spot Footprint · price-level aggressor volume';
+    host.append(title);
+    if(!footprint.ready || !footprint.levels.length){
+      const empty=document.createElement('p');
+      empty.className='muted';
+      empty.textContent=footprint.reason||'No footprint levels returned.';
+      host.append(empty);
+      return;
+    }
+    const list=document.createElement('div');
+    list.className='list';
+    footprint.levels.slice(0,12).forEach(level=>{
+      const item=document.createElement('article');
+      item.className='item';
+      const heading=document.createElement('strong');
+      heading.textContent=fmt(level.price,6)+' · delta '+fmt(level.delta,4);
+      const detail=document.createElement('p');
+      detail.textContent='Aggressive buys '+fmt(level.buyVolume,4)+' · aggressive sells '+fmt(level.sellVolume,4)+' · '+level.tradeCount+' aggregate prints';
+      item.append(heading,detail);
+      list.append(item);
+    });
+    host.append(list);
+    const caveat=document.createElement('p');
+    caveat.className='muted';
+    caveat.textContent=footprint.disclaimer+(book.ready?' '+book.disclaimer:'');
+    host.append(caveat);
+  }
+
+  function renderDerivatives(result) {
+    const host=$('derivatives');
+    host.replaceChildren();
+    if(!result || !result.ready){
+      host.textContent=result && result.reason?result.reason:'Perpetual derivatives context unavailable.';
+      return;
+    }
+    const grid=document.createElement('div');
+    grid.className='grid';
+    appendMetric(grid,'Funding rate',result.fundingRatePct==null?'Unavailable':fmt(result.fundingRatePct,4)+'%',
+      result.fundingBias);
+    appendMetric(grid,'Open interest',result.openInterest==null?'Unavailable':fmt(result.openInterest,4)+' base',
+      result.openInterestUsd==null?'USD notional unavailable':'Approx. '+fmt(result.openInterestUsd,2)+' USD');
+    appendMetric(grid,'OI history change',result.oiChangePct==null?'Unavailable':fmt(result.oiChangePct,2)+'%',
+      result.oiHistoryCount+' historical observations');
+    host.append(grid);
+    const basis=document.createElement('p');
+    basis.className='muted';
+    basis.textContent='Mark/index basis: '+(result.basisPct==null?'Unavailable':fmt(result.basisPct,4)+'%')+
+      ' · Price change: '+(result.priceChangePct==null?'Unavailable':fmt(result.priceChangePct,3)+'%')+
+      ' · Context: '+result.positioningContext;
+    host.append(basis);
+    const note=document.createElement('p');
+    note.className='muted';
+    note.textContent=result.disclaimer;
+    host.append(note);
+  }
+
+  async function fetchPublicJson(url, timeoutMs=7000) {
+    const controller=new AbortController();
+    const timer=setTimeout(()=>controller.abort(),timeoutMs);
+    try{
+      const response=await fetch(url,{signal:controller.signal,cache:'no-store'});
+      if(!response.ok) throw new Error('HTTP '+response.status);
+      return await response.json();
+    }finally{
+      clearTimeout(timer);
+    }
+  }
+
+  async function loadAdvancedMarketData(symbol, interval) {
+    const pair=encodeURIComponent(symbol+'USDT');
+    const period=({ '15m':'15m','1h':'1h','4h':'4h','1d':'1d' })[interval]||'15m';
+    const spot='https://data-api.binance.vision/api/v3/';
+    const futures='https://fapi.binance.com/';
+    const requests={
+      trades:spot+'aggTrades?symbol='+pair+'&limit=1000',
+      orderBook:spot+'depth?symbol='+pair+'&limit=100',
+      premiumIndex:futures+'fapi/v1/premiumIndex?symbol='+pair,
+      openInterest:futures+'fapi/v1/openInterest?symbol='+pair,
+      openInterestHistory:futures+'futures/data/openInterestHist?symbol='+pair+'&period='+period+'&limit=24'
+    };
+    const entries=await Promise.all(Object.entries(requests).map(async([key,url])=>{
+      try{return [key,{ok:true,data:await fetchPublicJson(url)}];}
+      catch(error){return [key,{ok:false,error:String(error&&error.message||error)}];}
+    }));
+    const output={};
+    entries.forEach(([key,value])=>{output[key]=value.ok?value.data:null;});
+    return {
+      trades:output.trades,orderBook:output.orderBook,
+      premiumIndex:output.premiumIndex,openInterest:output.openInterest,
+      openInterestHistory:output.openInterestHistory,
+      errors:Object.fromEntries(entries.filter(([,value])=>!value.ok).map(([key,value])=>[key,value.error]))
+    };
+  }
+
   async function runResearch() {
     const symbol = $('symbol').value;
     const interval = $('interval').value;
@@ -537,6 +706,24 @@
       renderPatterns(patternResults);
       renderMarketStructure(structureResults);
       renderSmc(smcResults);
+      if (trust.ready) {
+        const advanced = await loadAdvancedMarketData(symbol, interval);
+        const orderFlow = KPrimeVolumeOrderflow.analyze({
+          candles: result.candles,
+          trades: advanced.trades,
+          orderBook: advanced.orderBook,
+          premiumIndex: advanced.premiumIndex,
+          openInterest: advanced.openInterest,
+          openInterestHistory: advanced.openInterestHistory
+        });
+        renderVolumeProfile(orderFlow.volumeProfile);
+        renderOrderFlow(orderFlow);
+        renderDerivatives(orderFlow.derivatives);
+      } else {
+        renderVolumeProfile({ready:false,reason:'Volume profile withheld because Data Trust is BLOCKED.'});
+        renderOrderFlow(null);
+        renderDerivatives({ready:false,reason:'Derivatives context is withheld while market-data trust is BLOCKED.'});
+      }
       const evidence = KPrimeSignalEvidence.build({
         signal, indicators: indicators.latest, price: result.candles[result.candles.length - 1].close,
         regime, strategy: strategies.bestSetup, trust, timeframe: interval,
