@@ -45,7 +45,10 @@ const extended = candles.slice();
 extended.push(candle(80, 100.8, 101.0, 101.2, 100.6));
 extended.push(candle(81, 101.0, 101.2, 101.4, 100.9));
 extended.push(candle(82, 101.2, 101.4, 101.6, 101.0));
-const settled = shadow.process({ ...input, candles: extended });
+const settled = shadow.process({
+  ...input, candles: extended,
+  trust: { ready: false, status: 'BLOCKED', score: 20 }
+});
 assert.equal(settled.pendingCount, 0);
 assert.equal(settled.closedCount, 2);
 assert.ok(settled.observations.every(item => item.status === 'CLOSED'));
