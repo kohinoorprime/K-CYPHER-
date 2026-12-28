@@ -85,7 +85,7 @@
       Math.max(inner.open,inner.close) <= Math.max(outer.open,outer.close);
 
     // Single-candle indecision and wick formations.
-    if (m.bodyPct <= 0.1) {
+    if (m.range > 0 && m.bodyPct <= 0.1) {
       if (m.lower >= m.range * 0.6 && m.upper <= m.range * 0.12) {
         add("dragonfly-doji","Dragonfly Doji","BULLISH_INDECISION",index,
           "Open and close are near the high with a long lower shadow.", "NONE", true,
@@ -204,10 +204,6 @@
         "Large bullish candle, small indecision candle, then bearish close below the first body's midpoint.",
         "UP", context === "UP","Pattern formed; subsequent follow-through is not assumed.");
     }
-    if (pm.bearish && m.bullish && inBody(p,p2) === false && c.close > p.high && c.open > p.open) {
-      // Not a formal pattern on its own; three-inside/outside are checked below.
-    }
-
     if (n >= 3) {
       const first = metrics(p2), middle = pm, last = m;
       const bullishInside = p2m.bearish && inBody(p,p2) && m.bullish && c.close > p2.open;
@@ -219,9 +215,9 @@
         "Harami-like second candle followed by a bearish confirmation close.", "UP", context === "UP",
         "Third candle confirms the three-candle formation.");
       const bullishOutside = p2m.bearish && pm.bullish &&
-        p.high >= p2.high && p.low <= p2.low && c.bullish && c.close > p.high;
+        p.high >= p2.high && p.low <= p2.low && m.bullish && c.close > p.high;
       const bearishOutside = p2m.bullish && pm.bearish &&
-        p.high >= p2.high && p.low <= p2.low && c.bearish && c.close < p.low;
+        p.high >= p2.high && p.low <= p2.low && m.bearish && c.close < p.low;
       if (bullishOutside) add("three-outside-up","Three Outside Up","BULLISH_REVERSAL",index-2,
         "Bullish engulfing candle followed by a higher confirmation close.", "DOWN", context === "DOWN",
         "Third candle confirms the three-candle formation.");
