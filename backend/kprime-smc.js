@@ -38,8 +38,9 @@
       inducements:[],dealingRange:null,reason:"At least 10 closed candles are required for SMC context."
     };
     let structure=input.structure||null;
-    if(!structure&&root.KPrimeMarketStructure&&typeof root.KPrimeMarketStructure.analyze==="function"){
-      structure=root.KPrimeMarketStructure.analyze({candles,timeframe:input.timeframe});
+    const marketStructureApi=typeof window!=="undefined"?window.KPrimeMarketStructure:null;
+    if(!structure&&marketStructureApi&&typeof marketStructureApi.analyze==="function"){
+      structure=marketStructureApi.analyze({candles,timeframe:input.timeframe});
     }
     structure=structure||{pivots:{highs:[],lows:[]},breaks:[],sweeps:[],equalHighs:[],equalLows:[],latestSwing:null};
     const atr=finite(input.atr)?input.atr:
