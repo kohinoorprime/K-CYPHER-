@@ -154,7 +154,8 @@
 
     function result() {
       score = Math.max(0, Math.min(100, Math.round(score)));
-      const status = blocked || score < 65 ? "BLOCKED" : score < 85 ? "WARNING" : "TRUSTED";
+      const hasWarning = checks.some(check => check.status === "WARNING");
+      const status = blocked || score < 65 ? "BLOCKED" : hasWarning || score < 85 ? "WARNING" : "TRUSTED";
       return {
         ready: status !== "BLOCKED",
         score,
