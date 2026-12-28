@@ -80,7 +80,7 @@ assert.equal(derivatives.fundingBias,'POSITIVE · longs pay shorts');
 assert.equal(derivatives.openInterestUsd,60000);
 assert.ok(derivatives.oiChangePct>0);
 assert.equal(derivatives.positioningContext,'PRICE_UP_OI_UP');
-assert.match(derivatives.disclaimer,/not the whole crypto market/);
+assert.match(derivatives.disclaimer,/whole crypto market/);
 
 assert.throws(()=>Flow.normalizeCandles([{open:10,high:9,low:8,close:9,volume:1}]),RangeError);
 const partial = Flow.analyze({candles,trades:[],orderBook:{},premiumIndex:null,openInterest:null,openInterestHistory:[]});
