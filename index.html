@@ -2357,7 +2357,61 @@ start().catch(e=>{say("Community setup issue: "+(e.message||"Please try again.")
 
 </script>
 <script id="kc-community-shell-script">
-(()=>{const section=document.getElementById("kc-community-section"),open=document.getElementById("kc-community-open"),dashboard=document.querySelector(".w"),header=dashboard&&dashboard.querySelector("header");if(!section||!open||!dashboard||!header)return;if(section.parentElement!==dashboard)header.insertAdjacentElement("afterend",section);const setView=community=>{for(const child of dashboard.children){if(child===header||child===section||child.id==="mnp")continue;child.hidden=community;}section.hidden=!community;open.setAttribute("aria-expanded",String(community));window.scrollTo({top:0,behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});};open.setAttribute("aria-controls","kc-community-section");open.setAttribute("aria-expanded","false");open.addEventListener("click",()=>setView(true));if(location.hash==="#community")setView(true);window.addEventListener("hashchange",()=>{if(location.hash==="#community")setView(true)});})();
+(()=> {
+  "use strict";
+  const section=document.getElementById("kc-community-section");
+  const open=document.getElementById("kc-community-open");
+  const dashboard=document.querySelector(".w");
+  const header=dashboard&&dashboard.querySelector("header");
+  if(!section||!open||!dashboard||!header)return;
+  if(section.parentElement!==dashboard)header.insertAdjacentElement("afterend",section);
+
+  const actions=section.querySelector(".kc-module-actions");
+  let back=section.querySelector("#kc-community-back");
+  if(actions&&!back){
+    back=document.createElement("button");
+    back.type="button";
+    back.id="kc-community-back";
+    back.className="dm";
+    back.textContent="← Dashboard";
+    actions.prepend(back);
+  }
+
+  let isCommunity=false;
+  let previousHidden=new Map();
+  function setView(community){
+    community=Boolean(community);
+    if(community===isCommunity)return;
+    const siblings=[...dashboard.children].filter(child=>
+      child!==header&&child!==section&&child.id!=="mnp"
+    );
+    if(community){
+      previousHidden=new Map(siblings.map(child=>[child,child.hidden]));
+      siblings.forEach(child=>{child.hidden=true});
+      section.hidden=false;
+    }else{
+      siblings.forEach(child=>{
+        child.hidden=previousHidden.has(child)?previousHidden.get(child):false;
+      });
+      previousHidden.clear();
+      section.hidden=true;
+    }
+    isCommunity=community;
+    open.setAttribute("aria-expanded",String(community));
+    window.scrollTo({
+      top:0,
+      behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"
+    });
+  }
+
+  window.KCypherCommunityView=function(show){setView(show!==false)};
+  open.setAttribute("aria-controls","kc-community-section");
+  open.setAttribute("aria-expanded","false");
+  open.addEventListener("click",()=>setView(true));
+  if(back)back.addEventListener("click",()=>setView(false));
+  if(location.hash==="#community")setView(true);
+  window.addEventListener("hashchange",()=>setView(location.hash==="#community"));
+})();
 </script>
 <script>
 (()=> {

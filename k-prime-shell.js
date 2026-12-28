@@ -8,6 +8,8 @@
     menu.querySelector("#kc-community-open"),
     menu.querySelector('a[href="./k-mind-chat.html"]'),
     menu.querySelector('a[href="./k-mind.html"]'),
+    menu.querySelector("#kc-kmind-launch"),
+    [...menu.querySelectorAll(".ml")].find(el=>el.textContent.trim()==="K-MIND WORKSPACE"),
     menu.querySelector("#kc-automation-open")
   ].filter(Boolean);
   targets.forEach(el=>el.classList.add("kp-prime-managed"));
@@ -52,6 +54,7 @@
         <button class="kp-prime-tab" type="button" data-kp-feature="market" aria-current="page">Market</button>
         <button class="kp-prime-tab" type="button" data-kp-feature="trading">Trading</button>
         <button class="kp-prime-tab" type="button" data-kp-feature="signals">Signals</button>
+        <button class="kp-prime-tab" type="button" data-kp-feature="intelligence">Insights</button>
         <button class="kp-prime-tab" type="button" data-kp-feature="research">Research &amp; Risk</button>
         <button class="kp-prime-tab" type="button" data-kp-feature="community">Community</button>
         <button class="kp-prime-tab" type="button" data-kp-feature="ai">K-MIND</button>
@@ -59,7 +62,7 @@
       </nav>
       <section id="kp-prime-view" aria-label="K-PRIME workspace view">
         <div id="kp-prime-view-head"><strong id="kp-prime-view-title">K-PRIME Market Dashboard</strong></div>
-        <div id="kp-prime-home"><strong>One workspace. One intelligence system.</strong><p>Your live Market Dashboard stays on its existing page. Open it directly, or choose K-MIND to use the embedded intelligence workspace.</p><button type="button" id="kp-prime-open-market">Open Market Dashboard</button></div>
+        <div id="kp-prime-home"><strong>One workspace. One intelligence system.</strong><p>Choose a module above. Market returns to the live dashboard; Insights and Research &amp; Risk open here. Trading, Community and K-MIND keep using their existing unified screens.</p><button type="button" id="kp-prime-open-market">Return to Market Dashboard</button></div>
         <iframe id="kp-prime-frame" title="K-PRIME workspace" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" hidden></iframe>
       </section>
     </div>`;
@@ -69,55 +72,72 @@
   const viewTitle=overlay.querySelector("#kp-prime-view-title");
   const tabs=[...overlay.querySelectorAll("[data-kp-feature]")];
   let active="market";
+  function restoreDashboard(){
+    if(typeof window.KCypherCommunityView==="function")window.KCypherCommunityView(false);
+  }
+  function openExisting(target){
+    restoreDashboard();
+    close();
+    if(target&&typeof target.click==="function")target.click();
+  }
   function selectTab(feature){
     active=feature;
     tabs.forEach(tab=>tab.setAttribute("aria-current",tab.dataset.kpFeature===feature?"page":"false"));
     if(feature==="market"){
+      restoreDashboard();
       viewTitle.textContent="K-PRIME Market Dashboard";
-      home.hidden=false;frame.hidden=true;
       close();
+      window.scrollTo({top:0,behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});
       return;
     }
     if(feature==="trading"){
-      home.hidden=false;frame.hidden=true;
-      close();
-      const target=menu.querySelector('[data-kc="studio"]');
-      if(target)target.click();
+      openExisting(menu.querySelector('[data-kc="studio"]'));
       return;
     }
     if(feature==="signals"){
-      home.hidden=false;frame.hidden=true;
+      restoreDashboard();
       close();
       const target=document.querySelector("#trend-engine");
       if(target)target.scrollIntoView({behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"});
       return;
     }
-    if(feature==="research"){
-      viewTitle.textContent="K-PRIME · Research, Risk & Backtesting";
+    if(feature==="intelligence"||feature==="research"){
+      restoreDashboard();
+      viewTitle.textContent=feature==="intelligence"
+        ?"K-CYPHER · Market Intelligence"
+        :"K-PRIME · Research, Risk & Backtesting";
       home.hidden=true;frame.hidden=false;
-      frame.src="./k-prime-research.html";
+      frame.title=feature==="intelligence"?"K-CYPHER Market Intelligence":"K-PRIME Research & Risk";
+      frame.src=feature==="intelligence"?"./intelligence.html":"./k-prime-research.html";
       return;
     }
     if(feature==="community"){
-      home.hidden=false;frame.hidden=true;
-      close();
-      const target=document.querySelector("#kc-community-open");
-      if(target)target.click();
+      openExisting(menu.querySelector("#kc-community-open"));
       return;
     }
     if(feature==="ai"){
-      viewTitle.textContent="K-MIND · K-PRIME Intelligence";
-      home.hidden=true;frame.hidden=false;
-      frame.src="./k-mind-chat.html";
+      const target=document.getElementById("kc-kmind-launch")
+        ||menu.querySelector('a[href="./k-mind-chat.html"]');
+      openExisting(target);
       return;
     }
     if(feature==="automation"){
-      home.hidden=false;frame.hidden=true;
-      close();
-      const target=document.querySelector("#kc-automation-open");
-      if(target)target.click();
+      openExisting(document.querySelector("#kc-automation-open"));
     }
   }
+  frame.addEventListener("load",()=>{
+    try{
+      const doc=frame.contentDocument;
+      if(!doc)return;
+      doc.addEventListener("click",event=>{
+        const link=event.target.closest('a[href="./index.html"],a[href="index.html"]');
+        if(!link)return;
+        event.preventDefault();
+        restoreDashboard();
+        close();
+      },true);
+    }catch(_){}
+  });
   function open(){
     overlay.classList.add("open");
     overlay.setAttribute("aria-hidden","false");
