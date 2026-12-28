@@ -166,7 +166,7 @@
       ready:true,status:"SMC RESEARCH READY",timeframe:input.timeframe||structure.timeframe||null,
       candleCount:n,atr:Number(atr.toFixed(8)),
       fvg:fvg.slice(-40),inverseFvg:fvg.filter(x=>x.status==="INVERSE_FVG").slice(-20).map(x=>({
-        id:x.id,type:"INVERSE_FVG",direction:x.direction,low:x.low,high:x.high,
+        id:x.id,type:"INVERSE_FVG",direction:x.inverseDirection,originalDirection:x.direction,low:x.low,high:x.high,
         createdAtIndex:x.createdAtIndex,invalidatedAtIndex:x.invalidatedAtIndex
       })),
       orderBlocks:orderBlocks.slice(-30),mitigationBlocks:mitigationBlocks.slice(-20),
