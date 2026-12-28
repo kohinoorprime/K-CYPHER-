@@ -41,11 +41,14 @@ assert.ok(Number.isFinite(result.latest.cmf));
 assert.equal(result.series.ichimoku.chikou[259], candles[259].close,
   "Chikou values remain aligned to their own candle; chart offset is presentation-only");
 
-for (const values of Object.values(result.series)) {
-  for (const series of Object.values(values)) {
-    if (Array.isArray(series)) assert.equal(series.length, candles.length);
+function assertSeriesLengths(value) {
+  if (Array.isArray(value)) {
+    assert.equal(value.length, candles.length);
+  } else if (value && typeof value === 'object') {
+    for (const nested of Object.values(value)) assertSeriesLengths(nested);
   }
 }
+for (const values of Object.values(result.series)) assertSeriesLengths(values);
 
 const partial = calculate(candles.slice(0, 120));
 assert.equal(partial.latest.ema200, null, "insufficient EMA history must remain null");
