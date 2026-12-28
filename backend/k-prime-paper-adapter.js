@@ -42,6 +42,19 @@
       now - Number(row.createdAt) < 30 * 60000 && row.status !== 'skipped');
     if (duplicate) return { queued: false, reason: 'duplicate', record: duplicate };
     const signalId = [symbol, interval, direction, now].join('-');
+    let riskPlan = null;
+    const riskEngine = deps.risk || (typeof window !== 'undefined' && window.KPrimeRisk);
+    if (riskEngine && input.riskConfig) {
+      riskPlan = riskEngine.calculatePosition(Object.assign({}, input.riskConfig, {
+        direction: result.signal,
+        entry: risk.entry,
+        stopLoss: risk.stopLoss,
+        target1: risk.target1
+      }));
+      if (!riskPlan || !riskPlan.ready) {
+        return { queued: false, reason: 'risk_blocked', errors: riskPlan && riskPlan.errors || ['Risk engine unavailable.'] };
+      }
+    }
     const record = paper.createRecord({
       signalId, symbol, interval, direction,
       signalPrice: risk.entry, stopLoss: risk.stopLoss,
@@ -54,6 +67,17 @@
       maxHoldBars: input.maxHoldBars == null ? 24 : input.maxHoldBars
     });
     if (!record) return null;
+    if (riskPlan) {
+      record.riskPlan = {
+        quantity: riskPlan.quantity,
+        notional: riskPlan.notional,
+        riskBudget: riskPlan.riskBudget,
+        estimatedRiskAmount: riskPlan.estimatedRiskAmount,
+        netRewardRiskRatio: riskPlan.netRewardRiskRatio,
+        leverage: riskPlan.leverage,
+        warnings: riskPlan.warnings
+      };
+    }
     rows.unshift(record);
     saveRows(storage, rows);
     return { queued: true, record };

@@ -503,6 +503,7 @@ textarea:focus,input:focus{outline:2px solid var(--gold);outline-offset:1px}
 </div><div style="border:1px solid var(--line);border-left:4px solid var(--cy);border-radius:14px;background:var(--card);padding:14px;line-height:1.6;font-size:14px"><b style="color:var(--tx);letter-spacing:.12em;font-size:12px">DISCLAIMER</b><p style="margin:6px 0 0">KOHINOOR CYPHER is for education and information only. It is not financial, investment or trading advice. All signals (Buy/Sell, Scalping, Master Analysis, candlestick patterns, targets and stop loss) are algorithmic estimates and can be wrong. Backtest results are based on past data and do not guarantee future profit.</p><p style="margin:6px 0 0">Crypto and scalping carry a very high risk and you can lose your entire capital. Only invest money you can afford to lose, and do your own research and risk management before every trade. This app and its makers are not responsible for any loss.</p><p style="margin:6px 0 0">The app requests live prices and candles from Binance, with Bybit, OKX, KuCoin and Gate as fallbacks, and embeds TradingView charts. Data may be unavailable, delayed or blocked by the browser. When feeds fail, the app should show OFFLINE and pause automated practice logic. Only practice-trading funds are virtual.</p></div><div style="margin-top:10px">Signals are algorithmic estimates for education, not financial advice. Live data availability depends on third-party exchanges and your connection. If live data cannot be reached, the app shows OFFLINE; do not rely on cached values for a trade.</div></footer>
 </div>
 
+<script src="./backend/kprime-risk.js"></script>
 <script src="./backend/k-prime-engine.js"></script>
 <script src="./backend/kprime-paper.js"></script>
 <script src="./backend/kprime-history.js"></script>
@@ -854,7 +855,12 @@ function renderKPrimeLive(c){
   // Record validated BUY/SELL signals for internal paper-performance measurement only.
   try {
     if (window.KPrimePaperAdapter) window.KPrimePaperAdapter.queueSignal({
-      symbol:sym, interval:tf, analysis:result, feedMode:'live'
+      symbol:sym, interval:tf, analysis:result, feedMode:'live',
+      riskConfig: {
+        equity: Math.max(1, equityOf(prac())),
+        riskPct: 1, leverage: 1, maxLeverage: 1,
+        maxExposurePct: 100, feeBpsPerSide: 10, slippageBpsPerSide: 5
+      }
     });
   } catch (error) { console.warn('K-PRIME paper adapter unavailable', error); }
   const color=result.signal==='BUY'?'up':result.signal==='SELL'?'dn':'nu';
@@ -1457,7 +1463,21 @@ function trade(dir){
   const s=$('kp-s').value,e=price(s),x={id:Date.now(),s,dir,amt:a,entry:e,t:Date.now()};
   if(sl>0)x.sl=e*(1-dir*sl/100);
   if(tp>0)x.tp=e*(1+dir*tp/100);
-  p.bal-=a;p.pos.push(x);savePrac(p);m.textContent='';$('kp-sl').value='';$('kp-tp').value='';liveP();
+  if(x.sl&&x.tp&&window.KPrimeRisk){
+    const equity=Math.max(1,equityOf(p));
+    const riskPlan=window.KPrimeRisk.calculatePosition({
+      direction:dir>0?'BUY':'SELL',entry:e,stopLoss:x.sl,target1:x.tp,
+      equity,riskPct:1,leverage:1,maxLeverage:1,
+      maxExposurePct:Math.min(100,a/equity*100),
+      feeBpsPerSide:10,slippageBpsPerSide:5
+    });
+    if(!riskPlan.ready){m.textContent='Risk guard blocked this practice trade: '+riskPlan.errors.join(' ');return}
+    if(!(riskPlan.notional>0)||riskPlan.notional>p.bal+1e-9){m.textContent='Risk guard blocked this trade: calculated position exceeds available practice balance.';return}
+    x.amt=riskPlan.notional;x.quantity=riskPlan.quantity;x.riskPlan=riskPlan;
+  } else {
+    x.riskStatus='UNPROTECTED';
+  }
+  p.bal-=x.amt;p.pos.push(x);savePrac(p);m.textContent='';$('kp-sl').value='';$('kp-tp').value='';liveP();
 }
 function closePos(id,exitPx,why){
   const p=prac(),i=p.pos.findIndex(x=>String(x.id)===String(id));if(i<0)return;
@@ -1468,7 +1488,7 @@ function closePos(id,exitPx,why){
   if(x.bot===2&&p.ai){p.ai.losses=pnl<0?(p.ai.losses||0)+1:0;if(p.ai.losses>=3&&p.ai.on){p.ai.on=false;p.ai.paused=true}}
   if(x.bot===4&&p.auto)autoClosed(p,x,ex,pnl,why);
   savePrac(p);
-  const j=jr();j.unshift({id:Date.now()+Math.random(),t:Date.now(),s:x.s,dir:x.dir,entry:x.entry,exit:ex,amt:x.amt,note:'',why:why||'',src:'practice',bot:x.bot?1:0});saveJr(j.slice(0,500));
+  const j=jr();j.unshift({id:Date.now()+Math.random(),t:Date.now(),s:x.s,dir:x.dir,entry:x.entry,exit:ex,amt:x.amt,quantity:x.quantity||null,riskPlan:x.riskPlan||null,riskStatus:x.riskStatus||'RECORDED',note:'',why:why||'',src:'practice',bot:x.bot?1:0});saveJr(j.slice(0,500));
   liveP();
 }
 function chk(){
