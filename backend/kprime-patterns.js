@@ -103,7 +103,7 @@
           "Open and close are very close relative to the candle range.", "NONE", true,
           "Indecision only; direction is not established.");
       }
-    } else {
+    } else if (m.range > 0) {
       if (m.bodyPct <= 0.3 && m.upper >= m.body && m.lower >= m.body) {
         add("spinning-top","Spinning Top","INDECISION",index,
           "Small real body with meaningful upper and lower shadows.", "NONE", true,
