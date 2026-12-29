@@ -54,8 +54,10 @@ assert.ok(realtimeSql.toLowerCase().includes("alter publication supabase_realtim
 
 assert.ok(html.includes('id="kc-auto-refresh"'), "Automation Hub must provide a repository refresh control");
 assert.ok(html.includes('id="kc-auto-github-status"'), "Automation Hub must render live GitHub status");
-assert.ok(html.includes("actions/runs?branch=main&per_page=1"), "GitHub monitor must read the latest main-branch CI run");
-assert.ok(html.includes("branches/main"), "GitHub monitor must read the main branch head");
+assert.ok(html.includes("'/actions/runs?branch='") && html.includes("encodeURIComponent(repo.branch)"), "GitHub monitor must read CI runs for the selected branch");
+assert.ok(html.includes("'/commits?sha='") && html.includes("encodeURIComponent(repo.branch)"), "GitHub monitor must resolve the selected branch head");
+assert.ok(html.includes("branch:'main'") && html.includes("branch:'feature/kprime-risk-management'"), "GitHub monitor must include Web main and development branches");
+assert.ok(html.includes("label:'Android Repository',name:'KOHINOOR-CYPHER-ANDROID-',branch:'main'"), "GitHub monitor must include Android main");
 assert.ok(html.includes("LIVE · READ-ONLY"), "GitHub monitoring must be clearly read-only");
 assert.ok(!html.includes("Authorization:"), "Public GitHub monitor must not embed credentials");
 console.log("K-PRIME unified workspace, cloud sync and read-only GitHub monitor checks passed.");
