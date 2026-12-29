@@ -2570,7 +2570,7 @@ start().catch(e=>{say("Community setup issue: "+(e.message||"Please try again.")
   <header class="kc-auto-head"><div><div style="font-size:12px;letter-spacing:.16em;color:#d6ad55;font-weight:800">KOHINOOR CYPHER · MAIN SYSTEM</div><div class="kc-auto-title" id="kc-automation-title">Automation &amp; AI Control Center</div></div><button class="kc-auto-close" id="kc-automation-close" type="button">← Back to Dashboard</button></header>
   <p class="kc-auto-copy">Smart Automation works inside the existing K-CYPHER dashboard. Monitoring can run read-only; every repair, code change, moderation action or deployment must wait for your approval.</p>
   <div class="kc-auto-notice" role="status"><strong>Active policy:</strong> SMART MODE · APPROVAL REQUIRED. No automatic code edits, deletions, live trades or deployments.</div>
-  <div class="kc-auto-notice" role="status"><strong>GitHub monitor:</strong> Read-only live status for the Web and Android <code>main</code> branches and latest CI runs.</div>
+  <div class="kc-auto-notice" role="status"><strong>GitHub monitor:</strong> Read-only status for Web <code>main</code>, Web development <code>feature/kprime-risk-management</code>, and Android <code>main</code>, including latest CI runs.</div>
   <div class="kc-auto-monitor-tools"><button class="kc-auto-close" id="kc-auto-refresh" type="button">↻ Refresh repository status</button><span id="kc-auto-refresh-note" aria-live="polite">Status loads when this panel opens.</span></div>
   <div id="kc-auto-github-status" class="kc-auto-github-status" aria-live="polite"></div>
   <div class="kc-auto-title" style="font-size:22px;margin-top:28px">Smart Automation Tasks</div>
@@ -2584,8 +2584,8 @@ start().catch(e=>{say("Community setup issue: "+(e.message||"Please try again.")
    <table class="kc-auto-task-table">
     <thead><tr><th>Module</th><th>Current capability</th><th>Status</th><th>Permission</th></tr></thead>
     <tbody>
-     <tr><td>GitHub</td><td>Web + Android main branch and latest CI monitor</td><td><span class="kc-auto-task-state live">Live · read-only</span></td><td>Read only</td></tr>
-     <tr><td>Web</td><td>CI visibility through GitHub monitor; uptime checks not connected</td><td><span class="kc-auto-task-state partial">Partial</span></td><td>Approval for fixes</td></tr>
+     <tr><td>GitHub</td><td>Web main + development branch and Android main commit/CI monitor</td><td><span class="kc-auto-task-state live">Live · read-only</span></td><td>Read only</td></tr>
+     <tr><td>Web</td><td>Main CI monitored; development-branch CI trigger is not configured</td><td><span class="kc-auto-task-state partial">Partial</span></td><td>Approval for fixes</td></tr>
      <tr><td>Android</td><td>CI visibility through GitHub monitor; APK/release automation pending</td><td><span class="kc-auto-task-state partial">Partial</span></td><td>Approval for fixes</td></tr>
      <tr><td>Trading</td><td>Indicator scans and paper-bot integration pending</td><td><span class="kc-auto-task-state pending">Pending</span></td><td>No live orders</td></tr>
      <tr><td>K-MIND</td><td>Existing learning module integration pending</td><td><span class="kc-auto-task-state pending">Pending</span></td><td>Approval for changes</td></tr>
@@ -2609,7 +2609,7 @@ start().catch(e=>{say("Community setup issue: "+(e.message||"Please try again.")
   </div>
   <div class="kc-auto-title" style="font-size:22px;margin-top:34px">Automation Modules</div>
   <div class="kc-auto-grid" aria-label="Eight automation modules">
-   <article class="kc-auto-card"><div class="kc-auto-num">01 · DEVELOPMENT</div><h3>GitHub Automation</h3><p>Live Web + Android main-branch and latest CI monitoring. Read-only; no code changes.</p><span class="kc-auto-state">LIVE · READ-ONLY</span></article>
+   <article class="kc-auto-card"><div class="kc-auto-num">01 · DEVELOPMENT</div><h3>GitHub Automation</h3><p>Live Web main + development-branch and Android main commit/CI monitoring. Read-only; no code changes.</p><span class="kc-auto-state">LIVE · READ-ONLY</span></article>
    <article class="kc-auto-card"><div class="kc-auto-num">02 · WEB</div><h3>Web Automation</h3><p>Website availability, deployment health and scheduled site checks.</p><span class="kc-auto-state">INTEGRATION PENDING</span></article>
    <article class="kc-auto-card"><div class="kc-auto-num">03 · ANDROID</div><h3>Android Automation</h3><p>APK build status, Android validation and release-readiness checks.</p><span class="kc-auto-state">INTEGRATION PENDING</span></article>
    <article class="kc-auto-card"><div class="kc-auto-num">04 · MARKETS</div><h3>Trading Automation</h3><p>Educational EMA 9/21, RSI, MACD and VWAP scans and alerts. No order execution.</p><span class="kc-auto-state">INTEGRATION PENDING</span></article>
@@ -2634,8 +2634,9 @@ start().catch(e=>{say("Community setup issue: "+(e.message||"Please try again.")
  let lastFocus=null;
  let loading=false;
  const repos=[
-  {label:'Web Repository',name:'K-CYPHER-',url:'https://api.github.com/repos/kohinoorprime/K-CYPHER-',page:'https://github.com/kohinoorprime/K-CYPHER-'},
-  {label:'Android Repository',name:'KOHINOOR-CYPHER-ANDROID-',url:'https://api.github.com/repos/kohinoorprime/KOHINOOR-CYPHER-ANDROID-',page:'https://github.com/kohinoorprime/KOHINOOR-CYPHER-ANDROID-'}
+  {label:'Web Repository · Main',name:'K-CYPHER-',branch:'main',url:'https://api.github.com/repos/kohinoorprime/K-CYPHER-',page:'https://github.com/kohinoorprime/K-CYPHER-/tree/main'},
+  {label:'Web Development Branch',name:'K-CYPHER-',branch:'feature/kprime-risk-management',url:'https://api.github.com/repos/kohinoorprime/K-CYPHER-',page:'https://github.com/kohinoorprime/K-CYPHER-/tree/feature/kprime-risk-management'},
+  {label:'Android Repository',name:'KOHINOOR-CYPHER-ANDROID-',branch:'main',url:'https://api.github.com/repos/kohinoorprime/KOHINOOR-CYPHER-ANDROID-',page:'https://github.com/kohinoorprime/KOHINOOR-CYPHER-ANDROID-/tree/main'}
  ];
  function node(tag,className,text){
   const el=document.createElement(tag);
@@ -2646,22 +2647,26 @@ start().catch(e=>{say("Community setup issue: "+(e.message||"Please try again.")
  async function readRepo(repo){
   const headers={Accept:'application/vnd.github+json'};
   const results=await Promise.all([
-   fetch(repo.url+'/branches/main',{headers,cache:'no-store'}),
-   fetch(repo.url+'/actions/runs?branch=main&per_page=1',{headers,cache:'no-store'})
+   fetch(repo.url+'/commits?sha='+encodeURIComponent(repo.branch)+'&per_page=1',{headers,cache:'no-store'}),
+   fetch(repo.url+'/actions/runs?branch='+encodeURIComponent(repo.branch)+'&per_page=1',{headers,cache:'no-store'})
   ]);
   if(!results[0].ok)throw new Error('Branch status unavailable (HTTP '+results[0].status+')');
-  const branchData=await results[0].json();
+  const commitsData=await results[0].json();
+  const latestCommit=Array.isArray(commitsData)?commitsData[0]||null:null;
+  if(!latestCommit)throw new Error('No commit found for this branch');
+  const branchData={commit:{sha:latestCommit.sha}};
   let run=null;
-  if(results[1].ok){
+  const runUnavailable=!results[1].ok;
+  if(!runUnavailable){
    const runsData=await results[1].json();
    run=Array.isArray(runsData.workflow_runs)?runsData.workflow_runs[0]||null:null;
   }
-  return {branch:branchData,run};
+  return {branch:branchData,run,runUnavailable};
  }
  function renderRepo(repo,data){
   const card=node('article','kc-auto-repo-status');
   card.appendChild(node('h4','',repo.label));
-  card.appendChild(node('p','',repo.name+' · main'));
+  card.appendChild(node('p','',repo.name+' · '+repo.branch));
   const sha=data.branch.commit&&data.branch.commit.sha?data.branch.commit.sha:'Unavailable';
   card.appendChild(node('p','', 'Latest commit: '+(sha==='Unavailable'?sha:sha.slice(0,12))));
   if(data.run){
@@ -2676,8 +2681,10 @@ start().catch(e=>{say("Community setup issue: "+(e.message||"Please try again.")
     link.href=data.run.html_url;link.target='_blank';link.rel='noopener noreferrer';
     card.appendChild(link);
    }
+  }else if(data.runUnavailable){
+   card.appendChild(node('p','', 'Latest CI: unavailable (GitHub Actions API did not return status).'));
   }else{
-   card.appendChild(node('p','', 'Latest CI: no run returned or status unavailable.'));
+   card.appendChild(node('p','', 'Latest CI: no workflow run found for this branch.'));
   }
   const repoLink=node('a','', 'Open repository');
   repoLink.href=repo.page;repoLink.target='_blank';repoLink.rel='noopener noreferrer';
@@ -2698,7 +2705,7 @@ start().catch(e=>{say("Community setup issue: "+(e.message||"Please try again.")
    if(result.error){
     const card=node('article','kc-auto-repo-status');
     card.appendChild(node('h4','',result.repo.label));
-    card.appendChild(node('p','',result.repo.name+' · main'));
+    card.appendChild(node('p','',result.repo.name+' · '+result.repo.branch));
     card.appendChild(node('p','', 'Status unavailable: '+result.error.message));
     statusBox.appendChild(card);
    }else statusBox.appendChild(renderRepo(result.repo,result.data));
