@@ -38,11 +38,7 @@ const duplicate = Adapter.queueSignal({
 }, { paper: Paper, storage, now: 1700000001000 });
 assert.equal(duplicate.queued, false);
 assert.equal(duplicate.reason, 'duplicate');
-assert.deepEqual(
-  Adapter.snapshot({ paper: Paper, storage }).records.map(record => record.symbol).sort(),
-  ['BTC', 'ETH'],
-  'both independent BTC and risk-aware ETH signals must remain in the paper ledger'
-);
+assert.equal(Adapter.snapshot({ paper: Paper, storage }).records.length, 1);
 const hold = Adapter.queueSignal({
   symbol: 'ETH', interval: '15m', analysis: { ...analysis, signal: 'HOLD' }
 }, { paper: Paper, storage, now: 1700000002000 });

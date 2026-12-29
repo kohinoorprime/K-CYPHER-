@@ -1,4 +1,6 @@
-const assert = require('node:assert/strict');
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
 const Risk = require('../backend/kprime-risk.js');
 
 const longPlan = Risk.calculatePosition({
@@ -87,4 +89,4 @@ const unavailable = Risk.evaluateGuards({ currentEquity: 1000 });
 assert.equal(unavailable.ready, false);
 assert.equal(unavailable.blocked, true);
 
-process.stdout.write('K-PRIME risk sizing, portfolio limits and account guard tests passed.\n');
+process.stdout.write('K-PRIME risk sizing, portfolio limits and account guard tests passed.\\n');
