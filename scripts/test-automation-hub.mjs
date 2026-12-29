@@ -18,7 +18,14 @@ assert.match(html, /No trade instructions/i);
 for (const name of expected) assert.ok(html.includes(name), `Missing module: ${name}`);
 assert.match(html, /id="kc-automation-panel"/);
 assert.match(html, /id="kc-automation-open"/);
-assert.match(html, /shares the main dashboard, account and navigation/i);
+// Verify the actual shared navigation and integrated Community + Automation surfaces.
+// The old prose-only assertion described an outdated copy string rather than the DOM structure.
+assert.match(html, /<span class="kt">Account \/ Sign up<\/span>/);
+assert.match(html, /id="kc-community-open"/);
+assert.match(html, /id="kc-automation-open"/);
+assert.match(html, /<section id="kc-community-section"/);
+assert.match(html, /<main class="layout" id="app" hidden>/);
+assert.match(html, /<section id="kc-automation-panel"/);
 assert.match(html, /No order execution/);
 assert.match(html, /human review/i);
 assert.doesNotMatch(html, /href="automation\.html"/);
