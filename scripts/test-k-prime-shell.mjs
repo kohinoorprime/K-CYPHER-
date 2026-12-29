@@ -51,4 +51,11 @@ assert.ok(html.includes("kcypher:cloud-remote-update"));
 assert.ok(html.includes("remoteWL"));
 assert.ok(bridge.includes("if (activeUserId && activeUserId !== user.id) stopUserDataRealtime()"));
 assert.ok(realtimeSql.toLowerCase().includes("alter publication supabase_realtime add table public.user_data"));
-console.log("K-PRIME unified workspace and live cloud sync checks passed.");
+
+assert.ok(html.includes('id="kc-auto-refresh"'), "Automation Hub must provide a repository refresh control");
+assert.ok(html.includes('id="kc-auto-github-status"'), "Automation Hub must render live GitHub status");
+assert.ok(html.includes("actions/runs?branch=main&per_page=1"), "GitHub monitor must read the latest main-branch CI run");
+assert.ok(html.includes("branches/main"), "GitHub monitor must read the main branch head");
+assert.ok(html.includes("LIVE · READ-ONLY"), "GitHub monitoring must be clearly read-only");
+assert.ok(!html.includes("Authorization:"), "Public GitHub monitor must not embed credentials");
+console.log("K-PRIME unified workspace, cloud sync and read-only GitHub monitor checks passed.");

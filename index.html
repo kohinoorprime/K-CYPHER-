@@ -2542,13 +2542,22 @@ start().catch(e=>{say("Community setup issue: "+(e.message||"Please try again.")
 #kc-automation-panel .kc-auto-card h3{font-size:17px;margin:8px 0}
 #kc-automation-panel .kc-auto-card p{font-size:13px;color:#b9b2a4;margin:0}
 #kc-automation-panel .kc-auto-state{display:inline-block;margin-top:12px;border:1px solid #6a5122;border-radius:999px;padding:3px 9px;color:#e6bd65;font-size:10px;font-weight:800}
+#kc-automation-panel .kc-auto-monitor-tools{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:14px 0}
+#kc-automation-panel #kc-auto-refresh-note{font-size:12px;color:#b9b2a4}
+#kc-automation-panel .kc-auto-github-status{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px;margin:12px 0 28px}
+#kc-automation-panel .kc-auto-repo-status{background:#101010;border:1px solid #49391e;border-radius:12px;padding:14px;min-width:0}
+#kc-automation-panel .kc-auto-repo-status h4{margin:0 0 9px;color:#e0bb68;font-size:15px}
+#kc-automation-panel .kc-auto-repo-status p{margin:6px 0;color:#c5bdad;font-size:12px;overflow-wrap:anywhere}
+#kc-automation-panel .kc-auto-repo-status a{color:#e6bd65;font-size:12px;font-weight:700}
 @media(max-width:560px){#kc-automation-panel{padding:12px}#kc-automation-panel .kc-auto-head{align-items:flex-start}}
 </style>
 <section id="kc-automation-panel" aria-hidden="true" aria-labelledby="kc-automation-title">
  <div class="kc-auto-shell">
   <header class="kc-auto-head"><div><div style="font-size:12px;letter-spacing:.16em;color:#d6ad55;font-weight:800">KOHINOOR CYPHER · MAIN SYSTEM</div><div class="kc-auto-title" id="kc-automation-title">Automation &amp; AI Control Center</div></div><button class="kc-auto-close" id="kc-automation-close" type="button">← Back to Dashboard</button></header>
   <p class="kc-auto-copy">Automation is a built-in K-CYPHER feature. It shares the main dashboard, account and navigation; it is not a separate application.</p>
-  <div class="kc-auto-notice" role="status"><strong>Integration status:</strong> These eight areas are shown here as planned modules. Live connections will only be marked active after their services and permissions are verified.</div>
+  <div class="kc-auto-notice" role="status"><strong>GitHub monitor:</strong> Read-only live status for the Web and Android <code>main</code> branches. No repository changes or trade actions are performed here.</div>
+  <div class="kc-auto-monitor-tools"><button class="kc-auto-close" id="kc-auto-refresh" type="button">↻ Refresh repository status</button><span id="kc-auto-refresh-note" aria-live="polite">Status loads when this panel opens.</span></div>
+  <div id="kc-auto-github-status" class="kc-auto-github-status" aria-live="polite"></div>
   <div class="kc-auto-title" style="font-size:22px;margin-top:34px">K-CYPHER AI Intelligence</div>
   <p class="kc-auto-copy">Eight AI capabilities planned inside the same dashboard. These are roadmap modules, not live AI services yet.</p>
   <div class="kc-auto-grid" aria-label="Eight AI intelligence modules">
@@ -2563,7 +2572,7 @@ start().catch(e=>{say("Community setup issue: "+(e.message||"Please try again.")
   </div>
   <div class="kc-auto-title" style="font-size:22px;margin-top:34px">Automation Modules</div>
   <div class="kc-auto-grid" aria-label="Eight automation modules">
-   <article class="kc-auto-card"><div class="kc-auto-num">01 · DEVELOPMENT</div><h3>GitHub Automation</h3><p>Repository checks, CI results, pull-request summaries and build status.</p><span class="kc-auto-state">INTEGRATION PENDING</span></article>
+   <article class="kc-auto-card"><div class="kc-auto-num">01 · DEVELOPMENT</div><h3>GitHub Automation</h3><p>Live Web + Android main-branch and latest CI monitoring. Read-only; no code changes.</p><span class="kc-auto-state">LIVE · READ-ONLY</span></article>
    <article class="kc-auto-card"><div class="kc-auto-num">02 · WEB</div><h3>Web Automation</h3><p>Website availability, deployment health and scheduled site checks.</p><span class="kc-auto-state">INTEGRATION PENDING</span></article>
    <article class="kc-auto-card"><div class="kc-auto-num">03 · ANDROID</div><h3>Android Automation</h3><p>APK build status, Android validation and release-readiness checks.</p><span class="kc-auto-state">INTEGRATION PENDING</span></article>
    <article class="kc-auto-card"><div class="kc-auto-num">04 · MARKETS</div><h3>Trading Automation</h3><p>Educational EMA 9/21, RSI, MACD and VWAP scans and alerts. No order execution.</p><span class="kc-auto-state">INTEGRATION PENDING</span></article>
@@ -2575,7 +2584,114 @@ start().catch(e=>{say("Community setup issue: "+(e.message||"Please try again.")
  </div>
 </section>
 <script id="kc-automation-controller">
-(()=>{const panel=document.getElementById('kc-automation-panel'),open=document.getElementById('kc-automation-open'),close=document.getElementById('kc-automation-close'),menu=document.getElementById('mnp'),menuButton=document.getElementById('mn');if(!panel||!open||!close)return;let lastFocus=null;function show(){lastFocus=document.activeElement;panel.classList.add('is-open');panel.setAttribute('aria-hidden','false');document.body.style.overflow='hidden';if(menu)menu.classList.remove('open');if(menuButton)menuButton.setAttribute('aria-expanded','false');close.focus();}function hide(){panel.classList.remove('is-open');panel.setAttribute('aria-hidden','true');document.body.style.overflow='';if(lastFocus&&typeof lastFocus.focus==='function')lastFocus.focus();}open.addEventListener('click',show);close.addEventListener('click',hide);document.addEventListener('keydown',e=>{if(e.key==='Escape'&&panel.classList.contains('is-open'))hide();});})();
+(()=> {
+ const panel=document.getElementById('kc-automation-panel');
+ const open=document.getElementById('kc-automation-open');
+ const close=document.getElementById('kc-automation-close');
+ const refresh=document.getElementById('kc-auto-refresh');
+ const statusBox=document.getElementById('kc-auto-github-status');
+ const refreshNote=document.getElementById('kc-auto-refresh-note');
+ const menu=document.getElementById('mnp');
+ const menuButton=document.getElementById('mn');
+ if(!panel||!open||!close)return;
+ let lastFocus=null;
+ let loading=false;
+ const repos=[
+  {label:'Web Repository',name:'K-CYPHER-',url:'https://api.github.com/repos/kohinoorprime/K-CYPHER-',page:'https://github.com/kohinoorprime/K-CYPHER-'},
+  {label:'Android Repository',name:'KOHINOOR-CYPHER-ANDROID-',url:'https://api.github.com/repos/kohinoorprime/KOHINOOR-CYPHER-ANDROID-',page:'https://github.com/kohinoorprime/KOHINOOR-CYPHER-ANDROID-'}
+ ];
+ function node(tag,className,text){
+  const el=document.createElement(tag);
+  if(className)el.className=className;
+  if(text!==undefined)el.textContent=text;
+  return el;
+ }
+ async function readRepo(repo){
+  const headers={Accept:'application/vnd.github+json'};
+  const results=await Promise.all([
+   fetch(repo.url+'/branches/main',{headers,cache:'no-store'}),
+   fetch(repo.url+'/actions/runs?branch=main&per_page=1',{headers,cache:'no-store'})
+  ]);
+  if(!results[0].ok)throw new Error('Branch status unavailable (HTTP '+results[0].status+')');
+  const branchData=await results[0].json();
+  let run=null;
+  if(results[1].ok){
+   const runsData=await results[1].json();
+   run=Array.isArray(runsData.workflow_runs)?runsData.workflow_runs[0]||null:null;
+  }
+  return {branch:branchData,run};
+ }
+ function renderRepo(repo,data){
+  const card=node('article','kc-auto-repo-status');
+  card.appendChild(node('h4','',repo.label));
+  card.appendChild(node('p','',repo.name+' · main'));
+  const sha=data.branch.commit&&data.branch.commit.sha?data.branch.commit.sha:'Unavailable';
+  card.appendChild(node('p','', 'Latest commit: '+(sha==='Unavailable'?sha:sha.slice(0,12))));
+  if(data.run){
+   const conclusion=data.run.status==='completed'?(data.run.conclusion||'completed'):data.run.status;
+   card.appendChild(node('p','', 'Latest CI: '+(data.run.name||'GitHub Actions')+' · '+conclusion));
+   if(data.run.created_at){
+    const date=new Date(data.run.created_at);
+    card.appendChild(node('p','', 'Run updated: '+(Number.isNaN(date.getTime())?data.run.created_at:date.toLocaleString())));
+   }
+   if(data.run.html_url){
+    const link=node('a','', 'Open latest CI run');
+    link.href=data.run.html_url;link.target='_blank';link.rel='noopener noreferrer';
+    card.appendChild(link);
+   }
+  }else{
+   card.appendChild(node('p','', 'Latest CI: no run returned or status unavailable.'));
+  }
+  const repoLink=node('a','', 'Open repository');
+  repoLink.href=repo.page;repoLink.target='_blank';repoLink.rel='noopener noreferrer';
+  card.appendChild(repoLink);
+  return card;
+ }
+ async function refreshStatus(){
+  if(loading||!statusBox)return;
+  loading=true;
+  if(refresh){refresh.disabled=true;refresh.textContent='Checking…';}
+  if(refreshNote)refreshNote.textContent='Checking public GitHub status…';
+  statusBox.replaceChildren();
+  const results=await Promise.all(repos.map(async repo=>{
+   try{return {repo,data:await readRepo(repo)};}
+   catch(error){return {repo,error};}
+  }));
+  results.forEach(result=>{
+   if(result.error){
+    const card=node('article','kc-auto-repo-status');
+    card.appendChild(node('h4','',result.repo.label));
+    card.appendChild(node('p','',result.repo.name+' · main'));
+    card.appendChild(node('p','', 'Status unavailable: '+result.error.message));
+    statusBox.appendChild(card);
+   }else statusBox.appendChild(renderRepo(result.repo,result.data));
+  });
+  const now=new Date();
+  if(refreshNote)refreshNote.textContent='Last checked: '+now.toLocaleTimeString()+' · Public GitHub API';
+  if(refresh){refresh.disabled=false;refresh.textContent='↻ Refresh repository status';}
+  loading=false;
+ }
+ function show(){
+  lastFocus=document.activeElement;
+  panel.classList.add('is-open');
+  panel.setAttribute('aria-hidden','false');
+  document.body.style.overflow='hidden';
+  if(menu)menu.classList.remove('open');
+  if(menuButton)menuButton.setAttribute('aria-expanded','false');
+  close.focus();
+  refreshStatus();
+ }
+ function hide(){
+  panel.classList.remove('is-open');
+  panel.setAttribute('aria-hidden','true');
+  document.body.style.overflow='';
+  if(lastFocus&&typeof lastFocus.focus==='function')lastFocus.focus();
+ }
+ open.addEventListener('click',show);
+ close.addEventListener('click',hide);
+ if(refresh)refresh.addEventListener('click',refreshStatus);
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&panel.classList.contains('is-open'))hide();});
+})();
 </script>
 
 <script src="./k-prime-shell.js" defer></script>
