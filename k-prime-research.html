@@ -11,7 +11,8 @@
 main{max-width:1120px;margin:auto;padding:18px}.head{border-bottom:1px solid var(--line);padding:8px 0 18px}.eyebrow{color:var(--gold);font-weight:800;letter-spacing:.12em;font-size:12px}h1{font-size:clamp(24px,4vw,36px);margin:5px 0;color:var(--gold)}h2{font-size:17px;margin:0 0 12px}.muted{color:var(--muted)}.disclaimer{font-size:12px;color:var(--muted);border-left:3px solid var(--gold);padding:8px 12px;margin:14px 0}
 .controls,.panel,.metric{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:14px}.controls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:10px;margin:16px 0}
 label{display:flex;flex-direction:column;gap:5px;color:var(--muted);font-size:12px;font-weight:700}
-select,button{min-height:42px;border-radius:9px;border:1px solid var(--line);background:#0d0c09;color:var(--text);padding:8px 10px;font:inherit}
+select,button,.risk-controls input{min-height:42px;border-radius:9px;border:1px solid var(--line);background:#0d0c09;color:var(--text);padding:8px 10px;font:inherit}
+.risk-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
 button{cursor:pointer;font-weight:800}.primary{background:linear-gradient(135deg,#e8c875,#a77b24);color:#171208;border:0;align-self:end;padding:9px 18px}.primary:disabled{opacity:.6;cursor:wait}
 #status{min-height:24px;color:var(--gold);margin:4px 0 12px}
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:12px}
@@ -20,7 +21,7 @@ button{cursor:pointer;font-weight:800}.primary{background:linear-gradient(135deg
 .list{display:grid;gap:8px}.item{border:1px solid #44371f;border-radius:10px;padding:10px;background:#100f0c}.item strong{color:var(--gold)}.item p{margin:4px 0 0;color:var(--muted);font-size:13px}
 .pills{display:flex;flex-wrap:wrap;gap:8px}.coin{min-height:36px;padding:6px 10px;border-radius:999px;font-size:13px}
 table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:9px 7px;border-bottom:1px solid #3b311e}th{color:var(--gold)}.positive{color:var(--green)}.negative{color:var(--red)}
-@media(max-width:760px){main{padding:12px}.controls{grid-template-columns:repeat(2,minmax(0,1fr))}.primary{grid-column:1/-1}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.columns{grid-template-columns:1fr}}
+@media(max-width:760px){main{padding:12px}.controls{grid-template-columns:repeat(2,minmax(0,1fr))}.risk-controls{grid-template-columns:repeat(2,minmax(0,1fr))}.primary{grid-column:1/-1}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.columns{grid-template-columns:1fr}}
 @media(max-width:420px){.grid{grid-template-columns:1fr 1fr}.metric strong{font-size:17px}}
 </style>
 </head>
@@ -45,6 +46,71 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 <div class="metric"><small>Current Signal Engine</small><strong id="signal">—</strong><small id="signal-detail">Heuristic signal only</small></div>
 <div class="metric"><small>Best Strategy Watch</small><strong id="best">—</strong><small id="best-detail">Rule alignment only</small></div>
 </section>
+<section class="panel" style="margin-bottom:12px">
+<h2>Unified Indicator Matrix</h2>
+<p class="muted">Shared, deterministic calculations from the same closed-candle window. Values are descriptive, not independent trade signals.</p>
+<div id="indicator-matrix" class="grid"><div class="metric"><small>Status</small><strong>Waiting</strong></div></div>
+</section>
+<div class="columns">
+<section class="panel">
+<h2>Data Trust Score</h2>
+<p class="muted">Candle validity, sequence, missing bars, freshness and source checks. A blocked score prevents promotion into the evidence and shadow layers.</p>
+<div id="data-trust"><div class="metric"><small>Status</small><strong>Waiting for data</strong></div></div>
+</section>
+<section class="panel">
+<h2>Signal Evidence Card</h2>
+<p class="muted">Shows what supports or conflicts with the current K-PRIME output. Data-quality blocks turn the research display into HOLD without rewriting the underlying engine.</p>
+<div id="signal-evidence"><p class="muted">Waiting for analysis.</p></div>
+</section>
+</div>
+<section class="panel" style="margin-bottom:12px">
+<h2>Risk & Position Planner</h2>
+<p class="muted">Shared risk engine for position sizing, net stop risk and leverage awareness. Estimates are educational and never place orders.</p>
+<div class="risk-controls">
+<label>Account equity · USDT<input id="risk-equity" type="number" min="1" step="100" value="1000"></label>
+<label>Risk per trade · %<input id="risk-pct" type="number" min="0.1" max="10" step="0.1" value="1"></label>
+<label>Leverage · ×<input id="risk-leverage" type="number" min="1" max="3" step="0.5" value="1"></label>
+<label>Max gross exposure · %<input id="risk-exposure" type="number" min="1" max="1000" step="5" value="100"></label>
+<label>Fee · bps / side<input id="risk-fees" type="number" min="0" max="1000" step="1" value="10"></label>
+<label>Slippage · bps / side<input id="risk-slippage" type="number" min="0" max="1000" step="1" value="5"></label>
+</div>
+<div id="risk-plan" class="grid"><div class="metric"><small>Planner status</small><strong>Waiting</strong></div></div>
+<p id="risk-guard-note" class="muted">Daily-loss and portfolio guards need actual account-state data; no account state is assumed by this research page.</p>
+</section>
+<div class="columns">
+<section class="panel">
+<h2>Candlestick Pattern Recognition</h2>
+<p class="muted">Latest fully closed candle and preceding context. A shape is not a standalone BUY/SELL signal.</p>
+<div id="candlestick-patterns"><p class="muted">Waiting for candle analysis.</p></div>
+</section>
+<section class="panel">
+<h2>Market Structure & Price Action</h2>
+<p class="muted">HH/HL/LH/LL, confirmed swings, close-confirmed BOS/CHoCH/MSS and liquidity sweeps. Pivots appear only after right-side candles close.</p>
+<div id="market-structure"><p class="muted">Waiting for structure analysis.</p></div>
+</section>
+</div>
+<section class="panel" style="margin-bottom:12px">
+<h2>Smart Money Concepts · SMC</h2>
+<p class="muted">Rule-based Order Blocks, FVG/IFVG, BSL/SSL, inducement candidates and premium/discount context. These are chart interpretations, not verified institutional order-flow data.</p>
+<div id="smc-analysis"><p class="muted">Waiting for SMC analysis.</p></div>
+</section>
+<div class="columns">
+<section class="panel">
+<h2>Volume Profile · POC / Value Area</h2>
+<p class="muted">Estimated from closed OHLCV candles using typical price. This is not exchange tick-level volume-at-price.</p>
+<div id="volume-profile"><p class="muted">Waiting for volume profile.</p></div>
+</section>
+<section class="panel">
+<h2>Order Flow · CVD / Footprint / Depth</h2>
+<p class="muted">CVD uses exchange taker-buy volume; Footprint uses a recent aggregate-trade sample; depth is a live spot order-book snapshot.</p>
+<div id="order-flow"><p class="muted">Waiting for order-flow data.</p></div>
+</section>
+</div>
+<section class="panel" style="margin-bottom:12px">
+<h2>Open Interest & Funding Intelligence</h2>
+<p class="muted">Binance USD-M perpetual context: current open interest, historical OI change, funding rate and mark/index basis. Spot and futures feeds are labelled separately.</p>
+<div id="derivatives"><p class="muted">Waiting for derivatives context.</p></div>
+</section>
 <div class="columns">
 <section class="panel"><h2>Five Strategy Checks</h2><div id="strategies" class="list"><p class="muted">Run research to evaluate strategies.</p></div></section>
 <section class="panel"><h2>Historical Backtest</h2><div class="grid">
@@ -56,6 +122,18 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 <div class="metric"><small>Expectancy</small><strong id="expectancy">—</strong></div>
 </div><p id="sample-note" class="muted">A sample below 30 closed trades is provisional.</p></section>
 </div>
+<div class="columns">
+<section class="panel">
+<h2>Strategy League</h2>
+<p class="muted">Walk-forward, closed-candle simulation by strategy and market regime. Higher net expectancy first; samples remain provisional until independent forward validation.</p>
+<div id="strategy-league"><p class="muted">Waiting for research.</p></div>
+</section>
+<section class="panel">
+<h2>Shadow Mode · Local Observation</h2>
+<p class="muted">Candidate strategies run beside the current signal engine. Observations stay on this device and settle after later closed candles become available. No exchange orders are sent.</p>
+<div id="shadow-mode"><p class="muted">Waiting for shadow observations.</p></div>
+</section>
+</div>
 <section class="panel" style="margin-bottom:12px"><h2>Top 5 Liquid USDT Markets</h2><p class="muted">Ranked by current 24-hour quote volume; stablecoin base assets excluded.</p><div id="benchmark" class="pills"><span class="muted">Loading…</span></div></section>
 <section class="panel"><h2>Data & Method</h2><div id="data-info" class="muted">No historical data loaded yet.</div><p class="muted">Backtest signals are evaluated only on candles available at that historical point. Entry is the following candle open. Stop/target conflicts in one candle assume the stop occurs first. Fees: 10 bps per side; slippage: 5 bps per side. Incomplete holding windows are excluded.</p></section>
 </main>
@@ -65,6 +143,16 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 <script defer src="./backend/kprime-benchmark.js"></script>
 <script defer src="./backend/kprime-regime.js"></script>
 <script defer src="./backend/kprime-strategies.js"></script>
+<script defer src="./backend/kprime-indicators.js"></script>
+<script defer src="./backend/kprime-data-trust.js"></script>
+<script defer src="./backend/kprime-signal-evidence.js"></script>
+<script defer src="./backend/kprime-strategy-league.js"></script>
+<script defer src="./backend/kprime-shadow-mode.js"></script>
+<script defer src="./backend/kprime-patterns.js"></script>
+<script defer src="./backend/kprime-market-structure.js"></script>
+<script defer src="./backend/kprime-smc.js"></script>
+<script defer src="./backend/kprime-volume-orderflow.js"></script>
+<script defer src="./backend/kprime-risk.js"></script>
 <script defer src="./backend/k-prime-research.js"></script>
 </body>
 </html>

@@ -5,7 +5,7 @@ const shell=fs.readFileSync("k-prime-shell.js","utf8");
 const bridge=fs.readFileSync("backend/supabase-app-bridge.js","utf8");
 const realtimeSql=fs.readFileSync("database/user-data-realtime.sql","utf8");
 assert.ok(html.includes('<script src="./k-prime-shell.js" defer></script>'));
-for (const token of ["kp-prime-launch","kp-prime-overlay","data-kp-feature","market","signals","ai","automation","kp-prime-frame","K-PRIME"]) {
+for (const token of ["kp-prime-launch","kp-prime-overlay","data-kp-feature","market","trading","signals","intelligence","research","community","ai","automation","account","kp-prime-frame","K-PRIME"]) {
   assert.ok(shell.includes(token), `K-PRIME workspace missing ${token}`);
 }
 for (const legacy of ['#trend-engine','#kc-community-open','./k-mind-chat.html','#kc-automation-open']) {
@@ -15,16 +15,27 @@ assert.ok(shell.includes("kp-prime-managed"));
 assert.ok(shell.includes("One K-PRIME workspace"));
 assert.ok(shell.includes('id="kp-prime-home"'), "workspace home panel must not be blank");
 assert.ok(shell.includes('id="kp-prime-open-market"'), "workspace must provide a market dashboard action");
-assert.ok(shell.includes('id="kp-prime-frame" title="K-PRIME workspace" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" hidden'), "K-MIND iframe must stay hidden until selected");
-assert.ok(shell.includes('home.hidden=true;frame.hidden=false'), "K-MIND selection must reveal its frame");
+assert.ok(shell.includes('id="kp-prime-frame" title="K-PRIME workspace" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" hidden'), "Workspace iframe must stay hidden until a page module is selected");
+assert.ok(shell.includes('home.hidden=true;frame.hidden=false'), "Insights / Research selection must reveal the workspace frame");
 assert.ok(shell.includes('home.hidden=false;frame.hidden=true'), "closing K-PRIME must reset the home panel");
+assert.ok(shell.includes('frame.src=feature==="intelligence"?"./intelligence.html":"./k-prime-research.html"'), "Insights and Research must open in the shared workspace frame");
+assert.ok(shell.includes('document.getElementById("kc-kmind-launch")'), "K-MIND must reuse its existing combined workspace launcher");
+assert.ok(!shell.includes('frame.src="./k-mind-chat.html"'), "K-MIND must not be duplicated in another iframe");
+assert.ok(shell.includes('frame.addEventListener("load"'), "Embedded pages must support in-workspace back navigation");
+assert.ok(shell.includes('event.preventDefault()'), "Embedded page Back links must not load the dashboard inside the iframe");
+assert.ok(html.includes('back.id="kc-community-back"'), "Community must provide a route back to the dashboard");
+assert.ok(html.includes('window.KCypherCommunityView=function(show){setView(show!==false)}'), "K-PRIME must be able to restore the dashboard from Community");
+assert.ok(html.includes('previousHidden=new Map(siblings.map(child=>[child,child.hidden]))'), "Community navigation must preserve pre-existing hidden dashboard cards");
+assert.ok(shell.includes('data-kp-feature="account"'), "Account must be available inside the unified Hub");
+assert.ok(shell.includes('menu.querySelector(\'[data-kc="acc"]\'),'), "Account must be included in the managed menu routes");
+assert.ok(shell.includes('openExisting(menu.querySelector(\'[data-kc="acc"]\'))'), "Account must reuse the existing account modal");
 assert.ok(shell.includes('data-kp-feature="signals"'));
 assert.ok(shell.includes('data-kp-feature="ai"'));
 assert.ok(shell.includes('data-kp-feature="community"'));
 assert.ok(shell.includes('target.scrollIntoView'));
 assert.ok(shell.includes('target.click()'));
 assert.ok(!shell.includes('data-kp-feature="studio"'));
-assert.ok(shell.includes('frame.src="./k-mind-chat.html"'));
+assert.ok(shell.includes('document.getElementById("kc-kmind-launch")'), "K-MIND must reuse its native unified workspace");
 assert.ok(!shell.includes('frame.src="./index.html'));
 assert.ok(html.includes("Live exchange data · one combined analysis view · virtual practice balance only; no order execution."));
 assert.ok(html.includes('<script src="./backend/k-prime-engine.js"></script>'));
@@ -40,4 +51,13 @@ assert.ok(html.includes("kcypher:cloud-remote-update"));
 assert.ok(html.includes("remoteWL"));
 assert.ok(bridge.includes("if (activeUserId && activeUserId !== user.id) stopUserDataRealtime()"));
 assert.ok(realtimeSql.toLowerCase().includes("alter publication supabase_realtime add table public.user_data"));
-console.log("K-PRIME unified workspace and live cloud sync checks passed.");
+
+assert.ok(html.includes('id="kc-auto-refresh"'), "Automation Hub must provide a repository refresh control");
+assert.ok(html.includes('id="kc-auto-github-status"'), "Automation Hub must render live GitHub status");
+assert.ok(html.includes("'/actions/runs?branch='") && html.includes("encodeURIComponent(repo.branch)"), "GitHub monitor must read CI runs for the selected branch");
+assert.ok(html.includes("'/commits?sha='") && html.includes("encodeURIComponent(repo.branch)"), "GitHub monitor must resolve the selected branch head");
+assert.ok(html.includes("branch:'main'") && html.includes("branch:'feature/kprime-risk-management'"), "GitHub monitor must include Web main and development branches");
+assert.ok(html.includes("label:'Android Repository',name:'KOHINOOR-CYPHER-ANDROID-',branch:'main'"), "GitHub monitor must include Android main");
+assert.ok(html.includes("LIVE · READ-ONLY"), "GitHub monitoring must be clearly read-only");
+assert.ok(!html.includes("Authorization:"), "Public GitHub monitor must not embed credentials");
+console.log("K-PRIME unified workspace, cloud sync and read-only GitHub monitor checks passed.");

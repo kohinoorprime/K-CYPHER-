@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const Adapter = require('../backend/k-prime-paper-adapter.js');
 const Paper = require('../backend/kprime-paper.js');
+const Risk = require('../backend/kprime-risk.js');
 
 function memoryStorage() {
   const data = new Map();
@@ -20,12 +21,28 @@ assert.equal(first.queued, true);
 assert.equal(first.record.direction, 1);
 assert.equal(first.record.signalPrice, 100);
 assert.equal(first.record.status, 'pending');
+const riskAware = Adapter.queueSignal({
+  symbol: 'ETH', interval: '15m', analysis,
+  riskConfig: { equity: 10000, riskPct: 1, leverage: 1, maxLeverage: 1, maxExposurePct: 100 }
+}, { paper: Paper, risk: Risk, storage, now: 1700003000000 });
+assert.equal(riskAware.queued, true);
+assert.ok(riskAware.record.riskPlan.estimatedRiskAmount > 0);
+const riskBlocked = Adapter.queueSignal({
+  symbol: 'SOL', interval: '15m', analysis,
+  riskConfig: { equity: 0, riskPct: 1 }
+}, { paper: Paper, risk: Risk, storage, now: 1700004000000 });
+assert.equal(riskBlocked.queued, false);
+assert.equal(riskBlocked.reason, 'risk_blocked');
 const duplicate = Adapter.queueSignal({
   symbol: 'BTC', interval: '15m', analysis, feedMode: 'live'
 }, { paper: Paper, storage, now: 1700000001000 });
 assert.equal(duplicate.queued, false);
 assert.equal(duplicate.reason, 'duplicate');
-assert.equal(Adapter.snapshot({ paper: Paper, storage }).records.length, 1);
+assert.deepEqual(
+  Adapter.snapshot({ paper: Paper, storage }).records.map(record => record.symbol).sort(),
+  ['BTC', 'ETH'],
+  'both independent BTC and risk-aware ETH signals must remain in the paper ledger'
+);
 const hold = Adapter.queueSignal({
   symbol: 'ETH', interval: '15m', analysis: { ...analysis, signal: 'HOLD' }
 }, { paper: Paper, storage, now: 1700000002000 });

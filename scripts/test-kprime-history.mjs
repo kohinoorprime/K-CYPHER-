@@ -6,7 +6,7 @@ const History = require('../backend/kprime-history.js');
 const step = 60_000;
 const now = 1_700_000_000_000;
 const boundary = Math.floor(now / step) * step;
-const valid = time => [time, '100', '102', '99', '101', '12'];
+const valid = time => [time, '100', '102', '99', '101', '12', time+step-1, '1212', 50, '7', '707', '0'];
 const rows = [
   valid(boundary - 4 * step),
   // Invalid OHLC at its own timestamp: close is above the candle high.
@@ -35,6 +35,9 @@ const result = await History.fetchHistoricalCandles({
 assert.equal(result.ok, true);
 assert.equal(result.candleCount, 3);
 assert.equal(result.pageCount, 2, 'pagination must continue until the requested range is covered');
+assert.equal(result.candles[0].takerBuyBaseVolume, 7);
+assert.equal(result.candles[0].takerBuyQuoteVolume, 707);
+assert.equal(result.candles[0].tradeCount, 50);
 assert.deepEqual(result.candles.map(c => c.time), [
   boundary - 4 * step, boundary - 2 * step, boundary - step
 ]);

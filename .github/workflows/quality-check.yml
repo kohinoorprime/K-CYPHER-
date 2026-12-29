@@ -2,7 +2,7 @@ name: K-CYPHER quality checks
 
 on:
   push:
-    branches: [main, "upgrade/**"]
+    branches: [main, "upgrade/**", "feature/kprime-risk-management"]
   pull_request:
     branches: [main]
 
@@ -44,6 +44,22 @@ jobs:
           node scripts/test-kprime-regime.mjs
           node --check backend/kprime-strategies.js
           node scripts/test-kprime-strategies.mjs
+      - name: Test unified K-PRIME technical indicator library
+        run: node scripts/test-kprime-indicators.mjs
+      - name: Test K-PRIME trust, evidence, league and shadow modules
+        run: |
+          node scripts/test-kprime-data-trust.mjs
+          node scripts/test-kprime-signal-evidence.mjs
+          node scripts/test-kprime-strategy-league.mjs
+          node scripts/test-kprime-shadow-mode.mjs
+      - name: Test K-PRIME candlestick, structure and SMC engines
+        run: |
+          node scripts/test-kprime-patterns.mjs
+          node scripts/test-kprime-market-structure.mjs
+          node scripts/test-kprime-smc.mjs
+          node scripts/test-kprime-volume-orderflow.mjs
+          node --check backend/kprime-risk.js
+          node scripts/test-kprime-risk.mjs
       - name: Check K-PRIME research workspace syntax
         run: node --check backend/k-prime-research.js
       - name: Run K-MIND bilingual retrieval tests
@@ -73,6 +89,8 @@ jobs:
         run: |
           npm install --no-save playwright
           npx playwright install --with-deps chromium
+      - name: Run K-PRIME research workspace browser tests
+        run: node scripts/test-kprime-research-browser.mjs
       - name: Run desktop and mobile browser smoke tests
         run: node scripts/test-intelligence-browser.mjs
       - name: Run K-MIND private photo upload browser tests
