@@ -112,6 +112,14 @@
     window.setTimeout(() => {
       splash.remove();
       window.dispatchEvent(new Event("kcypher:splash-dismissed"));
+      if (isAuthenticated && window.KCypherNavigationBridge &&
+          typeof window.KCypherNavigationBridge.showNativeHome === "function") {
+        try {
+          window.KCypherNavigationBridge.showNativeHome();
+        } catch (error) {
+          console.warn("K-CYPHER Android launch:", error);
+        }
+      }
     }, 360);
   }
 
