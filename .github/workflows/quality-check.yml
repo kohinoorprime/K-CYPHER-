@@ -23,6 +23,7 @@ jobs:
       - name: Test unified K-PRIME entry point
         run: |
           node --check k-prime-shell.js
+          node --check kcypher-splash.js
           node scripts/test-k-prime-shell.mjs
       - name: Check K-PRIME signal engine and backtest
         run: |
