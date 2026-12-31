@@ -54,7 +54,18 @@ try {
   await page.waitForSelector("#kc-launch-splash");
   await page.locator("#kc-launch-video").evaluate(video => video.dispatchEvent(new Event("ended")));
   await page.waitForFunction(() => document.querySelector("#kc-launch-login")?.classList.contains("kc-ready"));
-  assert.equal(await page.locator("#kc-launch-login").isVisible(), true);
+  const loginState = await page.locator("#kc-launch-login").evaluate(element => ({
+    className: element.className,
+    visibility: getComputedStyle(element).visibility,
+    display: getComputedStyle(element).display,
+    opacity: getComputedStyle(element).opacity,
+    splashClass: element.parentElement.className,
+    splashDisplay: getComputedStyle(element.parentElement).display
+  }));
+  if (loginState.visibility !== "visible" || loginState.display === "none" ||
+      loginState.splashClass.includes("kc-leaving")) {
+    throw new Error("Signed-out login prompt did not become visible: " + JSON.stringify(loginState));
+  }
   await page.locator("#kc-launch-login").click();
   await page.waitForFunction(() => window.accountOpened === true);
   console.log("PASS signed-out users see Login only after the logo animation and can open account sign-in");
