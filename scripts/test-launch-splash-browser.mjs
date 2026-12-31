@@ -23,7 +23,8 @@ const html = `<!doctype html>
 </body></html>`;
 
 const server = createServer((req, res) => {
-  if (req.url === "/") {
+  const pathname = new URL(req.url, "http://127.0.0.1").pathname;
+  if (pathname === "/") {
     res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
     res.end(html);
     return;
