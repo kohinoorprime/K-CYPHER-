@@ -53,7 +53,12 @@ try {
   await page.goto(`http://127.0.0.1:${address.port}/?mode=signed-out`);
   await page.waitForSelector("#kc-launch-splash");
   await page.locator("#kc-launch-video").evaluate(video => video.dispatchEvent(new Event("ended")));
-  await page.waitForFunction(() => document.querySelector("#kc-launch-login")?.classList.contains("kc-ready"));
+  await page.waitForFunction(() => {
+    const element = document.querySelector("#kc-launch-login");
+    if (!element || !element.classList.contains("kc-ready")) return false;
+    const style = getComputedStyle(element);
+    return style.display !== "none" && style.visibility === "visible" && Number(style.opacity) >= 0.99;
+  });
   const loginState = await page.locator("#kc-launch-login").evaluate(element => ({
     className: element.className,
     visibility: getComputedStyle(element).visibility,
