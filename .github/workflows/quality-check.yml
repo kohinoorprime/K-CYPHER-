@@ -53,6 +53,10 @@ jobs:
           node scripts/test-kprime-signal-evidence.mjs
           node scripts/test-kprime-strategy-league.mjs
           node scripts/test-kprime-shadow-mode.mjs
+      - name: Test Auto Demo rolling risk and execution guards
+        run: |
+          node --check backend/kprime-auto-guard.js
+          node scripts/test-kprime-auto-guard.mjs
       - name: Test K-PRIME candlestick, structure and SMC engines
         run: |
           node scripts/test-kprime-patterns.mjs

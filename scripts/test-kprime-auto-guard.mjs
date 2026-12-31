@@ -1,0 +1,15 @@
+"use strict";
+const assert=require("node:assert/strict"),guard=require("../backend/kprime-auto-guard.js");
+const now=2000000000000,step=guard.INTERVAL_MS["15m"],candles=[{time:now-4*step},{time:now-3*step},{time:now-2*step},{time:now-step},{time:now}];
+assert.deepEqual(guard.closedCandles(candles,"15m",now).map(x=>x.time),candles.slice(0,4).map(x=>x.time));
+assert.deepEqual(guard.closedCandles(candles,"unknown",now),[]);assert.deepEqual(guard.closedCandles(null,"15m",now),[]);
+const ledger={hist:[{bot:4,openedAt:now-25*3600000,t:now-2*3600000},{bot:4,openedAt:now-23*3600000,t:now-22*3600000},{bot:4,t:now-3600000},{bot:2,openedAt:now-3600000,t:now-1800000},{bot:4,openedAt:now+1,t:now+2}],pos:[{bot:4,t:now-7200000},{bot:4,t:now-26*3600000},{bot:1,t:now-3600000}]};
+assert.equal(guard.countRecentEntries(ledger,now),3);
+const cfg=guard.normalizeSettings({risk:4,minAgree:2,minScore:40,maxAgainst:6,maxOpen:5,maxTrades:200,lossLimit:12,hours:72,flat:false,cards:["smc","smc","mtf"]});
+assert.equal(cfg.risk,.5);assert.equal(cfg.minAgree,7);assert.equal(cfg.minScore,75);assert.equal(cfg.maxAgainst,1);assert.equal(cfg.maxOpen,1);assert.equal(cfg.maxTrades,3);assert.equal(cfg.lossLimit,2.5);assert.equal(cfg.hours,24);assert.equal(cfg.flat,true);assert.deepEqual(cfg.cards,["smc","mtf"]);
+const long=guard.calculateAutoPnl({amount:1000,quantity:10,entry:100,exit:110,direction:1});
+assert.equal(long.valid,true);assert.equal(long.grossPnl,100);assert.ok(long.feeCost>0&&long.slippageCost>0&&long.netPnl<long.grossPnl);assert.ok(Math.abs(long.netPnl-(long.grossPnl-long.feeCost-long.slippageCost))<1e-8);
+const short=guard.calculateAutoPnl({amount:1000,quantity:10,entry:100,exit:90,direction:-1});
+assert.equal(short.valid,true);assert.equal(short.grossPnl,100);assert.ok(short.netPnl<long.grossPnl&&short.feeCost>0&&short.slippageCost>0);
+assert.equal(guard.calculateAutoPnl({amount:100,entry:0,exit:90,direction:1}).valid,false);
+console.log("K-PRIME Auto Demo guard tests passed.");
