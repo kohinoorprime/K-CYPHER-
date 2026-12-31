@@ -27,6 +27,13 @@
   const $ = (id) => document.getElementById(id);
 
   function notifyAndroid(method) {
+    // On initial app launch, wait until the logo-only intro has finished.
+    // Authentication restoration can complete before the animation does.
+    const splash = document.getElementById("kc-launch-splash");
+    if (splash && !splash.classList.contains("kc-leaving")) {
+      window.addEventListener("kcypher:splash-dismissed", () => notifyAndroid(method), { once: true });
+      return;
+    }
     const bridge = window.KCypherNavigationBridge;
     if (!bridge || typeof bridge[method] !== "function") return;
     try {
