@@ -1696,7 +1696,7 @@ function vAuto(){
   const chips=AFIX.map(z=>'<span class="kc-chip on" style="--cc:'+z[2]+';opacity:.75">'+esc(ACLAB(z[0]))+'</span>').join('')
     +AOPT.map(z=>'<button type="button" class="kc-chip'+(a.cards.includes(z[0])?' on':'')+'" style="--cc:'+z[2]+'" data-k="auto-card" data-id="'+z[0]+'"'+dis+'>'+esc(ACLAB(z[0]))+'</button>').join('');
   return '<div class="kc-k"><div class="kc-badge '+(isLive()?'kc-bl':'kc-bd2')+'" id="au-mode"></div><div class="kc-note" style="padding:6px 0 0">'+esc(ta('hint'))+'</div><div class="kc-msg" id="au-warn"></div></div>'
-  +'<div class="kc-k"><div id="au-st" style="font-weight:700"></div><div id="au-sum"></div><button class="kc-b kc-w" data-k="auto-'+(a.on?'stop':'start')+'" id="au-btn">'+esc(a.on?ta('stop'):ta('start'))+'</button><div class="kc-msg" id="au-m"></div></div>'
+  +'<div class="kc-k"><div id="au-st" style="font-weight:700"></div><div id="au-sum"></div><div id="au-24h"></div><button class="kc-b kc-w" data-k="auto-'+(a.on?'stop':'start')+'" id="au-btn">'+esc(a.on?ta('stop'):ta('start'))+'</button><div class="kc-msg" id="au-m"></div></div>'
   +'<div class="kc-k" id="kau"><div class="kc-h">'+ta('set')+'</div>'
   +'<label for="au-s">'+ta('coin')+'</label><select id="au-s"'+dis+'><option value="ALL"'+(a.s==='ALL'?' selected':'')+'>'+esc(ta('all'))+'</option>'+opts(a.s!=='ALL'?a.s:'')+'</select>'
   +'<label for="au-tf">'+ta('tf')+'</label><select id="au-tf"'+dis+'>'+['5m','15m','1h'].map(x=>'<option'+(x===a.tf?' selected':'')+'>'+x+'</option>').join('')+'</select>'
@@ -1729,8 +1729,7 @@ function autoUI(){
   const ro=p.pos.filter(x=>x.bot===4&&x.t>=start&&x.t<=cutoff).length;
   const elapsed=start?Math.max(0,Math.min(24,(now-start)/36e5)):0;
   const pct=report.length?Math.round(rw/report.length*100):0;
-  const reportEl=document.createElement('div');reportEl.className='kc-k';reportEl.innerHTML='<div class="kc-h">'+ta('report24')+'</div><div class="kc-st"><div><small>'+ta('wins24')+'</small><b class="kc-up">'+rw+'</b></div><div><small>'+ta('losses24')+'</small><b class="kc-dn">'+rl+'</b></div><div><small>'+ta('open24')+'</small><b>'+ro+'</b></div><div><small>'+ta('wr')+'</small><b>'+(report.length?pct+'%':'—')+'</b></div></div><div class="kc-note">'+ta('closed24')+': '+report.length+' · '+(rb?'Breakeven: '+rb+' · ':'')+ta('elapsed24')+': '+elapsed.toFixed(1)+'/24 h</div>';
-  const sumEl=$('au-sum');if(sumEl)sumEl.after(reportEl);
+  const reportEl=$('au-24h');if(reportEl)reportEl.innerHTML='<div class="kc-h">'+ta('report24')+'</div><div class="kc-st"><div><small>'+ta('wins24')+'</small><b class="kc-up">'+rw+'</b></div><div><small>'+ta('losses24')+'</small><b class="kc-dn">'+rl+'</b></div><div><small>'+ta('open24')+'</small><b>'+ro+'</b></div><div><small>'+ta('wr')+'</small><b>'+(report.length?pct+'%':'—')+'</b></div></div><div class="kc-note">'+ta('closed24')+': '+report.length+' · '+(rb?'Breakeven: '+rb+' · ':'')+ta('elapsed24')+': '+elapsed.toFixed(1)+'/24 h</div>';
   const ps=p.pos.filter(x=>x.bot===4);
   $('au-pos').innerHTML=ps.length?ps.map(x=>{const now=price(x.s),pnl=x.dir*(now-x.entry)/x.entry*x.amt,pc=x.dir*(now-x.entry)/x.entry*100;
     return '<div class="kc-row"><div><b>'+esc(x.s)+'</b> '+(x.dir>0?'BUY':'SELL')+' '+money(x.amt)+autoTag(4)+(x.ag?'<span class="kc-tag">'+esc(x.ag)+'</span>':'')+'<div class="kc-m">'+t('p_entry')+' $'+fp(x.entry)+' \u2192 $'+fp(now)+'</div><div class="kc-m">SL $'+fp(x.sl)+(x.be?' \u2713':'')+' \u00b7 TP $'+fp(x.tp)+'</div><div class="kc-m '+sgn(pnl)+'"><b>'+money(pnl)+' ('+(pc>=0?'+':'')+pc.toFixed(2)+'%)</b></div></div><button class="kc-b kc-sm" data-k="cls" data-id="'+x.id+'">'+esc(ta('close'))+'</button></div>'}).join(''):'<div class="kc-note">'+esc(ta('none'))+'</div>';
