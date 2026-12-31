@@ -109,7 +109,10 @@
     if (closed) return;
     closed = true;
     splash.classList.add("kc-leaving");
-    window.setTimeout(() => splash.remove(), 360);
+    window.setTimeout(() => {
+      splash.remove();
+      window.dispatchEvent(new Event("kcypher:splash-dismissed"));
+    }, 360);
   }
 
   function settleSession(authenticated) {
