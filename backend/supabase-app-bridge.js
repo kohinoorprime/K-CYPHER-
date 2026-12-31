@@ -25,6 +25,16 @@
   let lastCloudUpdatedAt = null;
 
   const $ = (id) => document.getElementById(id);
+
+  function notifyAndroid(method) {
+    const bridge = window.KCypherNavigationBridge;
+    if (!bridge || typeof bridge[method] !== "function") return;
+    try {
+      bridge[method]();
+    } catch (error) {
+      console.warn("K-CYPHER Android navigation bridge:", error);
+    }
+  }
   const read = (key, fallback) => {
     try {
       const value = localStorage.getItem(key);
@@ -187,6 +197,7 @@
     }
     renderAccount();
     document.dispatchEvent(new Event("kcypher:cloud-ready"));
+    notifyAndroid("showNativeHome");
   }
 
   function queueSync(key) {
@@ -302,6 +313,8 @@
       const result = await cloud.signOut();
       if (result.error) throw result.error;
       clearLocalCloudAccount();
+      document.dispatchEvent(new Event("kcypher:signed-out"));
+      notifyAndroid("showSignIn");
       message = "You are signed out.";
       messageKind = "success";
       renderAccount();
@@ -361,6 +374,8 @@
       setTimeout(() => activateCloudUser(session.user), 0);
     } else if (event === "SIGNED_OUT" && activeUserId) {
       clearLocalCloudAccount();
+      document.dispatchEvent(new Event("kcypher:signed-out"));
+      notifyAndroid("showSignIn");
       if (root.classList.contains("open")) renderAccount();
     }
   });
