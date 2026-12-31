@@ -48,6 +48,11 @@
       .kc-nav-item svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
       .kc-nav-item.is-active{color:#F0D58D;background:linear-gradient(145deg,#352B18,#211B11);border-color:#725A2C;box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
       .kc-nav-item:focus-visible{outline:2px solid #E3BD62;outline-offset:2px}
+      .mnp{background:linear-gradient(180deg,#171B23,#0D1016)!important;border:1px solid #5A4827!important;box-shadow:0 18px 44px rgba(0,0,0,.55),0 0 0 1px rgba(214,174,85,.08)!important;color:#F4F1E8!important}
+      .mnp .mi{background:transparent!important;color:#F4F1E8!important;border:1px solid transparent!important}
+      .mnp .mi:active,.mnp .mi:focus-visible{background:#302615!important;border-color:#806329!important}
+      .mnp .ic{background:linear-gradient(145deg,#E7C66C,#9A762D)!important;color:#171109!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.2)!important}
+      .mnp .ml{color:#D6AE55!important;border-color:#44371F!important}
       #kc-community-section{
         color-scheme:dark!important;background:#0D1016!important;color:#F4F1E8!important;border-color:#44371F!important;
         --bg:#090B0F;--panel:#141820;--line:#39301F;--gold:#D6AE55;--gold2:#9A762D;--muted:#A1A8B3;--text:#F4F1E8;--green:#35C78A
