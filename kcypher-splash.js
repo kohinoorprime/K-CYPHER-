@@ -124,7 +124,15 @@
   }
 
   function settleSession(authenticated) {
-    if (sessionResolved) return;
+    // A slow cloud restore may finish after the fallback timer displayed Login.
+    // A confirmed cloud session must be allowed to upgrade that temporary state.
+    if (sessionResolved) {
+      if (authenticated && !isAuthenticated) {
+        isAuthenticated = true;
+        revealNextStep();
+      }
+      return;
+    }
     sessionResolved = true;
     isAuthenticated = authenticated;
     revealNextStep();
@@ -165,6 +173,10 @@
       result.data.session.user.id
     )))
     .catch(() => settleSession(false));
+
+  // The auth bridge emits this only after it has restored and activated a
+  // real Supabase user. It also covers slow session restoration beyond 4s.
+  document.addEventListener("kcypher:cloud-ready", () => settleSession(true), { once: true });
 
   // A network/storage fault must not leave the launch screen stuck forever.
   window.setTimeout(() => settleSession(false), 4000);
