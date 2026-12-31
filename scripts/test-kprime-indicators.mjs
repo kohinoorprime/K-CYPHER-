@@ -73,3 +73,31 @@ assert.throws(() => calculate([{ open: 10, high: 9, low: 8, close: 9, volume: 1 
 assert.throws(() => calculate(candles, { ema: [0] }), RangeError);
 
 process.stdout.write("K-PRIME unified indicator tests passed.\n");
+
+function makeParityCandles(count = 100) {
+  return Array.from({ length: count }, (_, i) => {
+    const close = 100 + i * 0.22 + Math.sin(i / 4) * 1.8;
+    const open = i === 0 ? close - 0.2
+      : 100 + (i - 1) * 0.22 + Math.sin((i - 1) / 4) * 1.8;
+    return {
+      open,
+      high: Math.max(open, close) + 0.8,
+      low: Math.min(open, close) - 0.8,
+      close,
+      volume: 1000 + (i % 17) * 25
+    };
+  });
+}
+
+const parity = calculate(makeParityCandles());
+assert.equal(parity.ready, true);
+assert.ok(Math.abs(parity.latest.ema9 - 119.82656704676221) < 1e-9);
+assert.ok(Math.abs(parity.latest.ema21 - 118.94097066607983) < 1e-9);
+assert.ok(Math.abs(parity.latest.rsi - 83.83502764328748) < 1e-9);
+assert.ok(Math.abs(parity.latest.macd - 1.1196509352039499) < 1e-9);
+assert.ok(Math.abs(parity.latest.macdSignal - 1.1945221717628893) < 1e-9);
+assert.ok(Math.abs(parity.latest.macdHistogram - (-0.07487123655893946)) < 1e-9);
+assert.ok(Math.abs(parity.latest.vwap - 110.90341738125825) < 1e-9);
+const parityNoVolume = calculate(makeParityCandles().map(c => ({ ...c, volume: 0 })));
+assert.equal(parityNoVolume.latest.vwap, null,
+  "zero-volume VWAP must be unavailable on both platforms");
