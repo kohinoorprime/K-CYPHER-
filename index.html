@@ -1724,7 +1724,7 @@ function autoUI(){
   const pl=a.startEq?eq-a.startEq:0,plp=a.startEq?pl/a.startEq*100:0,cl2=a.closed||0;
   $('au-sum').innerHTML='<div class="kc-st"><div><small>'+ta('pl')+'</small><b class="'+sgn(pl)+'">'+money(pl)+' ('+(plp>=0?'+':'')+plp.toFixed(2)+'%)</b></div><div><small>'+ta('eq')+'</small><b>'+money(eq)+'</b></div><div><small>'+ta('tr')+'</small><b>'+(a.opened||0)+' / '+cl2+'</b></div><div><small>'+ta('wr')+'</small><b>'+(cl2?Math.round((a.wins||0)/cl2*100)+'%':'-')+'</b></div></div>';
   const start=Number(a.startT)||0,cutoff=start+24*36e5,now=Date.now();
-  const report=p.hist.filter(h=>h.bot===4&&h.t>=start&&h.t<=cutoff);
+  const report=start?p.hist.filter(h=>h.bot===4&&h.t>=start&&h.t<=cutoff):[];
   const rw=report.filter(h=>h.pnl>0).length,rl=report.filter(h=>h.pnl<0).length,rb=report.length-rw-rl;
   const ro=p.pos.filter(x=>x.bot===4&&x.t>=start&&x.t<=cutoff).length;
   const elapsed=start?Math.max(0,Math.min(24,(now-start)/36e5)):0;
