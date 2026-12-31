@@ -15,8 +15,8 @@ for (const symbol of SYMBOLS) {
     const history = await History.fetchHistoricalCandles({
       symbol,
       interval: INTERVAL,
-      days: 30,
-      maxPages: 2,
+      days: 90,
+      maxPages: 3,
       pageLimit: 1000,
       pauseMs: 180,
       now,
@@ -44,7 +44,31 @@ for (const symbol of SYMBOLS) {
     }
 
     const signal = Engine.analyze(history.candles);
-    const backtest = Engine.backtest(history.candles, { holdingPeriod: 24 });
+    const performance = {};
+    for (const days of [7, 30, 90]) {
+      const cutoff = now - days * 86400000;
+      const windowCandles = history.candles.filter(c => c.time >= cutoff);
+      if (windowCandles.length < Engine.MIN_CANDLES + 2) {
+        performance[days + "d"] = { status: "INSUFFICIENT_HISTORY", candleCount: windowCandles.length };
+        continue;
+      }
+      const tested = Engine.backtest(windowCandles, { holdingPeriod: 24 });
+      const summary = tested.summary;
+      const totalClosed = summary.totalTrades;
+      performance[days + "d"] = {
+        status: "OK",
+        totalTrades: totalClosed,
+        wins: summary.wins,
+        losses: summary.losses,
+        timeouts: summary.timeouts,
+        winRatePct: totalClosed ? Number((summary.wins / totalClosed * 100).toFixed(2)) : null,
+        decisiveWinRatePct: summary.winRatePct,
+        netR: summary.netR,
+        profitFactor: summary.profitFactor,
+        maxDrawdownR: summary.maxDrawdownR,
+        feesIncluded: false
+      };
+    }
     results.push({
       symbol,
       status: "OK",
@@ -59,7 +83,7 @@ for (const symbol of SYMBOLS) {
       indicators: signal.indicators,
       risk: signal.risk,
       reasons: signal.reasons,
-      backtest: backtest.summary,
+      performance,
       disclaimer: signal.disclaimer
     });
   } catch (error) {
@@ -91,18 +115,16 @@ const lines = [
   "- Symbols: " + SYMBOLS.join(", "),
   "- Successful data checks: " + report.successfulSymbols + "/" + SYMBOLS.length,
   "",
-  "| Symbol | Data | Signal | Score | Backtest trades | Net R |",
+  "| Symbol | Data | Signal | 7d Win % | 30d Win % | 90d Win % |",
   "|---|---|---:|---:|---:|---:|"
 ];
 for (const item of results) {
-  const bt = item.backtest;
+  const p = item.performance || {};
+  const pct = key => p[key]?.status === "OK" && Number.isFinite(p[key].winRatePct) ? p[key].winRatePct + "%" : "—";
   lines.push("| " + item.symbol + " | " + item.status + " | " +
-    (item.signal || "—") + " | " +
-    (Number.isFinite(item.setupScore) ? item.setupScore : "—") + " | " +
-    (bt ? bt.totalTrades : "—") + " | " +
-    (bt ? bt.netR : "—") + " |");
+    (item.signal || "—") + " | " + pct("7d") + " | " + pct("30d") + " | " + pct("90d") + " |");
 }
-lines.push("", "Historical backtest assumptions: next-candle-open entry; conservative stop-first same-candle handling; fees, spread and slippage excluded. Results are not calibrated win probabilities and are not investment advice.");
+lines.push("", "Primary win rate = wins / all closed trades; timeouts count as non-wins. Decisive-only win rate is also reported separately. Historical backtest assumptions: next-candle-open entry; conservative stop-first same-candle handling; fees, spread and slippage excluded. Results are not calibrated win probabilities and are not investment advice.");
 if (process.env.GITHUB_STEP_SUMMARY) {
   appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
 }
