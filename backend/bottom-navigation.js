@@ -71,7 +71,7 @@
         .kc-nav-item{min-height:64px;gap:6px;font-size:10px}
         .kc-nav-item svg{width:23px;height:23px}
         .kc-bottom-nav-spacer{height:0}
-        .w{width:calc(100% - 126px)!important;max-width:1500px!important;margin:0 24px 0 110px!important;padding:16px 20px 28px!important}
+        .w{width:min(1500px,calc(100% - 134px))!important;max-width:1500px!important;margin:0 24px 0 max(110px,calc((100vw - 1500px)/2 + 110px))!important;padding:16px 20px 28px!important}
       }
       @media(max-width:380px){.kc-bottom-nav{left:6px;right:6px;padding:6px 4px}.kc-nav-item{font-size:9px}}
       @media(prefers-reduced-motion:reduce){.kc-nav-item{transition:none}}
