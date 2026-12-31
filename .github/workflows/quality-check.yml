@@ -92,6 +92,8 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Run K-PRIME research workspace browser tests
         run: node scripts/test-kprime-research-browser.mjs
+      - name: Test logo splash and persistent sign-in browser flow
+        run: node scripts/test-launch-splash-browser.mjs
       - name: Run desktop and mobile browser smoke tests
         run: node scripts/test-intelligence-browser.mjs
       - name: Run K-MIND private photo upload browser tests
