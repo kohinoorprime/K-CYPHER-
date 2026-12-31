@@ -1531,7 +1531,7 @@ const AT={
 en:{hint:'Practice only (virtual money). The bot reads the cards of this app, opens trades by itself and closes them by itself. Signals can be wrong and past results do not predict the future. Not financial advice.',
 demo:'Live prices are not reachable right now, so the bot is paused and no trade is opened or closed on old prices. It continues by itself when live data is back.',nolive:'Live price is not available, so trading is paused.',
 run:'Auto trading is running',idle:'Auto trading is stopped',scan:'Last scan',
-pl:'Session P/L',eq:'Equity',tr:'Trades opened / closed',wr:'Win rate',
+pl:'Session P/L',eq:'Equity',tr:'Trades opened / closed',wr:'Win rate',report24:'24-hour accuracy',closed24:'Closed',wins24:'Correct',losses24:'Wrong',open24:'Open',elapsed24:'Elapsed',
 set:'Settings',coin:'Coin',all:'All coins',tf:'Entry timeframe',risk:'Risk per trade (% of equity)',agree:'Min. cards that must agree',ag:'Max cards allowed against',score:'Min. score (0-95)',mopen:'Max open trades',loss:'Stop the bot if loss reaches (%)',tgt:'Stop the bot at profit (%, 0 = off)',maxn:'Max trades (0 = no limit)',hrs:'Run for hours (0 = no limit)',flat:'Close open trades when the bot stops',
 cards:'Cards the bot reads',fixed:'Master Analysis and Trend & Confidence are always used.',
 start:'Start auto trading',stop:'Stop now',few:'Pick at least one more card.',
@@ -1552,7 +1552,7 @@ c_master:'Master Analysis',c_scalp:'Scalping',c_smc:'Smart Money',c_liq:'Liquidi
 hi:{hint:'सिर्फ़ प्रैक्टिस (वर्चुअल पैसा)। बॉट इस ऐप के कार्ड पढ़कर खुद ट्रेड खोलता है और खुद बंद करता है। सिग्नल गलत हो सकते हैं और पुराने नतीजे आगे की गारंटी नहीं हैं। यह वित्तीय सलाह नहीं है।',
 demo:'अभी लाइव प्राइस नहीं मिल रहे, इसलिए बॉट रुका है और पुराने प्राइस पर कोई ट्रेड नहीं खुलता या बंद होता। लाइव डेटा लौटते ही यह खुद चल पड़ेगा।',nolive:'लाइव प्राइस उपलब्ध नहीं है, इसलिए ट्रेडिंग रुकी है।',
 run:'ऑटो ट्रेडिंग चल रही है',idle:'ऑटो ट्रेडिंग बंद है',scan:'आख़िरी स्कैन',
-pl:'सेशन का P/L',eq:'इक्विटी',tr:'ट्रेड खुले / बंद',wr:'जीत दर',
+pl:'सेशन का P/L',eq:'इक्विटी',tr:'ट्रेड खुले / बंद',wr:'जीत दर',report24:'24 घंटे की सटीकता',closed24:'बंद',wins24:'सही',losses24:'गलत',open24:'खुले',elapsed24:'बीता समय',
 set:'सेटिंग्स',coin:'कॉइन',all:'सभी कॉइन',tf:'एंट्री टाइमफ्रेम',risk:'हर ट्रेड में रिस्क (इक्विटी का %)',agree:'कम से कम कितने कार्ड सहमत हों',ag:'अधिकतम कितने कार्ड खिलाफ़ चलेंगे',score:'न्यूनतम स्कोर (0-95)',mopen:'अधिकतम खुले ट्रेड',loss:'नुकसान इतने % होने पर बॉट रोकें',tgt:'मुनाफ़ा इतने % होने पर रोकें (0 = बंद)',maxn:'अधिकतम ट्रेड (0 = कोई सीमा नहीं)',hrs:'कितने घंटे चलाएँ (0 = कोई सीमा नहीं)',flat:'बॉट रुकने पर खुले ट्रेड बंद करें',
 cards:'बॉट कौन से कार्ड पढ़े',fixed:'मास्टर एनालिसिस और ट्रेंड व कॉन्फिडेंस हमेशा इस्तेमाल होते हैं।',
 start:'ऑटो ट्रेडिंग शुरू करें',stop:'अभी रोकें',few:'कम से कम एक और कार्ड चुनें।',
@@ -1579,7 +1579,7 @@ const awhy=w=>w&&AT.en['w_'+w]?ta('w_'+w):'';
 const aclamp=(v,a,b,d)=>isFinite(v)?Math.min(b,Math.max(a,v)):d;
 const ACC={},BTK={};
 async function cget(s,f){const k=s+f,h=ACC[k];if(h&&Date.now()-h.t<30000&&Date.now()-(cacheAt[k]||0)<=45000)return h.c;const c=await candles(s,f);if(c&&c.length&&Date.now()-(cacheAt[k]||0)<=45000)ACC[k]={t:Date.now(),c};return c}
-const aDef=()=>({s:'ALL',tf:'15m',risk:1,minAgree:6,minScore:60,maxOpen:3,lossLimit:5,target:0,maxTrades:20,hours:0,flat:true,maxAgainst:2,cards:AOPT.map(z=>z[0])});
+const aDef=()=>({s:'ALL',tf:'15m',risk:1,minAgree:6,minScore:60,maxOpen:3,lossLimit:5,target:0,maxTrades:20,hours:24,flat:true,maxAgainst:2,cards:AOPT.map(z=>z[0])});
 
 async function evalCoin(s,cfg){
   const f=cfg.tf||'15m',tfs=[...new Set([f,'5m','15m','1h','4h'])],D={};
@@ -1696,7 +1696,7 @@ function vAuto(){
   const chips=AFIX.map(z=>'<span class="kc-chip on" style="--cc:'+z[2]+';opacity:.75">'+esc(ACLAB(z[0]))+'</span>').join('')
     +AOPT.map(z=>'<button type="button" class="kc-chip'+(a.cards.includes(z[0])?' on':'')+'" style="--cc:'+z[2]+'" data-k="auto-card" data-id="'+z[0]+'"'+dis+'>'+esc(ACLAB(z[0]))+'</button>').join('');
   return '<div class="kc-k"><div class="kc-badge '+(isLive()?'kc-bl':'kc-bd2')+'" id="au-mode"></div><div class="kc-note" style="padding:6px 0 0">'+esc(ta('hint'))+'</div><div class="kc-msg" id="au-warn"></div></div>'
-  +'<div class="kc-k"><div id="au-st" style="font-weight:700"></div><div id="au-sum"></div><button class="kc-b kc-w" data-k="auto-'+(a.on?'stop':'start')+'" id="au-btn">'+esc(a.on?ta('stop'):ta('start'))+'</button><div class="kc-msg" id="au-m"></div></div>'
+  +'<div class="kc-k"><div id="au-st" style="font-weight:700"></div><div id="au-sum"></div><div id="au-24h"></div><button class="kc-b kc-w" data-k="auto-'+(a.on?'stop':'start')+'" id="au-btn">'+esc(a.on?ta('stop'):ta('start'))+'</button><div class="kc-msg" id="au-m"></div></div>'
   +'<div class="kc-k" id="kau"><div class="kc-h">'+ta('set')+'</div>'
   +'<label for="au-s">'+ta('coin')+'</label><select id="au-s"'+dis+'><option value="ALL"'+(a.s==='ALL'?' selected':'')+'>'+esc(ta('all'))+'</option>'+opts(a.s!=='ALL'?a.s:'')+'</select>'
   +'<label for="au-tf">'+ta('tf')+'</label><select id="au-tf"'+dis+'>'+['5m','15m','1h'].map(x=>'<option'+(x===a.tf?' selected':'')+'>'+x+'</option>').join('')+'</select>'
@@ -1723,6 +1723,13 @@ function autoUI(){
   $('au-st').innerHTML=h;
   const pl=a.startEq?eq-a.startEq:0,plp=a.startEq?pl/a.startEq*100:0,cl2=a.closed||0;
   $('au-sum').innerHTML='<div class="kc-st"><div><small>'+ta('pl')+'</small><b class="'+sgn(pl)+'">'+money(pl)+' ('+(plp>=0?'+':'')+plp.toFixed(2)+'%)</b></div><div><small>'+ta('eq')+'</small><b>'+money(eq)+'</b></div><div><small>'+ta('tr')+'</small><b>'+(a.opened||0)+' / '+cl2+'</b></div><div><small>'+ta('wr')+'</small><b>'+(cl2?Math.round((a.wins||0)/cl2*100)+'%':'-')+'</b></div></div>';
+  const start=Number(a.startT)||0,cutoff=start+24*36e5,now=Date.now();
+  const report=start?p.hist.filter(h=>h.bot===4&&h.t>=start&&h.t<=cutoff):[];
+  const rw=report.filter(h=>h.pnl>0).length,rl=report.filter(h=>h.pnl<0).length,rb=report.length-rw-rl;
+  const ro=p.pos.filter(x=>x.bot===4&&x.t>=start&&x.t<=cutoff).length;
+  const elapsed=start?Math.max(0,Math.min(24,(now-start)/36e5)):0;
+  const pct=report.length?Math.round(rw/report.length*100):0;
+  const reportEl=$('au-24h');if(reportEl)reportEl.innerHTML='<div class="kc-h">'+ta('report24')+'</div><div class="kc-st"><div><small>'+ta('wins24')+'</small><b class="kc-up">'+rw+'</b></div><div><small>'+ta('losses24')+'</small><b class="kc-dn">'+rl+'</b></div><div><small>'+ta('open24')+'</small><b>'+ro+'</b></div><div><small>'+ta('wr')+'</small><b>'+(report.length?pct+'%':'—')+'</b></div></div><div class="kc-note">'+ta('closed24')+': '+report.length+' · '+(rb?'Breakeven: '+rb+' · ':'')+ta('elapsed24')+': '+elapsed.toFixed(1)+'/24 h</div>';
   const ps=p.pos.filter(x=>x.bot===4);
   $('au-pos').innerHTML=ps.length?ps.map(x=>{const now=price(x.s),pnl=x.dir*(now-x.entry)/x.entry*x.amt,pc=x.dir*(now-x.entry)/x.entry*100;
     return '<div class="kc-row"><div><b>'+esc(x.s)+'</b> '+(x.dir>0?'BUY':'SELL')+' '+money(x.amt)+autoTag(4)+(x.ag?'<span class="kc-tag">'+esc(x.ag)+'</span>':'')+'<div class="kc-m">'+t('p_entry')+' $'+fp(x.entry)+' \u2192 $'+fp(now)+'</div><div class="kc-m">SL $'+fp(x.sl)+(x.be?' \u2713':'')+' \u00b7 TP $'+fp(x.tp)+'</div><div class="kc-m '+sgn(pnl)+'"><b>'+money(pnl)+' ('+(pc>=0?'+':'')+pc.toFixed(2)+'%)</b></div></div><button class="kc-b kc-sm" data-k="cls" data-id="'+x.id+'">'+esc(ta('close'))+'</button></div>'}).join(''):'<div class="kc-note">'+esc(ta('none'))+'</div>';
