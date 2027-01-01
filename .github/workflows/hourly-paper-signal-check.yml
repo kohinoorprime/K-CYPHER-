@@ -1,0 +1,38 @@
+name: K-CYPHER hourly paper signal check
+
+on:
+  schedule:
+    - cron: "0 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kcypher-hourly-paper-signal-check
+  cancel-in-progress: false
+
+jobs:
+  paper-signal-check:
+    name: Fetch market candles and test signals (paper only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run hourly paper signal analysis
+        run: node scripts/run-kprime-hourly-paper-signal-check.mjs
+      - name: Upload signal report
+        if: always() && hashFiles('signal-test-results/hourly-paper-signal-report.json') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: kcypher-hourly-paper-signal-report
+          path: signal-test-results/hourly-paper-signal-report.json
+          if-no-files-found: warn
+          retention-days: 14
